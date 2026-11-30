@@ -1257,7 +1257,11 @@ async def _seed_availabilities(
     teammates: list[User],
     rng: "_DeterministicRng",
 ) -> None:
-    """Give the staffing heatmap a spread of greens rather than one flat block."""
+    """Give the staffing heatmap a spread of greens rather than one flat block.
+
+    Those available throughout also let organisers put them on shifts, so the
+    shift dialog's "Who has time?" shows both *Put on shift* and *Ask*.
+    """
     event_days = [
         event.start_date + dt.timedelta(days=offset)
         for offset in range((event.end_date - event.start_date).days + 1)
@@ -1304,6 +1308,7 @@ async def _seed_availabilities(
                 availability_type=availability_type,  # type: ignore[arg-type]
                 default_start_time=start_time,
                 default_end_time=end_time,
+                open_for_assignment=kind == 0,
                 dates=dates,
             ),
         )

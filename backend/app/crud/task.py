@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from collections.abc import Iterable
 from typing import Any, Literal, cast
 
 from sqlalchemy import ColumnElement, CursorResult, exists, func, or_, select, update
@@ -362,6 +363,25 @@ class CRUDTask(CRUDBase[Task, TaskCreate, TaskUpdate]):
             ),
         )
         return result.rowcount if result.rowcount > 0 else 0
+
+    async def get_for_update(self, db: AsyncSession, task_id: uuid.UUID) -> Task | None:
+        """The task, locked until commit: two requests that each add something
+        to it, such as a help call, take turns."""
+        result = await db.execute(
+            select(Task).where(col(Task.id) == task_id).with_for_update()
+        )
+        return result.scalar_one_or_none()
+
+    async def names_by_id(
+        self, db: AsyncSession, task_ids: Iterable[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        ids = list(set(task_ids))
+        if not ids:
+            return {}
+        result = await db.execute(
+            select(col(Task.id), col(Task.name)).where(col(Task.id).in_(ids))
+        )
+        return {row[0]: row[1] for row in result.all()}
 
 
 task = CRUDTask(Task)

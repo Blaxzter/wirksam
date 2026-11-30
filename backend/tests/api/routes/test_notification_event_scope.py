@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
 from app.api.routes import bookings as bookings_routes
+from app.logic import booking as booking_logic
 from app.logic.notifications import triggers
 from app.models.booking import Booking
 from app.models.event import Event
@@ -44,9 +45,10 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> Calls:
     async def _confirmed(**_: Any) -> None:
         return None
 
-    monkeypatch.setattr(bookings_routes, "dispatch_booking_confirmed", _confirmed)
+    # Booking itself lives in app.logic.booking, which every way of booking uses.
+    monkeypatch.setattr(booking_logic, "dispatch_booking_confirmed", _confirmed)
     monkeypatch.setattr(
-        bookings_routes, "dispatch_booking_cobooked", _recorder("cobooked")
+        booking_logic, "dispatch_booking_cobooked", _recorder("cobooked")
     )
     monkeypatch.setattr(
         bookings_routes, "dispatch_booking_cancelled_by_user", _recorder("cancelled")

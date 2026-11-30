@@ -52,6 +52,13 @@ the event's ``voucher_manual_redeem`` is ``on_shift`` (the default), for
 whoever is on shift at that point too (:func:`may_redeem_manually`). Every
 manual redemption records who made it, so it can be traced.
 
+Help calls ("Hilfe anfordern", ``app/logic/help_requests.py``) add one gate,
+:func:`require_help_requester`: who may send a call from a task is the event's
+``help_requests`` setting (``off``, ``admins``, ``in_charge`` - the default,
+also the task's people in charge -, or ``on_shift`` - also whoever has a
+running shift at the task). Asking a member for a shift, or putting a member
+who is ``open_for_assignment`` on one, is :func:`require_task_manager`'s.
+
 Shared lists (public sign-up links, ``app/logic/shared_lists/``) add four,
 each testing a sandbox event before the role, as :func:`require_event_visible`
 does. Event admins manage every list of their event; a person in charge
@@ -672,6 +679,71 @@ async def require_voucher_redeemer(
             ),
         )
     return kind
+
+
+# --- Help calls ------------------------------------------------------------
+
+#: Why :func:`help_call_refusal` refuses a help call.
+HelpCallRefusal = Literal["help.disabled", "help.not_allowed"]
+
+
+async def help_call_refusal(
+    user: User,
+    session: AsyncSession,
+    task: Task,
+    *,
+    event: Event,
+    now: dt.datetime,
+) -> HelpCallRefusal | None:
+    """Why the user may not send a help call from ``task``, or None if they may.
+
+    ``help.disabled`` when the event's ``help_requests`` is ``off``;
+    ``help.not_allowed`` when the caller's place does not reach the setting:
+    ``admins`` lets only event admins through, ``in_charge`` also the task's
+    people in charge, ``on_shift`` also whoever has a confirmed shift at the
+    task running at ``now`` (event wall clock, ``on_shift_task_ids``). As a
+    value, so the task page can say why its button is missing.
+    """
+    mode = event.help_requests
+    if mode == "off":
+        return "help.disabled"
+    access = await task_access(user, session, task)
+    if access == "admin":
+        return None
+    if access == "manager" and mode in ("in_charge", "on_shift"):
+        return None
+    if (
+        mode == "on_shift"
+        and await get_event_role(user, session, task.event_id) is not None
+        and task.id in await on_shift_task_ids(user, session, [task.id], now=now)
+    ):
+        return None
+    return "help.not_allowed"
+
+
+async def require_help_requester(
+    user: User,
+    session: AsyncSession,
+    task: Task,
+    *,
+    event: Event,
+    now: dt.datetime,
+) -> None:
+    """Raise 403 with :func:`help_call_refusal`'s code unless the user may send
+    a help call from ``task``."""
+    refusal = await help_call_refusal(user, session, task, event=event, now=now)
+    if refusal == "help.disabled":
+        raise_problem(
+            403,
+            code="help.disabled",
+            detail="Help calls are switched off for this event",
+        )
+    if refusal == "help.not_allowed":
+        raise_problem(
+            403,
+            code="help.not_allowed",
+            detail="You cannot send a help call from this task",
+        )
 
 
 # --- Shared lists ----------------------------------------------------------

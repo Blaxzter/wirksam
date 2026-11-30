@@ -25,7 +25,9 @@ from app.crud.user import user as crud_user
 from app.logic import clock, vouchers
 from app.logic.auth.service import build_user_profile
 from app.models.booking import Booking
+from app.models.help_request import HelpRequestRecipient
 from app.models.notification import NotificationSubscription
+from app.models.shift_request import ShiftRequest
 from app.models.user import User
 from app.models.user_availability import UserAvailability, UserAvailabilityDate
 from app.schemas.user import (
@@ -347,6 +349,13 @@ async def export_user_data(
             {
                 "availability_type": a.availability_type,
                 "notes": a.notes,
+                "default_start_time": (
+                    str(a.default_start_time) if a.default_start_time else None
+                ),
+                "default_end_time": (
+                    str(a.default_end_time) if a.default_end_time else None
+                ),
+                "open_for_assignment": a.open_for_assignment,
                 "dates": [
                     {
                         "date": str(d.slot_date),
@@ -357,6 +366,33 @@ async def export_user_data(
                 ],
             }
         )
+
+    # Shift requests sent to the user, and their answers to help calls.
+    requests_result = await session.execute(
+        select(ShiftRequest).where(col(ShiftRequest.user_id) == user_id)
+    )
+    shift_requests = [
+        {
+            "shift_id": str(r.shift_id),
+            "message": r.message,
+            "status": r.status,
+            "created_at": r.created_at.isoformat(),
+            "answered_at": r.answered_at.isoformat() if r.answered_at else None,
+        }
+        for r in requests_result.scalars().all()
+    ]
+    calls_result = await session.execute(
+        select(HelpRequestRecipient).where(col(HelpRequestRecipient.user_id) == user_id)
+    )
+    help_calls = [
+        {
+            "help_request_id": str(r.help_request_id),
+            "response": r.response,
+            "received_at": r.created_at.isoformat(),
+            "responded_at": r.responded_at.isoformat() if r.responded_at else None,
+        }
+        for r in calls_result.scalars().all()
+    ]
 
     return {
         "profile": {
@@ -371,6 +407,8 @@ async def export_user_data(
         "bookings": bookings,
         "notification_preferences": notification_preferences,
         "availabilities": availabilities,
+        "shift_requests": shift_requests,
+        "help_calls": help_calls,
         "exported_at": datetime.now(timezone.utc).isoformat(),
     }
 

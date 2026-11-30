@@ -16,9 +16,19 @@ class UserAvailabilityDateRead(BaseModel):
 
 
 class UserAvailabilityDateInput(BaseModel):
+    """One stretch of a day. An end before the start runs into the next
+    morning (an evening column of the grid, 18:00-02:00)."""
+
     date: dt.date
     start_time: dt.time | None = None
     end_time: dt.time | None = None
+
+    @model_validator(mode="after")
+    def check_not_empty(self) -> "UserAvailabilityDateInput":
+        if self.start_time is not None and self.start_time == self.end_time:
+            msg = "end_time must differ from start_time"
+            raise ValueError(msg)
+        return self
 
 
 class UserAvailabilityBase(BaseModel):
@@ -27,14 +37,19 @@ class UserAvailabilityBase(BaseModel):
     default_start_time: dt.time | None = None
     default_end_time: dt.time | None = None
 
+    #: The member lets organisers put them on shifts without asking first.
+    open_for_assignment: bool = False
+
     @model_validator(mode="after")
-    def check_default_time_order(self) -> "UserAvailabilityBase":
+    def check_default_time_window(self) -> "UserAvailabilityBase":
+        """An end before the start runs past midnight (22:00-02:00), as for
+        shifts. Only an empty window is refused."""
         if (
             self.default_start_time is not None
             and self.default_end_time is not None
-            and self.default_start_time >= self.default_end_time
+            and self.default_start_time == self.default_end_time
         ):
-            msg = "default_start_time must be before default_end_time"
+            msg = "default_end_time must differ from default_start_time"
             raise ValueError(msg)
         return self
 
@@ -46,6 +61,7 @@ class UserAvailabilityCreate(UserAvailabilityBase):
 class UserAvailabilityUpdate(BaseModel):
     availability_type: AvailabilityType | None = None
     notes: str | None = None
+    open_for_assignment: bool | None = None
     dates: list[dt.date | UserAvailabilityDateInput] | None = None
 
 

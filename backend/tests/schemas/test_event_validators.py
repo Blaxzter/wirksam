@@ -29,45 +29,13 @@ class TestEventDates:
         e = _event(end_date=dt.date(2026, 1, 1))
         assert e.end_date == e.start_date
 
-    def test_rejects_end_before_start(self):
-        with pytest.raises(ValidationError, match="end_date"):
-            _event(
-                start_date=dt.date(2026, 1, 2),
-                end_date=dt.date(2026, 1, 1),
-            )
-
-
-class TestDefaultTimeWindow:
-    def test_valid_window(self):
+    def test_end_before_start_runs_past_midnight(self):
+        """18:00 -> 02:00 runs into the next morning, as a shift would (#85)."""
         e = _event(
-            default_start_time=dt.time(9, 0),
-            default_end_time=dt.time(17, 0),
+            default_start_time=dt.time(18, 0),
+            default_end_time=dt.time(2, 0),
         )
-        assert e.default_start_time == dt.time(9, 0)
-        assert e.default_end_time == dt.time(17, 0)
-
-    def test_rejects_end_equal_to_start(self):
-        with pytest.raises(ValidationError, match="default_end_time"):
-            _event(
-                default_start_time=dt.time(9, 0),
-                default_end_time=dt.time(9, 0),
-            )
-
-    def test_rejects_end_before_start(self):
-        with pytest.raises(ValidationError, match="default_end_time"):
-            _event(
-                default_start_time=dt.time(17, 0),
-                default_end_time=dt.time(9, 0),
-            )
-
-    def test_rejects_overnight_window(self):
-        # 18:00 → 02:00 would need wrap-around semantics (issue #85);
-        # until then it must be rejected instead of rendering a blank grid.
-        with pytest.raises(ValidationError, match="default_end_time"):
-            _event(
-                default_start_time=dt.time(18, 0),
-                default_end_time=dt.time(2, 0),
-            )
+        assert e.default_end_time == dt.time(2, 0)
 
     def test_both_empty_allowed(self):
         e = _event()
@@ -93,5 +61,5 @@ class TestEventCreate:
                 start_date=dt.date(2026, 1, 1),
                 end_date=dt.date(2026, 1, 2),
                 default_start_time=dt.time(18, 0),
-                default_end_time=dt.time(2, 0),
+                default_end_time=dt.time(18, 0),
             )

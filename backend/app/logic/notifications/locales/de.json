@@ -224,5 +224,45 @@
   "user.rejected": {
     "title": "Registrierung abgelehnt",
     "body": "Deine Registrierung wurde nicht freigegeben.{detail}"
+  },
+  "shift.assignment_requested": {
+    "title": "Kannst du eine Schicht übernehmen?",
+    "body": "{requester} fragt, ob du „{slot_title}“ ({task_name}) am {date}{times} übernehmen kannst.{message}"
+  },
+  "shift.assigned": {
+    "title": "Du bist eingeteilt",
+    "body": "{requester} hat dich für „{slot_title}“ ({task_name}) am {date}{times} eingeteilt. Wenn es nicht passt, sag die Schicht unter „Meine Schichten“ ab."
+  },
+  "shift.request_answered.accepted": {
+    "title": "Anfrage angenommen",
+    "body": "{name} übernimmt „{slot_title}“ am {date}."
+  },
+  "shift.request_answered.declined": {
+    "title": "Anfrage abgelehnt",
+    "body": "{name} kann „{slot_title}“ am {date} nicht übernehmen."
+  },
+  "help.requested": {
+    "title": "Hilfe gebraucht bei {task_name}",
+    "body": "{requester} braucht {needed} bei „{task_name}“, {times}.{message} Laut deiner Verfügbarkeit hast du dann Zeit."
+  },
+  "help.accepted": {
+    "title": "Hilfe ist unterwegs",
+    "body": "{name} kommt zu „{task_name}“. {confirmed} von {needed} sind unterwegs."
+  },
+  "help.people.one": {
+    "title": "eine Person",
+    "body": ""
+  },
+  "help.people.many": {
+    "title": "{count} Leute",
+    "body": ""
+  },
+  "shift.starting_soon_unfilled.free": {
+    "title": " Laut Verfügbarkeit dann frei: {count}.",
+    "body": ""
+  },
+  "shift.cancelled_late": {
+    "title": "Kurzfristige Absage: {task_name}",
+    "body": "{name} hat „{slot_title}“ am {date}{times} abgesagt. Laut Verfügbarkeit hätten {free} Mitglieder Zeit."
   }
 }

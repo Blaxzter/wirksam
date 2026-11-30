@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Iterable
+from datetime import datetime
 from typing import cast
 
 from sqlalchemy import delete, func, select
@@ -127,6 +128,22 @@ class CRUDEventMembership:
         )
         return [(m, u) for m, u in result.all()]
 
+    async def askable_members(
+        self, session: AsyncSession, *, event_id: uuid.UUID
+    ) -> list[tuple[User, EventMembership]]:
+        """Members who can be asked for a shift: active, with an account (no
+        list guests). In no particular order."""
+        result = await session.execute(
+            select(User, EventMembership)
+            .join(EventMembership, col(EventMembership.user_id) == col(User.id))
+            .where(
+                col(EventMembership.event_id) == event_id,
+                col(User.is_active).is_(True),
+                col(User.is_list_guest).is_(False),
+            )
+        )
+        return [(u, m) for u, m in result.all()]
+
     async def list_user_ids(
         self,
         session: AsyncSession,
@@ -195,6 +212,17 @@ class CRUDEventMembership:
             )
         )
         return result.rowcount > 0  # type: ignore[return-value]
+
+    async def set_on_site_until(
+        self,
+        session: AsyncSession,
+        membership: EventMembership,
+        *,
+        until: datetime | None,
+    ) -> None:
+        """Set (naive UTC) or clear "on site and have time"."""
+        membership.on_site_until = until
+        await session.flush()
 
     async def count_owners(
         self,

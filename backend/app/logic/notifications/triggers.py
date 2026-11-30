@@ -276,6 +276,10 @@ async def dispatch_task_published(
 
     ``is_sandbox`` is a hard stop: a demo guest publishing a seeded task, which
     the manager tour walks them through, has no need for an e-mail about it.
+
+    Members whose availability leaves no time for any of its shifts are left
+    out (``availability.without_time_for_task``); whoever entered none still
+    hears about it.
     """
     if is_sandbox or event_id is None:
         return
@@ -283,6 +287,7 @@ async def dispatch_task_published(
         from sqlalchemy import select
         from sqlmodel import col
 
+        from app.logic.availability import without_time_for_task
         from app.models.event_membership import EventMembership
         from app.models.user import User
 
@@ -295,7 +300,8 @@ async def dispatch_task_published(
                     col(User.is_active) == True,  # noqa: E712
                 )
             )
-            user_ids = list(result.scalars().all())
+            busy = await without_time_for_task(db, event_id=event_id, task_id=task_id)
+            user_ids = [uid for uid in result.scalars().all() if uid not in busy]
 
             if user_ids:
                 svc = NotificationService(db)
