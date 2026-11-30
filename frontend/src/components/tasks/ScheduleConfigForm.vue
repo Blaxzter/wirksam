@@ -78,8 +78,9 @@ function toMinutes(hhmm: string): number | null {
 
 const DAY_MINUTES = 24 * 60
 
-// A window whose end is at or before its start runs into the next morning
-// (18:00–02:00), for the event as for the task (#85).
+// An event window whose end is at or before its start runs into the next
+// morning (18:00–02:00, #85). A task's own window cannot: the shift generator
+// and the backend refuse it, so it is compared as written and flagged below.
 function span(startHhmm: string, endHhmm: string): [number, number] | null {
   const start = toMinutes(startHhmm)
   let end = toMinutes(endHhmm)
@@ -99,11 +100,20 @@ const eventWindow = computed(() => {
   }
 })
 
+/** The task's window ends at or before it starts: not possible for a task. */
+const taskEndsBeforeStart = computed(() => {
+  const start = toMinutes(defaultStartTime.value)
+  const end = toMinutes(defaultEndTime.value)
+  return start !== null && end !== null && end <= start
+})
+
 const outsideEventWindow = computed(() => {
   const w = eventWindow.value
-  if (!w) return false
-  const task = span(defaultStartTime.value, defaultEndTime.value)
-  if (!task) return false
+  if (!w || taskEndsBeforeStart.value) return false
+  const start = toMinutes(defaultStartTime.value)
+  const end = toMinutes(defaultEndTime.value)
+  if (start === null || end === null) return false
+  const task: [number, number] = [start, end]
   // Inside if it fits the window that day, or (the small hours) the one of the
   // evening before.
   return ![0, DAY_MINUTES, -DAY_MINUTES].some(
@@ -124,7 +134,15 @@ const outsideEventWindow = computed(() => {
     </div>
   </div>
   <p
-    v-if="outsideEventWindow && eventWindow"
+    v-if="taskEndsBeforeStart"
+    class="text-destructive -mt-2 flex items-start gap-1.5 text-xs"
+    data-testid="task-window-ends-before-start"
+  >
+    <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
+    <span>{{ t('duties.tasks.createView.schedule.endBeforeStart') }}</span>
+  </p>
+  <p
+    v-else-if="outsideEventWindow && eventWindow"
     class="text-muted-foreground -mt-2 flex items-start gap-1.5 text-xs"
     data-testid="task-outside-event-window"
   >

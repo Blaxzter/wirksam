@@ -436,3 +436,26 @@ class TestRequests:
         await self._ask(app, async_client, test_event_admin_user, shift, test_user)
         wall_clock(dt.datetime(2026, 6, 11, 13, 0))
         assert (await async_client.get("/api/v1/shift-requests/me")).json() == []
+
+    async def test_booking_the_shift_answers_the_request(
+        self,
+        app: FastAPI,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        test_event_admin_user: User,
+        shift: Shift,
+    ):
+        """Booked from the task instead: the request is no longer open."""
+        r = await self._ask(app, async_client, test_event_admin_user, shift, test_user)
+        booked = await async_client.post(
+            "/api/v1/bookings/", json={"shift_id": str(shift.id)}
+        )
+        assert booked.status_code == 201, booked.text
+        assert (await async_client.get("/api/v1/shift-requests/me")).json() == []
+        status = await db_session.scalar(
+            select(col(ShiftRequest.status)).where(
+                col(ShiftRequest.id) == r.json()["id"]
+            )
+        )
+        assert status == "accepted"

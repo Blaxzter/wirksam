@@ -26,12 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import raise_problem
 from app.crud.booking import booking as crud_booking
+from app.crud.event_membership import event_membership as crud_membership
 from app.crud.help_request import help_request as crud_help_request
 from app.crud.shared_list import shared_list as crud_shared_list
 from app.crud.task import task as crud_task
 from app.logic import clock
 from app.logic.availability import Candidate, event_candidates
 from app.logic.booking import book_shift
+from app.logic.booking_capacity import lock_shifts
 from app.logic.notifications.availability_triggers import (
     ShiftNote,
     dispatch_help_accepted,
@@ -301,11 +303,21 @@ async def task_overview(
 
 async def for_user(session: AsyncSession, user: User) -> list[HelpRequestRead]:
     """Calls that went to the user and are still running, newest first: the
-    unanswered ones to answer, the accepted ones as "you are on your way"."""
+    unanswered ones to answer, the accepted ones as "you are on your way".
+    Not on unpublished tasks, nor in events the user has left."""
     out: list[HelpRequestRead] = []
     for row in await crud_help_request.open_for_user(session, user_id=user.id):
         ctx = CallContext(row.call, row.shift, row.task, row.event)
         if is_over(row.shift, ctx.now()) or row.recipient.response == "declined":
+            continue
+        # As for shift requests: not on a task that is no longer published,
+        # nor in an event the user has left.
+        if row.task.status != "published" or (
+            await crud_membership.get_role(
+                session, user_id=user.id, event_id=row.event.id
+            )
+            is None
+        ):
             continue
         out.append(
             await call_read(
@@ -391,6 +403,9 @@ async def send(
         needed=call.needed,
         message=call.message,
         shift=ctx.note(),
+        unregistered_ids=frozenset(
+            c.user.id for c in chosen if c.coverage == "unknown"
+        ),
     )
     return await call_read(
         session, ctx, user=user, counts={None: len(chosen)} if chosen else {}
@@ -442,9 +457,20 @@ async def accept(
     409 ``help.closed`` once it has ended or was cancelled, 409 ``help.filled``
     when enough people said yes, and every check of a booking (overlaps, the
     team, …). Not "voucher shifts only before they start": a help shift starts
-    the moment it is asked for. The caller hears ``help.accepted``.
+    the moment it is asked for. ``book_shift`` records the yes; the caller
+    hears ``help.accepted``.
     """
-    ctx, recipient = await _my_call(session, call_id, user)
+    ctx, _ = await _my_call(session, call_id, user)
+    # On the shift already, booked from the task: the yes is recorded, and that
+    # booking is the answer.
+    mine = await crud_booking.get_by_shift_and_user(
+        session, shift_id=ctx.shift.id, user_id=user.id
+    )
+    if mine is not None and mine.status == "confirmed":
+        await crud_help_request.mark_accepted(
+            session, shift_id=ctx.shift.id, user_id=user.id
+        )
+        return mine
     state = await state_of(session, ctx.call, ctx.shift, ctx.now())
     _refuse_unless_running(state.state)
     if state.state == "filled":
@@ -460,9 +486,6 @@ async def accept(
         background_tasks=background_tasks,
         notify_confirmed=False,
     )
-    recipient.response = "accepted"
-    recipient.responded_at = clock.utc_now()
-    await session.flush()
     background_tasks.add_task(
         dispatch_help_accepted,
         requested_by_id=ctx.call.requested_by_id,
@@ -508,6 +531,9 @@ async def cancel(session: AsyncSession, *, user: User, call_id: uuid.UUID) -> No
             code="help.not_allowed",
             detail="Only whoever sent the call and the task's organisers can end it",
         )
+    # Under the lock bookings of the shift take: a booking landing between
+    # the count and the delete would be left without its shift.
+    await lock_shifts(session, [ctx.shift.id])
     state = await state_of(session, call, ctx.shift, ctx.now())
     _refuse_unless_running(state.state)
 

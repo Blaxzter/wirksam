@@ -243,7 +243,7 @@
   },
   "help.requested": {
     "title": "Help needed at {task_name}",
-    "body": "{requester} needs {needed} at “{task_name}”, {times}.{message} You are free then, by your availability."
+    "body": "{requester} needs {needed} at “{task_name}”, {times}.{message}{why}"
   },
   "help.accepted": {
     "title": "Help is on its way",
@@ -264,5 +264,9 @@
   "shift.cancelled_late": {
     "title": "Short-notice cancellation: {task_name}",
     "body": "{name} cancelled “{slot_title}” on {date}{times}. By their availability, {free} members would have time."
+  },
+  "help.requested.why": {
+    "title": " You are free then, by your availability.",
+    "body": ""
   }
 }

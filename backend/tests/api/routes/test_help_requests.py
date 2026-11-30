@@ -400,3 +400,103 @@ class TestCancel:
         with act_as(app, anna):
             r = await async_client.post(f"/api/v1/help-requests/{call['id']}/cancel")
         assert r.status_code == 403
+
+
+class TestReviewFixes:
+    """Cases found in review: answering by booking, voucher shifts, leaving."""
+
+    async def test_booking_the_shift_directly_counts_as_yes(
+        self,
+        app: FastAPI,
+        async_client: AsyncClient,
+        test_event_admin_user: User,
+        test_task: Task,
+        anna: User,
+    ):
+        with act_as(app, test_event_admin_user):
+            call = (await _send(async_client, test_task, needed=2)).json()
+        with act_as(app, anna):
+            booked = await async_client.post(
+                "/api/v1/bookings/", json={"shift_id": call["shift_id"]}
+            )
+            assert booked.status_code == 201, booked.text
+            mine = (await async_client.get("/api/v1/help-requests/me")).json()
+            again = await async_client.post(
+                f"/api/v1/help-requests/{call['id']}/accept"
+            )
+        assert mine[0]["my_response"] == "accepted"
+        assert again.status_code == 200
+        assert again.json()["id"] == booked.json()["id"]
+
+    async def test_voucher_help_shift_can_be_booked_once_started(
+        self,
+        app: FastAPI,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event_admin_user: User,
+        test_task: Task,
+        test_user: User,
+    ):
+        """Nobody was free, so the shift is there for whoever books it."""
+        test_task.vouchers_per_shift = 2
+        await db_session.flush()
+        with act_as(app, test_event_admin_user):
+            call = (await _send(async_client, test_task)).json()
+        assert call["recipient_count"] == 0
+        r = await async_client.post(
+            "/api/v1/bookings/", json={"shift_id": call["shift_id"]}
+        )
+        assert r.status_code == 201, r.text
+        assert test_user.id is not None
+
+    async def test_a_member_who_left_no_longer_sees_the_call(
+        self,
+        app: FastAPI,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_event_admin_user: User,
+        test_task: Task,
+        anna: User,
+    ):
+        with act_as(app, test_event_admin_user):
+            await _send(async_client, test_task)
+        membership = (
+            await db_session.execute(
+                select(EventMembership).where(
+                    col(EventMembership.user_id) == anna.id,
+                    col(EventMembership.event_id) == test_event.id,
+                )
+            )
+        ).scalar_one()
+        await db_session.delete(membership)
+        await db_session.flush()
+        with act_as(app, anna):
+            mine = await async_client.get("/api/v1/help-requests/me")
+        assert mine.json() == []
+
+    async def test_people_without_availability_are_told_so(
+        self,
+        app: FastAPI,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_event_admin_user: User,
+        test_task: Task,
+        anna: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """Their notice does not claim they have time by their availability."""
+        from app.logic import help_requests as calls
+
+        sent: list[dict[str, Any]] = []
+
+        async def _record(**kwargs: Any) -> None:
+            sent.append(kwargs)
+
+        monkeypatch.setattr(calls, "dispatch_help_requested", _record)
+        carla = await _member(db_session, test_event, "carla")
+        with act_as(app, test_event_admin_user):
+            await _send(async_client, test_task, include_unregistered=True)
+        assert carla.id in sent[0]["unregistered_ids"]
+        assert anna.id not in sent[0]["unregistered_ids"]

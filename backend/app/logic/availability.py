@@ -461,12 +461,21 @@ async def staffing_needs(session: AsyncSession, *, event: Event) -> list[HourNee
 
 
 async def free_for_shift(
-    session: AsyncSession, *, event: Event, task: Task, shift: Shift
+    session: AsyncSession,
+    *,
+    event: Event,
+    task: Task,
+    shift: Shift,
+    leave_out: uuid.UUID | None = None,
 ) -> int:
     """How many members would have time for ``shift``, leaving out whoever is
     on it already. For the notices that say so (an unfilled shift starting
-    soon, a late cancellation)."""
+    soon, a late cancellation). ``leave_out`` is someone who does not count
+    either: who just cancelled has time by their availability, and still
+    cannot come."""
     bookers = await crud_booking.confirmed_bookers(session, slot_ids=[shift.id])
     booked = {user_id for user_id, _, _ in bookers.get(shift.id, [])}
     found = await shift_candidates(session, event=event, task=task, shift=shift)
+    if leave_out is not None:
+        booked.add(leave_out)
     return sum(1 for c in found if c.is_free and c.user.id not in booked)

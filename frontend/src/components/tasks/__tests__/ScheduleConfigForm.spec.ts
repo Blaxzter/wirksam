@@ -9,7 +9,8 @@ import i18n from '@/locales/i18n'
 
 /**
  * The soft hint that a task's daily window lies outside the event's default
- * hours. Either window may run past midnight (#85).
+ * hours. The event's window may run past midnight (#85); a task's may not,
+ * which the form says instead.
  */
 
 vi.mock('@/composables/useFormatters', () => ({
@@ -61,10 +62,12 @@ describe('ScheduleConfigForm, outside the event window', () => {
     expect(outside(mountForm(evening, ['01:00', '03:00']))).toBe(true)
   })
 
-  it('understands a task window past midnight', () => {
-    expect(outside(mountForm(['18:00:00', '02:00:00'], ['22:00', '01:00']))).toBe(false)
-    expect(outside(mountForm(['18:00:00', '02:00:00'], ['22:00', '04:00']))).toBe(true)
-    expect(outside(mountForm(['09:00:00', '17:00:00'], ['16:00', '01:00']))).toBe(true)
+  it('says a task window cannot run past midnight', () => {
+    const w = mountForm(['18:00:00', '02:00:00'], ['22:00', '01:00'])
+    expect(w.find('[data-testid="task-window-ends-before-start"]').exists()).toBe(true)
+    expect(outside(w)).toBe(false)
+    const fine = mountForm(['18:00:00', '02:00:00'], ['22:00', '23:30'])
+    expect(fine.find('[data-testid="task-window-ends-before-start"]').exists()).toBe(false)
   })
 
   it('names the window in the hint', () => {

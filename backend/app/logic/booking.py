@@ -21,6 +21,8 @@ from app.core.errors import raise_problem
 from app.crud.booking import booking as crud_booking
 from app.crud.booking_reminder import booking_reminder as crud_reminder
 from app.crud.event_membership import event_membership as crud_membership
+from app.crud.help_request import help_request as crud_help_request
+from app.crud.shift_request import shift_request as crud_shift_request
 from app.crud.task import task as crud_task
 from app.logic import clock
 from app.logic.booking_capacity import lock_shifts
@@ -142,7 +144,8 @@ async def book_shift(
     ``booking.shift_started``), then, under ``lock_shifts``, 409
     ``booking.already_exists``, 409 ``booking.time_conflict`` and 409
     ``booking.slot_full``. A cancelled booking of the same shift is
-    reactivated. Writes the user's default reminders and sends
+    reactivated. A pending request for the shift counts as accepted, and a
+    help call behind it as answered with yes. Writes the user's default reminders and sends
     ``booking.confirmed`` (unless ``notify_confirmed`` is off, for a caller that
     sends its own notice) and ``booking.shift_cobooked``.
 
@@ -240,6 +243,13 @@ async def book_shift(
             new_user_name=user.name,
             existing_user_ids=existing_user_ids,
         )
+
+    # However they got on it, a request for this shift is answered, and a help
+    # call behind it counts their yes.
+    await crud_shift_request.close_pending(
+        session, shift_id=shift.id, user_id=user.id, status="accepted"
+    )
+    await crud_help_request.mark_accepted(session, shift_id=shift.id, user_id=user.id)
 
     # The user's default reminders. Replaced rather than added: a reactivated
     # booking still has the rows its cancel left, under the same offsets.

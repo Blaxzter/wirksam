@@ -823,6 +823,7 @@
                 "addException": "Add Exception",
                 "defaultEndTime": "Default End Time",
                 "defaultStartTime": "Default Start Time",
+                "endBeforeStart": "A task's daily window has to end after it starts. Add shifts that cross midnight one at a time with \"Add single shift\".",
                 "minutes": "{n} minutes",
                 "outsideEventWindow": "Outside the event's default hours ({range}). The task will still be created.",
                 "overrides": "Date Exceptions",

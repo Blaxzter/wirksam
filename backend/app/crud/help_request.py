@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.logic import clock
 from app.models.event import Event
 from app.models.help_request import HelpRequest, HelpRequestRecipient
 from app.models.shift import Shift
@@ -142,6 +143,37 @@ class CRUDHelpRequest:
             .order_by(col(HelpRequest.created_at).desc())
         )
         return [CallToUser(c, r, s, t, e) for c, r, s, t, e in result.all()]
+
+    async def is_help_shift(
+        self, session: AsyncSession, *, shift_id: uuid.UUID
+    ) -> bool:
+        """Whether the shift was added by a help call."""
+        result = await session.execute(
+            select(col(HelpRequest.id)).where(col(HelpRequest.shift_id) == shift_id)
+        )
+        return result.first() is not None
+
+    async def mark_accepted(
+        self, session: AsyncSession, *, shift_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        """Record a yes from the user to the call behind ``shift_id``, if the
+        call went to them, however they booked it."""
+        result = await session.execute(
+            select(HelpRequestRecipient)
+            .join(
+                HelpRequest,
+                col(HelpRequest.id) == col(HelpRequestRecipient.help_request_id),
+            )
+            .where(
+                col(HelpRequest.shift_id) == shift_id,
+                col(HelpRequestRecipient.user_id) == user_id,
+            )
+        )
+        for recipient in result.scalars().all():
+            if recipient.response != "accepted":
+                recipient.response = "accepted"
+                recipient.responded_at = clock.utc_now()
+        await session.flush()
 
 
 help_request = CRUDHelpRequest()

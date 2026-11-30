@@ -243,7 +243,7 @@
   },
   "help.requested": {
     "title": "Hilfe gebraucht bei {task_name}",
-    "body": "{requester} braucht {needed} bei „{task_name}“, {times}.{message} Laut deiner Verfügbarkeit hast du dann Zeit."
+    "body": "{requester} braucht {needed} bei „{task_name}“, {times}.{message}{why}"
   },
   "help.accepted": {
     "title": "Hilfe ist unterwegs",
@@ -264,5 +264,9 @@
   "shift.cancelled_late": {
     "title": "Kurzfristige Absage: {task_name}",
     "body": "{name} hat „{slot_title}“ am {date}{times} abgesagt. Laut Verfügbarkeit hätten {free} Mitglieder Zeit."
+  },
+  "help.requested.why": {
+    "title": " Laut deiner Verfügbarkeit hast du dann Zeit.",
+    "body": ""
   }
 }

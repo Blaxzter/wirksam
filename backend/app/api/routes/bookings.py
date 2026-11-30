@@ -11,6 +11,7 @@ from app.core.errors import raise_problem
 from app.crud.booking import booking as crud_booking
 from app.crud.booking_reminder import booking_reminder as crud_reminder
 from app.crud.event import event as crud_event
+from app.crud.help_request import help_request as crud_help_request
 from app.crud.shift import shift as crud_shift
 from app.crud.task import task as crud_task
 from app.logic import clock
@@ -175,7 +176,11 @@ async def create_booking(
         zone=zone,
         background_tasks=background_tasks,
         notes=booking_in.notes,
-        refuse_started=task.vouchers_per_shift > 0 and access is None,
+        # A help call's shift starts the moment it is asked for, so "voucher
+        # shifts only before they start" would leave it to the organisers.
+        refuse_started=task.vouchers_per_shift > 0
+        and access is None
+        and not await crud_help_request.is_help_shift(session, shift_id=shift.id),
     )
 
 
@@ -323,6 +328,7 @@ async def _tell_if_late(
         dispatch_shift_cancelled_late,
         shift_id=shift.id,
         cancelled_by_id=actor.id,
+        owner_id=booking.user_id,
         name=owner.name if owner else None,
     )
 

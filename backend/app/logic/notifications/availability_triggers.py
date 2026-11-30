@@ -195,8 +195,13 @@ async def dispatch_help_requested(
     needed: int,
     message: str | None,
     shift: ShiftNote,
+    unregistered_ids: frozenset[uuid.UUID] = frozenset(),
 ) -> None:
-    """Send a help call to the free members it was addressed to."""
+    """Send a help call to the free members it was addressed to.
+
+    Those in ``unregistered_ids`` entered no availability (the caller asked to
+    include them), so their notice does not say they have time by it.
+    """
     if not recipient_ids:
         return
 
@@ -206,24 +211,31 @@ async def dispatch_help_requested(
 
     try:
         async with async_session() as db:
-            await NotificationService(db).notify(
-                recipient_ids=recipient_ids,
-                type_code="help.requested",
-                message_factory=lambda lang: get_message(
-                    "help.requested",
-                    lang,
-                    requester=_someone(requester_name, lang),
-                    needed=people(needed, lang),
-                    task_name=shift.task_name,
-                    times=_times(),
-                    message=_quoted_note(message, lang),
-                ),
-                data={
-                    "help_request_id": str(help_request_id),
-                    "slot_id": str(shift.shift_id),
-                },
-                scope_chain=shift.scope_chain,
-            )
+            svc = NotificationService(db)
+            registered = [u for u in recipient_ids if u not in unregistered_ids]
+            unregistered = [u for u in recipient_ids if u in unregistered_ids]
+            for ids, why in ((registered, True), (unregistered, False)):
+                if not ids:
+                    continue
+                await svc.notify(
+                    recipient_ids=ids,
+                    type_code="help.requested",
+                    message_factory=lambda lang, why=why: get_message(
+                        "help.requested",
+                        lang,
+                        requester=_someone(requester_name, lang),
+                        needed=people(needed, lang),
+                        task_name=shift.task_name,
+                        times=_times(),
+                        message=_quoted_note(message, lang),
+                        why=get_message("help.requested.why", lang)[0] if why else "",
+                    ),
+                    data={
+                        "help_request_id": str(help_request_id),
+                        "slot_id": str(shift.shift_id),
+                    },
+                    scope_chain=shift.scope_chain,
+                )
             await db.commit()
     except Exception:
         logger.exception("Failed to dispatch help.requested notification")
@@ -300,6 +312,7 @@ async def dispatch_shift_cancelled_late(
     *,
     shift_id: uuid.UUID,
     cancelled_by_id: uuid.UUID,
+    owner_id: uuid.UUID,
     name: str | None,
 ) -> None:
     """Tell the task's people in charge (or, without any, the event admins)
@@ -317,7 +330,9 @@ async def dispatch_shift_cancelled_late(
             recipients = await _late_cancel_recipients(db, task, event, cancelled_by_id)
             if not recipients:
                 return
-            free = await free_for_shift(db, event=event, task=task, shift=shift)
+            free = await free_for_shift(
+                db, event=event, task=task, shift=shift, leave_out=owner_id
+            )
             note = ShiftNote(
                 shift_id=shift.id,
                 task_id=task.id,

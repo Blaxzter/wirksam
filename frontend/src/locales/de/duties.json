@@ -823,6 +823,7 @@
                 "addException": "Ausnahme hinzufügen",
                 "defaultEndTime": "Standard-Endzeit",
                 "defaultStartTime": "Standard-Startzeit",
+                "endBeforeStart": "Das tägliche Fenster einer Aufgabe muss nach dem Start enden. Schichten über Mitternacht legst du einzeln mit „Einzelne Schicht hinzufügen“ an.",
                 "minutes": "{n} Minuten",
                 "outsideEventWindow": "Außerhalb der Standardzeit der Veranstaltung ({range}). Die Aufgabe wird trotzdem erstellt.",
                 "overrides": "Datumsausnahmen",

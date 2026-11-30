@@ -96,6 +96,7 @@ class TestCancelRoute:
             {
                 "shift_id": booking.shift_id,
                 "cancelled_by_id": test_user.id,
+                "owner_id": test_user.id,
                 "name": test_user.name,
             }
         ]
@@ -160,3 +161,40 @@ class TestRecipients:
             db_session, test_task, test_event, test_event_admin_user.id
         )
         assert got == [test_admin_user.id]
+
+
+class TestFreeCount:
+    async def test_who_just_cancelled_is_not_counted(
+        self,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_task: Task,
+        test_user: User,
+        booking: Booking,
+    ) -> None:
+        from app.logic.availability import free_for_shift
+        from app.models.user_availability import UserAvailability
+
+        db_session.add(
+            UserAvailability(
+                user_id=test_user.id,
+                event_id=test_event.id,
+                availability_type="fully_available",
+            )
+        )
+        booking.status = "cancelled"
+        await db_session.flush()
+        shift = await db_session.get(Shift, booking.shift_id)
+        assert shift is not None
+        free = await free_for_shift(
+            db_session, event=test_event, task=test_task, shift=shift
+        )
+        without_them = await free_for_shift(
+            db_session,
+            event=test_event,
+            task=test_task,
+            shift=shift,
+            leave_out=test_user.id,
+        )
+        assert free == 1
+        assert without_them == 0

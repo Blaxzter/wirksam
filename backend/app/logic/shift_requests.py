@@ -220,7 +220,8 @@ async def assign(
     403 ``shift_request.not_open_for_assignment`` for anyone else. Every
     booking check runs for the member, except "voucher shifts only before they
     start", which never applies to an organiser. An open request of theirs for
-    the shift counts as accepted. The member hears ``shift.assigned``.
+    the shift counts as accepted (``book_shift``). The member hears
+    ``shift.assigned``.
     """
     require_published(ctx.task)
     availability = await crud_availability.get_by_user_and_group(
@@ -243,9 +244,6 @@ async def assign(
         zone=ctx.event.timezone,
         background_tasks=background_tasks,
         notify_confirmed=False,
-    )
-    await crud_shift_request.close_pending(
-        session, shift_id=ctx.shift.id, user_id=member.id, status="accepted"
     )
     background_tasks.add_task(
         dispatch_shift_assigned,
@@ -320,7 +318,9 @@ def _refuse_answered(row: ShiftRequest) -> None:
 
 async def withdraw(session: AsyncSession, *, user: User, request_id: uuid.UUID) -> None:
     """Withdraw an unanswered request: the task's organisers only."""
-    row = await crud_shift_request.get(session, request_id)
+    # Locked before the check, as an answer is: a yes given at the same
+    # moment must not be overwritten with "withdrawn".
+    row = await crud_shift_request.get(session, request_id, for_update=True)
     if row is None:
         raise_problem(
             404, code="shift_request.not_found", detail="Shift request not found"
