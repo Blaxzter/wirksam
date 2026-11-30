@@ -82,7 +82,7 @@ const extras: readonly { key: string; icon: Component; doc?: string }[] = [
   { key: 'peopleInCharge', icon: ShieldCheckIcon, doc: 'feature/people-in-charge' },
   { key: 'teams', icon: UsersRoundIcon, doc: 'feature/teams' },
   { key: 'people', icon: UsersIcon, doc: 'feature/members' },
-  { key: 'availability', icon: CalendarClockIcon, doc: 'feature/booking' },
+  { key: 'availability', icon: CalendarClockIcon, doc: 'feature/availability' },
   { key: 'calendarFeed', icon: RssIcon, doc: 'feature/booking' },
   { key: 'reports', icon: ChartNoAxesColumnIcon, doc: 'feature/hours-and-reports' },
   { key: 'discover', icon: GlobeIcon, doc: 'feature/members' },
