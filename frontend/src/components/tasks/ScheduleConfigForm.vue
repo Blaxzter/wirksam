@@ -76,14 +76,25 @@ function toMinutes(hhmm: string): number | null {
   return hi * 60 + mi
 }
 
+const DAY_MINUTES = 24 * 60
+
+// A window whose end is at or before its start runs into the next morning
+// (18:00–02:00), for the event as for the task (#85).
+function span(startHhmm: string, endHhmm: string): [number, number] | null {
+  const start = toMinutes(startHhmm)
+  let end = toMinutes(endHhmm)
+  if (start === null || end === null) return null
+  if (end <= start) end += DAY_MINUTES
+  return [start, end]
+}
+
 const eventWindow = computed(() => {
   if (!props.eventStartTime || !props.eventEndTime) return null
-  const start = toMinutes(props.eventStartTime.slice(0, 5))
-  const end = toMinutes(props.eventEndTime.slice(0, 5))
-  if (start === null || end === null) return null
+  const s = span(props.eventStartTime.slice(0, 5), props.eventEndTime.slice(0, 5))
+  if (!s) return null
   return {
-    start,
-    end,
+    start: s[0],
+    end: s[1],
     label: `${props.eventStartTime.slice(0, 5)}–${props.eventEndTime.slice(0, 5)}`,
   }
 })
@@ -91,10 +102,13 @@ const eventWindow = computed(() => {
 const outsideEventWindow = computed(() => {
   const w = eventWindow.value
   if (!w) return false
-  const start = toMinutes(defaultStartTime.value)
-  const end = toMinutes(defaultEndTime.value)
-  if (start === null || end === null) return false
-  return start < w.start || end > w.end
+  const task = span(defaultStartTime.value, defaultEndTime.value)
+  if (!task) return false
+  // Inside if it fits the window that day, or (the small hours) the one of the
+  // evening before.
+  return ![0, DAY_MINUTES, -DAY_MINUTES].some(
+    (shift) => task[0] + shift >= w.start && task[1] + shift <= w.end,
+  )
 })
 </script>
 

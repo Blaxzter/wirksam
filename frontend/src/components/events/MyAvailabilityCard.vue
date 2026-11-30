@@ -7,6 +7,8 @@ import { useI18n } from 'vue-i18n'
 import AvailabilityPaintGrid from '@/components/events/AvailabilityPaintGrid.vue'
 import DailyWindowPicker from '@/components/events/DailyWindowPicker.vue'
 
+import { availabilityTotals } from '@/lib/availability-grid'
+
 type AvailabilityType = 'fully_available' | 'specific_dates' | 'time_range'
 
 const props = defineProps<{
@@ -17,6 +19,8 @@ const props = defineProps<{
   dailyFrom: number
   dailyTo: number
   dailyExcluded: Set<number>
+  /** Where the daily slider's 24 hours start (the hour before which nothing is offered). */
+  dailyTrackStart?: number
   /**
    * While the saved availability is still loading. Whatever is picked before
    * it arrives would be overwritten by it, so nothing can be picked yet.
@@ -34,20 +38,21 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const totalHours = computed(() => {
-  if (props.mode === 'fully_available') return props.hours.length * props.days.length
-  if (props.mode === 'time_range') {
-    const enabled = props.days.length - props.dailyExcluded.size
-    return Math.max(0, props.dailyTo - props.dailyFrom) * enabled
-  }
-  return props.avail.size
-})
-
-const totalDays = computed(() => {
-  if (props.mode === 'fully_available') return props.days.length
-  if (props.mode === 'time_range') return props.days.length - props.dailyExcluded.size
-  return new Set([...props.avail].map((k) => k.split('-')[0])).size
-})
+const totals = computed(() =>
+  availabilityTotals(
+    {
+      mode: props.mode,
+      cells: props.avail,
+      from: props.dailyFrom,
+      to: props.dailyTo,
+      excluded: props.dailyExcluded,
+    },
+    props.days.length,
+    props.hours.length,
+  ),
+)
+const totalHours = computed(() => totals.value.hours)
+const totalDays = computed(() => totals.value.days)
 
 const modes: { key: AvailabilityType; title: string; sub: string; icon: unknown }[] = [
   {
@@ -212,6 +217,7 @@ const daysWord = computed(() => t('duties.availability.days'))
         :from="dailyFrom"
         :to="dailyTo"
         :excluded-days="dailyExcluded"
+        :track-start="dailyTrackStart ?? 0"
         @update:from="(v) => emit('update:dailyFrom', v)"
         @update:to="(v) => emit('update:dailyTo', v)"
         @update:excluded-days="(v) => emit('update:dailyExcluded', v)"

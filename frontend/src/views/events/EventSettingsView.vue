@@ -12,6 +12,7 @@ import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import Button from '@/components/ui/button/Button.vue'
 
 import EventAppearanceSettings from '@/components/events/EventAppearanceSettings.vue'
+import EventHelpCallSettings from '@/components/events/EventHelpCallSettings.vue'
 import EventDetailsSummary from '@/components/events/EventDetailsSummary.vue'
 import EventEditForm from '@/components/events/EventEditForm.vue'
 import EventHours from '@/components/events/EventHours.vue'
@@ -365,6 +366,7 @@ onMounted(loadEvent)
             @cancel="router.back()"
           />
           <EventAppearanceSettings :event="event" @updated="handleUpdated" />
+          <EventHelpCallSettings :event="event" @updated="handleUpdated" />
         </template>
         <EventDetailsSummary v-else :event="event" />
       </div>

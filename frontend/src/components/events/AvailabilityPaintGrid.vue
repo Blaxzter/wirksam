@@ -9,6 +9,8 @@ import { useFormatters } from '@/composables/useFormatters'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 import ScrollRow from '@/components/utils/ScrollRow.vue'
 
+import { cellKey, columnCount, localIsoDate } from '@/lib/availability-grid'
+
 const props = defineProps<{
   days: Date[]
   hours: number[]
@@ -22,7 +24,8 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const { formatDateLabel } = useFormatters()
 
-const cellKey = (d: number, h: number) => `${d}-${h}`
+/** The row where a column passes midnight into the next morning (not its first row). */
+const midnightRow = (i: number, h: number) => i > 0 && h === 0
 
 interface PaintState {
   adding: boolean
@@ -46,8 +49,7 @@ watch(
   },
 )
 
-const dayCount = (di: number): number =>
-  props.hours.filter((h) => props.modelValue.has(cellKey(di, h))).length
+const dayCount = (di: number): number => columnCount(props.modelValue, di, props.hours)
 
 function commitToggle(di: number, h: number, adding: boolean) {
   const k = cellKey(di, h)
@@ -130,7 +132,7 @@ const dayHeaderNarrow = computed(
 )
 
 function dayLabel(d: Date) {
-  return formatDateLabel(d.toISOString().slice(0, 10), {
+  return formatDateLabel(localIsoDate(d), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -154,20 +156,27 @@ function dayLabel(d: Date) {
           v-for="(h, i) in hours"
           :key="h"
           class="text-muted-foreground flex h-[26px] items-start justify-end pr-2 text-[10px] font-medium"
-          :class="i > 0 && h % 3 === 0 ? 'border-border/50 border-t border-dashed' : ''"
+          :class="
+            midnightRow(i, h)
+              ? 'border-foreground/40 mt-1 border-t font-semibold text-foreground'
+              : i > 0 && h % 3 === 0
+                ? 'border-border/50 border-t border-dashed'
+                : ''
+          "
         >
-          <span v-if="h % 2 === 0">{{ String(h).padStart(2, '0') }}:00</span>
+          <span v-if="h % 2 === 0 || midnightRow(i, h)">{{ String(h).padStart(2, '0') }}:00</span>
         </div>
       </div>
 
       <!-- Hour gutter (mobile, narrower) -->
       <div class="w-8 pt-11 sm:hidden">
         <div
-          v-for="h in hours"
+          v-for="(h, i) in hours"
           :key="h"
           class="text-muted-foreground flex h-[30px] items-start justify-end pr-1.5 text-[10px] font-medium"
+          :class="midnightRow(i, h) ? 'mt-1 font-semibold text-foreground' : ''"
         >
-          <span v-if="h % 2 === 0">{{ String(h).padStart(2, '0') }}</span>
+          <span v-if="h % 2 === 0 || midnightRow(i, h)">{{ String(h).padStart(2, '0') }}</span>
         </div>
       </div>
 
@@ -214,18 +223,19 @@ function dayLabel(d: Date) {
           </HintTooltip>
 
           <div
-            v-for="h in hours"
+            v-for="(h, i) in hours"
             :key="h"
             data-cell
             :data-day="di"
             :data-hour="h"
             style="touch-action: none"
             class="mb-0.5 h-7 cursor-pointer rounded-sm border transition-colors sm:h-6"
-            :class="
+            :class="[
               modelValue.has(cellKey(di, h))
                 ? 'border-primary bg-primary'
-                : 'border-border/60 bg-background hover:border-primary/40'
-            "
+                : 'border-border/60 bg-background hover:border-primary/40',
+              midnightRow(i, h) ? 'mt-1' : '',
+            ]"
           />
 
           <div

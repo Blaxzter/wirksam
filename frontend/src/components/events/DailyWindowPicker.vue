@@ -5,12 +5,23 @@ import { useI18n } from 'vue-i18n'
 
 import ScrollRow from '@/components/utils/ScrollRow.vue'
 
-const props = defineProps<{
-  days: Date[]
-  from: number
-  to: number
-  excludedDays: Set<number>
-}>()
+import { dailyTotalHours, formatHour } from '@/lib/availability-grid'
+
+const props = withDefaults(
+  defineProps<{
+    days: Date[]
+    /** Hours on the track: 22 and 26 say 22:00–02:00. */
+    from: number
+    to: number
+    excludedDays: Set<number>
+    /**
+     * Where the track's 24 hours start. 0 is a calendar day; an evening event
+     * starts it in the afternoon, so a window past midnight is one drag.
+     */
+    trackStart?: number
+  }>(),
+  { trackStart: 0 },
+)
 
 const emit = defineEmits<{
   'update:from': [value: number]
@@ -22,13 +33,17 @@ const { t, locale } = useI18n()
 
 const trackEl = ref<HTMLDivElement | null>(null)
 
-const HMIN = 0
-const HMAX = 24
+const SPAN = 24
 
-const fromPct = computed(() => (props.from / HMAX) * 100)
-const toPct = computed(() => (props.to / HMAX) * 100)
+const pct = (h: number) => ((h - props.trackStart) / SPAN) * 100
+const fromPct = computed(() => pct(props.from))
+const toPct = computed(() => pct(props.to))
 const enabledDayCount = computed(() => props.days.length - props.excludedDays.size)
-const totalHours = computed(() => Math.max(0, props.to - props.from) * enabledDayCount.value)
+const totalHours = computed(() =>
+  dailyTotalHours(props.from, props.to, enabledDayCount.value),
+)
+/** The window ends after midnight, on the next day. */
+const endsNextDay = computed(() => props.to > SPAN)
 
 function toggleDay(di: number) {
   const next = new Set(props.excludedDays)
@@ -37,7 +52,8 @@ function toggleDay(di: number) {
   emit('update:excludedDays', next)
 }
 
-const fmt = (h: number) => `${String(h).padStart(2, '0')}:00`
+const fromLabel = computed(() => formatHour(props.from))
+const toLabel = computed(() => formatHour(props.to, true))
 
 function handleDown(edge: 'from' | 'to', e: PointerEvent) {
   e.preventDefault()
@@ -47,8 +63,8 @@ function handleDown(edge: 'from' | 'to', e: PointerEvent) {
     const track = trackEl.value
     if (!track) return
     const r = track.getBoundingClientRect()
-    const pct = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))
-    const h = Math.round(HMIN + pct * (HMAX - HMIN))
+    const share = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))
+    const h = Math.round(props.trackStart + share * SPAN)
     if (edge === 'from') {
       emit('update:from', Math.min(h, props.to - 1))
     } else {
@@ -63,7 +79,15 @@ function handleDown(edge: 'from' | 'to', e: PointerEvent) {
   window.addEventListener('pointerup', up)
 }
 
-const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24]
+// Every third hour on the track, labelled with its clock hour.
+const ticks = computed(() => {
+  const out: { at: number; label: string }[] = []
+  for (let h = props.trackStart; h <= props.trackStart + SPAN; h += 1) {
+    if (h % 3 !== 0) continue
+    out.push({ at: pct(h), label: h === SPAN && props.trackStart === 0 ? '24' : String(h % SPAN) })
+  }
+  return out
+})
 </script>
 
 <template>
@@ -71,9 +95,12 @@ const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24]
     <div class="mb-3 flex items-baseline justify-between">
       <div class="text-muted-foreground text-xs">
         <span>{{ t('duties.availability.fields.startTime') }}</span>
-        <strong class="text-foreground mx-1.5 text-[15px] font-semibold">{{ fmt(from) }}</strong>
+        <strong class="text-foreground mx-1.5 text-[15px] font-semibold">{{ fromLabel }}</strong>
         <span>—</span>
-        <strong class="text-foreground mx-1.5 text-[15px] font-semibold">{{ fmt(to) }}</strong>
+        <strong class="text-foreground mx-1.5 text-[15px] font-semibold">{{ toLabel }}</strong>
+        <span v-if="endsNextDay" data-testid="daily-ends-next-day">
+          {{ t('duties.availability.nextMorning') }}
+        </span>
       </div>
       <div class="text-muted-foreground text-[11px]">
         {{ t('duties.availability.dailyTotalHours', { count: totalHours }) }}
@@ -82,18 +109,19 @@ const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24]
 
     <div
       ref="trackEl"
+      data-testid="daily-track"
       class="bg-background border-border relative h-11 select-none rounded-md border"
     >
       <div
-        v-for="h in ticks"
-        :key="h"
+        v-for="tick in ticks"
+        :key="tick.at"
         class="bg-border/70 absolute top-0 bottom-0 w-px"
-        :style="{ left: `${(h / 24) * 100}%` }"
+        :style="{ left: `${tick.at}%` }"
       >
         <div
           class="text-muted-foreground absolute -top-4 -translate-x-1/2 text-[9px] font-semibold"
         >
-          {{ h }}
+          {{ tick.label }}
         </div>
       </div>
 
@@ -140,7 +168,7 @@ const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24]
         </span>
         <span class="text-[15px] font-semibold leading-none">{{ d.getDate() }}</span>
         <span class="text-[10px] font-medium opacity-75">
-          {{ excludedDays.has(i) ? '—' : `${fmt(from)}–${fmt(to)}` }}
+          {{ excludedDays.has(i) ? '—' : `${fromLabel}–${toLabel}` }}
         </span>
       </button>
     </ScrollRow>

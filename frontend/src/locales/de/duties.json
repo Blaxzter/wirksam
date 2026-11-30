@@ -23,7 +23,7 @@
             "type": "Verfügbarkeitstyp"
         },
         "fullyAvailableDays": "Voll verfügbar an allen {count} Tagen",
-        "fullyAvailableHint": "Die Organisator:innen sehen, dass du an all diesen Tagen Zeit hast. Deine Schichten buchst du trotzdem selbst.",
+        "fullyAvailableHint": "Die Organisator:innen sehen, dass du an all diesen Tagen Zeit hast, und können dich für Schichten anfragen.",
         "fullyAvailableShort": "Alle Programmtage",
         "heatLegendFull": "voll",
         "heatLegendLow": "wenig",
@@ -41,7 +41,17 @@
         "modeSpecificSub": "Pro Tag malen",
         "modeTimeRange": "Tägliches Fenster",
         "modeTimeRangeSub": "Gleiche Stunden täglich",
+        "needs": {
+            "hint": "Engster Moment, rot wo Leute fehlen",
+            "none": "keine offenen Plätze",
+            "title": "Noch gebraucht",
+            "worst": "am engsten um {time}: {needed} offen, {available} mit Zeit"
+        },
+        "nextMorning": "am nächsten Morgen",
         "notRegistered": "Du hast noch keine Verfügbarkeit eingetragen.",
+        "openForAssignment": "Organisator:innen dürfen mich direkt für Schichten einteilen",
+        "openForAssignmentOff": "Sonst fragen sie dich zuerst, und du entscheidest.",
+        "openForAssignmentOn": "Sie können dich in eine Schicht eintragen, die zu deinen Zeiten passt, und du bekommst dann Bescheid.",
         "paintHint": "Zum Markieren klicken und ziehen. Auf den Tageskopf tippen, um den ganzen Tag zu wählen.",
         "people": "Personen",
         "presetWeekday": "Vorlage: 9–17",
@@ -354,6 +364,7 @@
             "subtitle": "Ein Name und ein Zeitraum genügen. Alles andere lässt sich später ändern.",
             "timesEmpty": "Nicht festgelegt, die Verfügbarkeit umfasst also den ganzen Tag",
             "timesSummary": "{start} bis {end}",
+            "timesSummaryOvernight": "{start} bis {end} am nächsten Morgen",
             "title": "Veranstaltung erstellen"
         },
         "created": "Veranstaltung erstellt",
@@ -407,8 +418,8 @@
         },
         "fields": {
             "defaultTimes": "Standard-Zeitfenster",
-            "defaultTimesHint": "Optional. Das Verfügbarkeitsraster zeigt standardmäßig nur diese Stunden. Aufgaben lassen sich trotzdem auch außerhalb planen. Geht die Veranstaltung bis in den nächsten Morgen, lass beide Felder leer und lege Schichten über Mitternacht einzeln mit „Einzelne Schicht hinzufügen“ an.",
-            "defaultTimesInvalid": "Die Endzeit muss nach der Startzeit liegen. Zeitfenster über Mitternacht sind noch nicht möglich. Lass für Veranstaltungen über Nacht beide Felder leer.",
+            "defaultTimesHint": "Optional. Das Verfügbarkeitsraster zeigt standardmäßig nur diese Stunden. Aufgaben lassen sich trotzdem auch außerhalb planen. Liegt die Endzeit vor der Startzeit, geht das Fenster bis in den nächsten Morgen: 18:00 bis 02:00 ist ein Abend. Schichten über Mitternacht legst du einzeln mit „Einzelne Schicht hinzufügen“ an.",
+            "defaultTimesInvalid": "Start- und Endzeit dürfen nicht gleich sein.",
             "description": "Beschreibung",
             "descriptionFormatting": "Du kannst **fett**, Listen und Links verwenden.",
             "endDate": "Enddatum",

@@ -199,6 +199,26 @@ export const zBookingsTrendPoint = z.object({
 })
 
 /**
+ * BusyWith
+ *
+ * The confirmed shift that keeps a member busy, with as much as an
+ * organiser needs to see why.
+ */
+export const zBusyWith = z
+  .object({
+    shift_id: z.uuid(),
+    title: z.string(),
+    task_name: z.string().nullish(),
+    date: z.iso.date(),
+    start_time: z.iso.time().nullish(),
+    end_time: z.iso.time().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      'The confirmed shift that keeps a member busy, with as much as an\norganiser needs to see why.',
+  })
+
+/**
  * CalendarFeedRead
  *
  * Response for calendar feed management endpoints.
@@ -293,6 +313,7 @@ export const zDashboardOpenShift = z
     taken: z.int(),
     capacity: z.int(),
     places_left: z.int(),
+    my_availability: z.enum(['full', 'partial', 'none', 'unknown']).nullish(),
   })
   .register(z.globalRegistry, {
     description: 'A shift that still has room, offered to the user to pick up.',
@@ -584,6 +605,7 @@ export const zEventRead = z.object({
   voucher_manual_redeem: z.enum(['on_shift', 'in_charge']).optional().default('on_shift'),
   managers_edit_voucher_shifts: z.boolean().optional().default(false),
   managers_share_lists: z.boolean().optional().default(true),
+  help_requests: z.enum(['off', 'admins', 'in_charge', 'on_shift']).optional().default('in_charge'),
   logo_etag: z.string().nullish(),
   logo_width: z.int().nullish(),
   logo_height: z.int().nullish(),
@@ -664,6 +686,7 @@ export const zEventUpdate = z.object({
   voucher_manual_redeem: z.enum(['on_shift', 'in_charge']).nullish(),
   managers_edit_voucher_shifts: z.boolean().nullish(),
   managers_share_lists: z.boolean().nullish(),
+  help_requests: z.enum(['off', 'admins', 'in_charge', 'on_shift']).nullish(),
   primary_color: z
     .union([
       z.enum(['red', 'orange', 'teal', 'blue', 'violet', 'pink', 'slate']),
@@ -829,6 +852,84 @@ export const zGuestTokenRequest = z
   .register(z.globalRegistry, {
     description: "A manage link's token, sent in the body so it never reaches a log.",
   })
+
+/**
+ * HelpRequestCreate
+ */
+export const zHelpRequestCreate = z.object({
+  needed: z.int().gte(1).lte(10),
+  minutes: z.int().gte(30).lte(480),
+  message: z.string().max(300).nullish(),
+  include_unregistered: z.boolean().optional().default(false),
+})
+
+/**
+ * HelpRequestCreated
+ *
+ * The new call. ``recipient_count`` 0 means nobody was free: the shift is
+ * there anyway, for whoever books it from the task.
+ */
+export const zHelpRequestCreated = z
+  .object({
+    id: z.uuid(),
+    event_id: z.uuid(),
+    task_id: z.uuid(),
+    task_name: z.string(),
+    shift_id: z.uuid(),
+    requested_by_id: z.uuid(),
+    requested_by_name: z.string().nullish(),
+    needed: z.int(),
+    message: z.string().nullish(),
+    include_unregistered: z.boolean(),
+    state: z.enum(['open', 'filled', 'closed', 'cancelled']),
+    date: z.iso.date(),
+    start_time: z.iso.time().nullish(),
+    end_time: z.iso.time().nullish(),
+    location: z.string().nullish(),
+    created_at: z.iso.datetime(),
+    recipient_count: z.int(),
+    accepted_count: z.int(),
+    declined_count: z.int(),
+    confirmed_count: z.int(),
+    helper_names: z.array(z.string()).optional().default([]),
+    my_response: z.enum(['accepted', 'declined']).nullish(),
+    is_recipient: z.boolean().optional().default(false),
+    can_cancel: z.boolean().optional().default(false),
+  })
+  .register(z.globalRegistry, {
+    description:
+      'The new call. ``recipient_count`` 0 means nobody was free: the shift is\nthere anyway, for whoever books it from the task.',
+  })
+
+/**
+ * HelpRequestRead
+ */
+export const zHelpRequestRead = z.object({
+  id: z.uuid(),
+  event_id: z.uuid(),
+  task_id: z.uuid(),
+  task_name: z.string(),
+  shift_id: z.uuid(),
+  requested_by_id: z.uuid(),
+  requested_by_name: z.string().nullish(),
+  needed: z.int(),
+  message: z.string().nullish(),
+  include_unregistered: z.boolean(),
+  state: z.enum(['open', 'filled', 'closed', 'cancelled']),
+  date: z.iso.date(),
+  start_time: z.iso.time().nullish(),
+  end_time: z.iso.time().nullish(),
+  location: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  recipient_count: z.int(),
+  accepted_count: z.int(),
+  declined_count: z.int(),
+  confirmed_count: z.int(),
+  helper_names: z.array(z.string()).optional().default([]),
+  my_response: z.enum(['accepted', 'declined']).nullish(),
+  is_recipient: z.boolean().optional().default(false),
+  can_cancel: z.boolean().optional().default(false),
+})
 
 /**
  * InvitationTaskBrief
@@ -1256,6 +1357,26 @@ export const zNotificationTypeRead = z.object({
   default_channels: z.array(z.string()),
   is_active: z.boolean(),
   is_user_configurable: z.boolean(),
+})
+
+/**
+ * OnSiteStatus
+ *
+ * "I'm on site and have time", until when (naive UTC; None: not on site).
+ */
+export const zOnSiteStatus = z
+  .object({
+    on_site_until: z.iso.datetime().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: '"I\'m on site and have time", until when (naive UTC; None: not on site).',
+  })
+
+/**
+ * OnSiteUpdate
+ */
+export const zOnSiteUpdate = z.object({
+  minutes: z.int().gte(15).lte(720),
 })
 
 /**
@@ -2089,6 +2210,13 @@ export const zSharedListUpdate = z
   })
 
 /**
+ * ShiftAssign
+ */
+export const zShiftAssign = z.object({
+  user_id: z.uuid(),
+})
+
+/**
  * ShiftBatchRead
  */
 export const zShiftBatchRead = z.object({
@@ -2145,6 +2273,39 @@ export const zShiftBookingEntry = z
   })
   .register(z.globalRegistry, {
     description: 'A confirmed booking for a shift, with basic user info.',
+  })
+
+/**
+ * ShiftCandidate
+ *
+ * One member of the event, judged against one shift.
+ *
+ * The member fields match ``EventMemberRead``, so the member picker takes the
+ * list as it is. People in charge see the verdict on someone's availability
+ * (``coverage``), never their calendar.
+ */
+export const zShiftCandidate = z
+  .object({
+    user_id: z.uuid(),
+    event_id: z.uuid(),
+    role: z.enum(['owner', 'admin', 'member']),
+    joined_at: z.iso.datetime(),
+    name: z.string().nullish(),
+    email: z.string().nullish(),
+    avatar_etag: z.string().nullish(),
+    coverage: z.enum(['full', 'partial', 'none', 'unknown']),
+    open_for_assignment: z.boolean(),
+    busy_with: zBusyWith.nullish(),
+    may_book: z.boolean(),
+    booked_minutes: z.int(),
+    is_free: z.boolean(),
+    is_booked: z.boolean().optional().default(false),
+    has_pending_request: z.boolean().optional().default(false),
+    on_site: z.boolean().optional().default(false),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "One member of the event, judged against one shift.\n\nThe member fields match ``EventMemberRead``, so the member picker takes the\nlist as it is. People in charge see the verdict on someone's availability\n(``coverage``), never their calendar.",
   })
 
 /**
@@ -2218,6 +2379,7 @@ export const zShiftRead = z.object({
   current_bookings: z.int().optional().default(0),
   is_booked_by_me: z.boolean().optional().default(false),
   collides_with_my_booking: z.boolean().optional().default(false),
+  my_availability: z.enum(['full', 'partial', 'none', 'unknown']).nullish(),
   event_id: z.uuid().nullish(),
   event_timezone: z.string().nullish(),
   team_id: z.uuid().nullish(),
@@ -2236,6 +2398,30 @@ export const zShiftListResponse = z.object({
   total: z.int(),
   skip: z.int(),
   limit: z.int(),
+})
+
+/**
+ * ShiftRequestCreate
+ */
+export const zShiftRequestCreate = z.object({
+  user_id: z.uuid(),
+  message: z.string().max(500).nullish(),
+})
+
+/**
+ * ShiftRequestRead
+ */
+export const zShiftRequestRead = z.object({
+  id: z.uuid(),
+  shift_id: z.uuid(),
+  user_id: z.uuid(),
+  requested_by_id: z.uuid(),
+  message: z.string().nullish(),
+  status: z.enum(['pending', 'accepted', 'declined', 'withdrawn']),
+  created_at: z.iso.datetime(),
+  answered_at: z.iso.datetime().nullish(),
+  user_name: z.string().nullish(),
+  requested_by_name: z.string().nullish(),
 })
 
 /**
@@ -2295,6 +2481,48 @@ export const zMyBookingsListResponse = z.object({
   skip: z.int(),
   limit: z.int(),
 })
+
+/**
+ * ShiftSummaryForRequest
+ *
+ * What a member needs to decide: which shift, when, where, of what.
+ */
+export const zShiftSummaryForRequest = z
+  .object({
+    shift_id: z.uuid(),
+    title: z.string(),
+    date: z.iso.date(),
+    start_time: z.iso.time().nullish(),
+    end_time: z.iso.time().nullish(),
+    location: z.string().nullish(),
+    task_id: z.uuid(),
+    task_name: z.string(),
+    event_id: z.uuid(),
+    event_name: z.string(),
+    event_timezone: z.string(),
+    open_places: z.int(),
+    vouchers_per_shift: z.int().optional().default(0),
+  })
+  .register(z.globalRegistry, {
+    description: 'What a member needs to decide: which shift, when, where, of what.',
+  })
+
+/**
+ * MyShiftRequest
+ *
+ * A request waiting for the current user's answer.
+ */
+export const zMyShiftRequest = z
+  .object({
+    id: z.uuid(),
+    message: z.string().nullish(),
+    created_at: z.iso.datetime(),
+    requested_by_name: z.string().nullish(),
+    shift: zShiftSummaryForRequest,
+  })
+  .register(z.globalRegistry, {
+    description: "A request waiting for the current user's answer.",
+  })
 
 /**
  * ShiftUpdate
@@ -2372,6 +2600,21 @@ export const zSidebarResponse = z.object({
 })
 
 /**
+ * StaffingHour
+ *
+ * One hour of the event that still needs people, next to who has time.
+ */
+export const zStaffingHour = z
+  .object({
+    start: z.iso.datetime(),
+    needed: z.int(),
+    available: z.int(),
+  })
+  .register(z.globalRegistry, {
+    description: 'One hour of the event that still needs people, next to who has time.',
+  })
+
+/**
  * TaskBookingEntry
  *
  * A confirmed booking with slot_id, for the bulk task bookings endpoint.
@@ -2439,6 +2682,21 @@ export const zTaskFillRate = z.object({
   confirmed_bookings: z.int(),
   fill_rate: z.number(),
 })
+
+/**
+ * TaskHelpRequests
+ *
+ * A task's running and recent help calls, for the task page.
+ */
+export const zTaskHelpRequests = z
+  .object({
+    items: z.array(zHelpRequestRead),
+    can_send: z.boolean(),
+    blocked_reason: z.string().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: "A task's running and recent help calls, for the task page.",
+  })
 
 /**
  * TaskManagerAdd
@@ -3171,12 +3429,20 @@ export const zSharedListOverview = z.object({
 
 /**
  * UserAvailabilityDateInput
+ *
+ * One stretch of a day. An end before the start runs into the next
+ * morning (an evening column of the grid, 18:00-02:00).
  */
-export const zUserAvailabilityDateInput = z.object({
-  date: z.iso.date(),
-  start_time: z.iso.time().nullish(),
-  end_time: z.iso.time().nullish(),
-})
+export const zUserAvailabilityDateInput = z
+  .object({
+    date: z.iso.date(),
+    start_time: z.iso.time().nullish(),
+    end_time: z.iso.time().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      'One stretch of a day. An end before the start runs into the next\nmorning (an evening column of the grid, 18:00-02:00).',
+  })
 
 /**
  * UserAvailabilityCreate
@@ -3186,6 +3452,7 @@ export const zUserAvailabilityCreate = z.object({
   notes: z.string().nullish(),
   default_start_time: z.iso.time().nullish(),
   default_end_time: z.iso.time().nullish(),
+  open_for_assignment: z.boolean().optional().default(false),
   dates: z
     .array(z.union([z.iso.date(), zUserAvailabilityDateInput]))
     .optional()
@@ -3210,6 +3477,7 @@ export const zUserAvailabilityRead = z.object({
   notes: z.string().nullish(),
   default_start_time: z.iso.time().nullish(),
   default_end_time: z.iso.time().nullish(),
+  open_for_assignment: z.boolean().optional().default(false),
   id: z.uuid(),
   user_id: z.uuid(),
   event_id: z.uuid(),
@@ -3229,6 +3497,7 @@ export const zUserAvailabilityWithUser = z
     notes: z.string().nullish(),
     default_start_time: z.iso.time().nullish(),
     default_end_time: z.iso.time().nullish(),
+    open_for_assignment: z.boolean().optional().default(false),
     id: z.uuid(),
     user_id: z.uuid(),
     event_id: z.uuid(),
@@ -4581,6 +4850,7 @@ export const zEventReadWritable = z.object({
   voucher_manual_redeem: z.enum(['on_shift', 'in_charge']).optional().default('on_shift'),
   managers_edit_voucher_shifts: z.boolean().optional().default(false),
   managers_share_lists: z.boolean().optional().default(true),
+  help_requests: z.enum(['off', 'admins', 'in_charge', 'on_shift']).optional().default('in_charge'),
   logo_etag: z.string().nullish(),
   logo_width: z.int().nullish(),
   logo_height: z.int().nullish(),
@@ -5468,6 +5738,162 @@ export const zBookingsDismissBookingResponse = z.void().register(z.globalRegistr
   description: 'Successful Response',
 })
 
+export const zShiftRequestsListShiftCandidatesPath = z.object({
+  shift_id: z.uuid(),
+})
+
+/**
+ * Response Shift-Requests-List Shift Candidates
+ *
+ * Successful Response
+ */
+export const zShiftRequestsListShiftCandidatesResponse = z
+  .array(zShiftCandidate)
+  .register(z.globalRegistry, {
+    description: 'Successful Response',
+  })
+
+export const zShiftRequestsAssignToShiftBody = zShiftAssign
+
+export const zShiftRequestsAssignToShiftPath = z.object({
+  shift_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zShiftRequestsAssignToShiftResponse = zBookingRead
+
+export const zShiftRequestsListShiftRequestsPath = z.object({
+  shift_id: z.uuid(),
+})
+
+/**
+ * Response Shift-Requests-List Shift Requests
+ *
+ * Successful Response
+ */
+export const zShiftRequestsListShiftRequestsResponse = z
+  .array(zShiftRequestRead)
+  .register(z.globalRegistry, {
+    description: 'Successful Response',
+  })
+
+export const zShiftRequestsCreateShiftRequestBody = zShiftRequestCreate
+
+export const zShiftRequestsCreateShiftRequestPath = z.object({
+  shift_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zShiftRequestsCreateShiftRequestResponse = zShiftRequestRead
+
+/**
+ * Response Shift-Requests-List My Shift Requests
+ *
+ * Successful Response
+ */
+export const zShiftRequestsListMyShiftRequestsResponse = z
+  .array(zMyShiftRequest)
+  .register(z.globalRegistry, {
+    description: 'Successful Response',
+  })
+
+export const zShiftRequestsAcceptShiftRequestPath = z.object({
+  request_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zShiftRequestsAcceptShiftRequestResponse = zBookingRead
+
+export const zShiftRequestsDeclineShiftRequestPath = z.object({
+  request_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zShiftRequestsDeclineShiftRequestResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
+export const zShiftRequestsWithdrawShiftRequestPath = z.object({
+  request_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zShiftRequestsWithdrawShiftRequestResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
+export const zHelpRequestsListTaskHelpRequestsPath = z.object({
+  task_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zHelpRequestsListTaskHelpRequestsResponse = zTaskHelpRequests
+
+export const zHelpRequestsCreateHelpRequestBody = zHelpRequestCreate
+
+export const zHelpRequestsCreateHelpRequestPath = z.object({
+  task_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zHelpRequestsCreateHelpRequestResponse = zHelpRequestCreated
+
+/**
+ * Response Help-Requests-List My Help Requests
+ *
+ * Successful Response
+ */
+export const zHelpRequestsListMyHelpRequestsResponse = z
+  .array(zHelpRequestRead)
+  .register(z.globalRegistry, {
+    description: 'Successful Response',
+  })
+
+export const zHelpRequestsAcceptHelpRequestPath = z.object({
+  call_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zHelpRequestsAcceptHelpRequestResponse = zBookingRead
+
+export const zHelpRequestsDeclineHelpRequestPath = z.object({
+  call_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zHelpRequestsDeclineHelpRequestResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
+export const zHelpRequestsCancelHelpRequestPath = z.object({
+  call_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zHelpRequestsCancelHelpRequestResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
 /**
  * Successful Response
  */
@@ -5645,6 +6071,19 @@ export const zEventsCloneEventPath = z.object({
  */
 export const zEventsCloneEventResponse = zEventCloneResponse
 
+export const zEventsListStaffingNeedsPath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Response Events-List Staffing Needs
+ *
+ * Successful Response
+ */
+export const zEventsListStaffingNeedsResponse = z.array(zStaffingHour).register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
 export const zEventsListEventAvailabilitiesPath = z.object({
   event_id: z.uuid(),
 })
@@ -5695,6 +6134,37 @@ export const zEventsSetMyAvailabilityPath = z.object({
  * Successful Response
  */
 export const zEventsSetMyAvailabilityResponse = zUserAvailabilityRead
+
+export const zEventsClearMyOnSitePath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zEventsClearMyOnSiteResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
+export const zEventsGetMyOnSitePath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zEventsGetMyOnSiteResponse = zOnSiteStatus
+
+export const zEventsSetMyOnSiteBody = zOnSiteUpdate
+
+export const zEventsSetMyOnSitePath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zEventsSetMyOnSiteResponse = zOnSiteStatus
 
 export const zEventsListEventMembersPath = z.object({
   event_id: z.uuid(),

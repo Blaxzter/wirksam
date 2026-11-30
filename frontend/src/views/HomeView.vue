@@ -50,7 +50,9 @@ import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue'
 import DashboardVoucherCard from '@/components/dashboard/DashboardVoucherCard.vue'
 import MyPlan from '@/components/dashboard/MyPlan.vue'
 import NextShiftHero from '@/components/dashboard/NextShiftHero.vue'
+import OnSiteToggle from '@/components/dashboard/OnSiteToggle.vue'
 import OpenShiftsSection from '@/components/dashboard/OpenShiftsSection.vue'
+import RequestsForYou from '@/components/dashboard/RequestsForYou.vue'
 import ShiftDetailDialog from '@/components/tasks/ShiftDetailDialog.vue'
 import VoucherCodeDialog from '@/components/vouchers/VoucherCodeDialog.vue'
 
@@ -222,6 +224,11 @@ watch([voucherShiftsDue, now], ([due]) => {
     <DashboardSkeleton v-if="!ready" />
 
     <template v-else>
+      <!-- Help calls and shift requests waiting for an answer -->
+      <RequestsForYou @changed="onBookingChanged" />
+      <!-- "I'm on site and have time", while the event runs -->
+      <OnSiteToggle :event="authStore.selectedEvent" :now="now" />
+
       <!-- Row 1: the next shift, and beside it what you have -->
       <div class="grid grid-cols-2 gap-x-3 gap-y-5 @4xl:grid-cols-3 @4xl:gap-6">
         <NextShiftHero

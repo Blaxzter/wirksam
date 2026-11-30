@@ -23,7 +23,7 @@
             "type": "Availability Type"
         },
         "fullyAvailableDays": "Fully available on all {count} days",
-        "fullyAvailableHint": "Organisers can see that you're free on all of these days. You still book your shifts yourself.",
+        "fullyAvailableHint": "Organisers can see that you're free on all of these days, and may ask you to take a shift.",
         "fullyAvailableShort": "All programme days",
         "heatLegendFull": "full",
         "heatLegendLow": "less",
@@ -41,7 +41,17 @@
         "modeSpecificSub": "Paint per day",
         "modeTimeRange": "Daily window",
         "modeTimeRangeSub": "Same hours each day",
+        "needs": {
+            "hint": "Tightest hour, red where people are missing",
+            "none": "no open places",
+            "title": "Still needed",
+            "worst": "tightest at {time}: {needed} open, {available} with time"
+        },
+        "nextMorning": "the next morning",
         "notRegistered": "You haven't registered availability yet.",
+        "openForAssignment": "Organisers may put me on shifts without asking",
+        "openForAssignmentOff": "Otherwise they'll ask you first, and you decide.",
+        "openForAssignmentOn": "They can put you on a shift that fits your times, and you'll get a message when they do.",
         "paintHint": "Click and drag to paint. Tap a day's header to fill the whole day.",
         "people": "people",
         "presetWeekday": "Preset: 9–17",
@@ -354,6 +364,7 @@
             "subtitle": "All you need is a name and a date range. You can change everything else later.",
             "timesEmpty": "Not set, so availability covers the whole day",
             "timesSummary": "{start} until {end}",
+            "timesSummaryOvernight": "{start} until {end} the next morning",
             "title": "Create an event"
         },
         "created": "Event created",
@@ -407,8 +418,8 @@
         },
         "fields": {
             "defaultTimes": "Default time window",
-            "defaultTimesHint": "Optional. The availability grid shows only these hours by default. Tasks can still be scheduled outside them. For events that run into the next morning, leave both fields empty, and add the shifts that cross midnight one at a time with \"Add single shift\".",
-            "defaultTimesInvalid": "The end time must be after the start time. Time windows past midnight aren't supported yet, so leave both fields empty for events that run overnight.",
+            "defaultTimesHint": "Optional. The availability grid shows only these hours by default. Tasks can still be scheduled outside them. An end time before the start time runs into the next morning, so 18:00 to 02:00 is one evening. Add shifts that cross midnight one at a time with \"Add single shift\".",
+            "defaultTimesInvalid": "The start and end time can't be the same.",
             "description": "Description",
             "descriptionFormatting": "You can use **bold**, lists and links.",
             "endDate": "End Date",

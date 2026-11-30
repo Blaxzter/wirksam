@@ -5,6 +5,7 @@
         "admin": "Admin",
         "booking": "Bookings",
         "event": "Events",
+        "help": "Help calls",
         "shift": "Duty Shifts",
         "task": "Tasks",
         "user": "Account"
@@ -62,6 +63,7 @@
         "event": "Open event",
         "invitation": "Open invitation",
         "people": "Open people",
+        "requests": "Answer",
         "task": "Open task",
         "team": "Open team"
     },
@@ -219,7 +221,33 @@
                 "name": "Role Changed"
             }
         },
+        "help": {
+            "accepted": {
+                "description": "When someone says yes to a help call you sent",
+                "name": "Help on its Way"
+            },
+            "requested": {
+                "description": "When a stand needs help right now and you have time, by your availability",
+                "name": "Help Call"
+            }
+        },
         "shift": {
+            "assigned": {
+                "description": "When organisers put you on a shift, because you said they may",
+                "name": "Put on a Shift"
+            },
+            "assignment_requested": {
+                "description": "When organisers ask you to take a shift",
+                "name": "Shift Request"
+            },
+            "cancelled_late": {
+                "description": "When someone cancels a shift of a task you run less than a day before it starts",
+                "name": "Late Cancellation"
+            },
+            "request_answered": {
+                "description": "When someone answers a shift request you sent",
+                "name": "Shift Request Answered"
+            },
             "starting_soon_unfilled": {
                 "description": "When a shift in an event you run starts soon but still has open places",
                 "name": "Shift Starting Soon (Unfilled)"
