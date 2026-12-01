@@ -297,7 +297,7 @@ class TestUpdateEventDateValidation:
 
 @pytest.mark.asyncio
 class TestDefaultTimeWindowValidation:
-    """Default time window must satisfy end > start when both are set."""
+    """A default time window may run past midnight (#85); it may not be empty."""
 
     async def test_create_accepts_valid_window(
         self, async_client: AsyncClient, as_admin: None
@@ -316,10 +316,10 @@ class TestDefaultTimeWindowValidation:
         assert r.json()["default_start_time"] == "09:00:00"
         assert r.json()["default_end_time"] == "17:00:00"
 
-    async def test_create_rejects_overnight_window(
+    async def test_create_accepts_overnight_window(
         self, async_client: AsyncClient, as_admin: None
     ):
-        """18:00 → 02:00 is rejected until wrap-around is supported."""
+        """18:00 → 02:00 runs into the next morning, as a shift would."""
         r = await async_client.post(
             "/api/v1/events/",
             json={
@@ -328,6 +328,22 @@ class TestDefaultTimeWindowValidation:
                 "end_date": "2026-08-02",
                 "default_start_time": "18:00:00",
                 "default_end_time": "02:00:00",
+            },
+        )
+        assert r.status_code == 201
+        assert r.json()["default_end_time"] == "02:00:00"
+
+    async def test_create_rejects_empty_window(
+        self, async_client: AsyncClient, as_admin: None
+    ):
+        r = await async_client.post(
+            "/api/v1/events/",
+            json={
+                "name": "Leer",
+                "start_date": "2026-08-01",
+                "end_date": "2026-08-02",
+                "default_start_time": "18:00:00",
+                "default_end_time": "18:00:00",
             },
         )
         assert r.status_code == 422
@@ -349,7 +365,7 @@ class TestDefaultTimeWindowValidation:
         assert r.json()["default_start_time"] == "09:00:00"
         assert r.json()["default_end_time"] == "17:00:00"
 
-    async def test_update_rejects_end_not_after_start(
+    async def test_update_rejects_empty_window(
         self,
         async_client: AsyncClient,
         test_event: Event,
@@ -379,7 +395,7 @@ class TestDefaultTimeWindowValidation:
 
         r = await async_client.patch(
             f"/api/v1/events/{test_event.id}",
-            json={"default_end_time": "10:00:00"},
+            json={"default_end_time": "18:00:00"},
         )
         assert r.status_code == 422
         assert r.json()["code"] == "event.invalid_default_times"
@@ -391,7 +407,7 @@ class TestDefaultTimeWindowValidation:
         test_event: Event,
         as_admin: None,
     ):
-        """Clearing both fields is the supported way to allow overnight events."""
+        """Both fields can be cleared, which means the whole day."""
         test_event.default_start_time = datetime.time(18, 0)
         test_event.default_end_time = datetime.time(22, 0)
         await db_session.flush()

@@ -31,7 +31,7 @@ export default defineConfig({
   // Two colour modes x two devices x about twenty-five captures, plus seeding.
   timeout: 3_600_000,
   use: {
-    baseURL: 'http://localhost:5555',
+    baseURL: process.env.SCREENSHOT_BASE_URL ?? 'http://localhost:5555',
     headless: !!process.env.CI,
   },
 })

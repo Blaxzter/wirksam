@@ -43,6 +43,17 @@ class UserAvailability(Base, table=True):
     default_end_time: datetime.time | None = Field(
         default=None, sa_column=sa.Column(sa.Time, nullable=True)
     )
+    open_for_assignment: bool = Field(
+        default=False,
+        sa_column=sa.Column(
+            sa.Boolean, nullable=False, server_default=sa.text("false")
+        ),
+        description=(
+            "The member lets the event admins and people in charge put them on "
+            "shifts directly (POST /shifts/{id}/assign), without asking first. "
+            "Off: they can only be asked (shift_requests)."
+        ),
+    )
 
     event: "Event" = Relationship(back_populates="availabilities")
     available_dates: list["UserAvailabilityDate"] = Relationship(

@@ -484,6 +484,17 @@ class CRUDEventTeam:
         )
         return list(result.scalars().all())
 
+    async def approved_user_ids(
+        self, session: AsyncSession, *, team_id: uuid.UUID
+    ) -> set[uuid.UUID]:
+        result = await session.execute(
+            select(col(EventTeamMember.user_id)).where(
+                col(EventTeamMember.team_id) == team_id,
+                col(EventTeamMember.status) == "approved",
+            )
+        )
+        return set(result.scalars().all())
+
     async def is_approved(
         self,
         session: AsyncSession,

@@ -51,6 +51,14 @@
         "rate_limited": "Too many attempts in a short time. Please wait a few minutes and try again.",
         "reject_confirmed": "You confirmed these sign-ups yourself. You can take your name off or delete your data."
     },
+    "help": {
+        "already_open": "This task already has a help call running.",
+        "closed": "This help call is over.",
+        "disabled": "Help calls are switched off for this event.",
+        "filled": "Thanks! Enough people are already on their way.",
+        "not_allowed": "You cannot send a help call from this task.",
+        "not_found": "This help call no longer exists."
+    },
     "invitation": {
         "address_limited": "This address has already received several invitations today. Try again tomorrow.",
         "already_used": "This invitation has already been used.",
@@ -115,6 +123,13 @@
     },
     "shift": {
         "not_found": "That shift could not be found."
+    },
+    "shift_request": {
+        "already_pending": "This person has already been asked for this shift.",
+        "answered": "This request has already been answered or withdrawn.",
+        "not_found": "This request no longer exists.",
+        "not_member": "This person is not a member of the event.",
+        "not_open_for_assignment": "This person has not said organisers may put them on shifts. Ask them instead."
     },
     "task": {
         "admin_only_field": "Only organisers can publish a task, change who can book it or its vouchers, or move it to another event.",

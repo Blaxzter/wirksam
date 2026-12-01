@@ -16,6 +16,7 @@ from app.crud.shift_batch import shift_batch as crud_shift_batch
 from app.crud.task import task as crud_task
 from app.crud.task_manager import task_manager as crud_task_manager
 from app.logic import clock, vouchers
+from app.logic.availability import mark_my_coverage
 from app.logic.booking_conflicts import mark_collisions
 from app.logic.event_scope import get_visible_event_ids
 from app.logic.location_assignment import location_patch
@@ -119,7 +120,9 @@ async def list_shifts(
     )
     enriched = [await _enrich_shift(session, s, user_id=current_user.id) for s in items]
     await mark_collisions(session, user_id=current_user.id, entries=enriched)
+    # After the team locks, which fill in each shift's event.
     await mark_team_locks(session, current_user, enriched)
+    await mark_my_coverage(session, user_id=current_user.id, entries=enriched)
     if task_id and with_bookers:
         # The names the roster (``GET /shifts/{id}/bookings``) shows, for
         # every shift at once: the task's read gate above is the roster's
@@ -165,6 +168,7 @@ async def get_shift(
     read = await _enrich_shift(session, shift, user_id=current_user.id)
     await mark_collisions(session, user_id=current_user.id, entries=[read])
     await mark_team_locks(session, current_user, [read])
+    await mark_my_coverage(session, user_id=current_user.id, entries=[read])
     return read
 
 

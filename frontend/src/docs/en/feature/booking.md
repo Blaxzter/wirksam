@@ -2,7 +2,7 @@
 title: Booking shifts
 lede: Volunteers pick their own shifts on a phone or computer. A tap and a confirmation books one.
 points: WirkSam refuses overlapping shifts | Say when you can help | Booked shifts in your own calendar
-related: guide/volunteer-start, feature/notifications, feature/shift-planning, feature/teams
+related: guide/volunteer-start, feature/availability, feature/notifications, feature/shift-planning, feature/teams
 ---
 
 Everyone books for themselves. Organisers decide what there is to book. They set the tasks and shifts, how many people each shift needs and whether a task is reserved for a team. People without an account can also sign up through a [shared list](/features/shared-lists) if the organisers share one.
@@ -67,7 +67,7 @@ Under "Availability" you tell the organisers when you can help. On a phone it's 
 
 On a phone they're called "Full", "Daily" and "Specific". Nothing is recorded until you press "Save changes" at the top right. It applies to the selected event.
 
-Your availability is a hint for planning. It doesn't book anything or block any shifts.
+Your availability doesn't book anything or block any shifts. Organisers use it to see whom to ask for an open shift, and help calls from a stand go to whoever has time right then. More under [Availability and help calls](/features/availability).
 
 ![The "My Availability" page with the three ways and the grid of days and hours](shot:availability)
 
@@ -137,7 +137,7 @@ Everyone in the event who can see the task sees your name on the shift. Only org
 
 ### What do organisers see of my availability?
 
-Under "Team availability" they see who can help at which hour. If they've set a "Default time window", your grid first shows only those hours. You can show the others.
+Under "Team availability" they see who can help at which hour. If they've set a "Default time window", your grid first shows only those hours. You can show the others. People in charge of a task only see whether you'd have time for one of its shifts, not your whole calendar.
 
 ### Does my calendar remind me of my shifts?
 

@@ -2,7 +2,7 @@
 title: Schichten buchen
 lede: Helfende suchen sich ihre Schichten selbst aus, am Handy oder am Rechner. Mit einem Tipp und einer Bestätigung ist eine Schicht gebucht.
 points: Überschneidungen lehnt WirkSam ab | Angeben, wann du helfen kannst | Gebuchte Schichten im eigenen Kalender
-related: guide/volunteer-start, feature/notifications, feature/shift-planning, feature/teams
+related: guide/volunteer-start, feature/availability, feature/notifications, feature/shift-planning, feature/teams
 ---
 
 Jede Person bucht für sich selbst. Organisator:innen legen fest, was es zu buchen gibt. Sie bestimmen Aufgaben und Schichten, wie viele Leute pro Schicht gebraucht werden und ob eine Aufgabe einem Team vorbehalten ist. Wer kein Konto hat, kann sich auch über eine [geteilte Liste](/features/shared-lists) eintragen, wenn die Organisator:innen eine teilen.
@@ -67,7 +67,7 @@ Unter „Verfügbarkeit“ sagst du den Organisator:innen, wann du helfen kannst
 
 Am Handy heißen die drei „Voll“, „Täglich“ und „Termine“. Eingetragen ist deine Angabe erst mit „Speichern“ oben rechts. Sie gilt für die gewählte Veranstaltung.
 
-Die Angabe ist ein Hinweis für die Planung. Sie bucht nichts und sperrt keine Schichten.
+Die Angabe bucht nichts und sperrt keine Schichten. Organisator:innen sehen damit, wen sie für eine offene Schicht fragen können, und Hilferufe vom Stand gehen an die, die gerade Zeit haben. Mehr dazu unter [Verfügbarkeit und Hilferufe](/features/availability).
 
 ![Die Seite „Meine Verfügbarkeit“ mit den drei Arten und dem Raster aus Tagen und Stunden](shot:availability)
 
@@ -137,7 +137,7 @@ Alle in der Veranstaltung, die die Aufgabe sehen können, sehen deinen Namen bei
 
 ### Was sehen die Organisator:innen von meiner Verfügbarkeit?
 
-Unter „Verfügbarkeiten der Mitglieder“ sehen sie, wer zu welcher Stunde kann. Haben sie ein „Standard-Zeitfenster“ eingestellt, zeigt dein Raster zuerst nur diese Stunden. Die übrigen lassen sich einblenden.
+Unter „Verfügbarkeiten der Mitglieder“ sehen sie, wer zu welcher Stunde kann. Haben sie ein „Standard-Zeitfenster“ eingestellt, zeigt dein Raster zuerst nur diese Stunden. Die übrigen lassen sich einblenden. Verantwortliche einer Aufgabe sehen nur, ob du für eine ihrer Schichten Zeit hättest, nicht deinen ganzen Kalender.
 
 ### Erinnert mich mein Kalender an die Schichten?
 

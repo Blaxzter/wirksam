@@ -30,6 +30,7 @@ from app.crud.user import user as crud_user
 from app.crud.user_availability import user_availability as crud_availability
 from app.crud.venue_map import venue_map as crud_venue_map
 from app.logic import clock, vouchers
+from app.logic.availability import staffing_needs
 from app.logic.invitations import (
     check_new_invitation_quota,
     lock_invitation_quota,
@@ -48,6 +49,11 @@ from app.models.task import Task
 from app.models.task_manager import TaskManager
 from app.models.user import User as UserModel
 from app.models.user_availability import UserAvailabilityDate
+from app.schemas.availability_requests import (
+    OnSiteStatus,
+    OnSiteUpdate,
+    StaffingHour,
+)
 from app.schemas.event import (
     EventCreate,
     EventListResponse,
@@ -262,6 +268,7 @@ _NOT_NULL_SETTINGS = (
     "voucher_manual_redeem",
     "managers_edit_voucher_shifts",
     "managers_share_lists",
+    "help_requests",
     "logo_dark_tile",
 )
 
@@ -288,8 +295,8 @@ async def update_event(
         )
 
     # Validate default time window after merging with the DB record (PATCH may
-    # carry only one of the two fields, but the resulting pair must satisfy
-    # end > start).
+    # carry only one of the two fields). An end before the start runs past
+    # midnight, as for shifts; only an empty window is refused.
     update_fields = event_in.model_fields_set
     new_start_time = (
         event_in.default_start_time
@@ -304,16 +311,12 @@ async def update_event(
     if (
         new_start_time is not None
         and new_end_time is not None
-        and new_end_time <= new_start_time
+        and new_end_time == new_start_time
     ):
         raise_problem(
             422,
             code="event.invalid_default_times",
-            detail=(
-                "Default end time must be after default start time. "
-                "Overnight windows are not yet supported — leave both empty for "
-                "events that span midnight."
-            ),
+            detail="Default end time must differ from default start time",
         )
     if event_in.start_date is not None or event_in.end_date is not None:
         result = await session.execute(
@@ -839,7 +842,7 @@ async def clone_event(
     ``sandbox_expires_at``, all of which mean something about the *source*.
     The voucher rules (``voucher_manual_redeem``,
     ``managers_edit_voucher_shifts``), whether people in charge may share
-    lists (``managers_share_lists``) and the time zone are copied; the shared
+    lists (``managers_share_lists``), who may send help calls and the time zone are copied; the shared
     lists themselves are not.
 
     The clone always starts as a draft: publishing is a separate, deliberate
@@ -900,6 +903,7 @@ async def clone_event(
     new_event.voucher_manual_redeem = source.voucher_manual_redeem
     new_event.managers_edit_voucher_shifts = source.managers_edit_voucher_shifts
     new_event.managers_share_lists = source.managers_share_lists
+    new_event.help_requests = source.help_requests
     # So is the look: next year's festival wears this year's colours and logos.
     new_event.primary_color = source.primary_color
     new_event.secondary_color = source.secondary_color
@@ -1313,6 +1317,26 @@ async def delete_event(
 # --- Availability endpoints ---
 
 
+@router.get("/{event_id}/staffing-needs", response_model=list[StaffingHour])
+async def list_staffing_needs(
+    event_id: uuid.UUID,
+    session: DBDep,
+    current_user: CurrentUser,
+) -> list[StaffingHour]:
+    """Hours with open places, and how many members would have time then.
+
+    For the team heatmap (event admins), so a gap shows days before the event.
+    ``start`` is the event's wall clock. See ``logic.availability.staffing_needs``.
+    """
+    event = await crud_event.get(session, event_id, raise_404_error=True)
+    await require_event_role(current_user, session, event_id, minimum="admin")
+    needs = await staffing_needs(session, event=event)
+    return [
+        StaffingHour(start=n.start, needed=n.needed, available=n.available)
+        for n in needs
+    ]
+
+
 @router.get("/{event_id}/availabilities", response_model=list[UserAvailabilityWithUser])
 async def list_event_availabilities(
     event_id: uuid.UUID,
@@ -1418,6 +1442,66 @@ async def delete_my_availability(
             detail="No availability registered",
         )
     await session.commit()
+
+
+# --- On site and free (live status) ----------------------------------------
+
+
+async def _my_membership(
+    session: DBDep, user: UserModel, event_id: uuid.UUID
+) -> EventMembership:
+    """The caller's own membership row; 404 ``event.not_found`` without one."""
+    membership = await crud_membership.get(session, user_id=user.id, event_id=event_id)
+    if membership is None:
+        raise_problem(404, code="event.not_found", detail="Event not found")
+    assert membership is not None
+    return membership
+
+
+@router.get("/{event_id}/on-site/me", response_model=OnSiteStatus)
+async def get_my_on_site(
+    event_id: uuid.UUID, session: DBDep, current_user: CurrentUser
+) -> OnSiteStatus:
+    """Until when the caller said they are on site; None once it ran out.
+
+    404 ``event.not_found`` for anyone who is not a member.
+    """
+    membership = await _my_membership(session, current_user, event_id)
+    until = membership.on_site_until
+    return OnSiteStatus(
+        on_site_until=until if until and until > clock.utc_now() else None
+    )
+
+
+@router.put("/{event_id}/on-site/me", response_model=OnSiteStatus)
+async def set_my_on_site(
+    event_id: uuid.UUID,
+    body: OnSiteUpdate,
+    session: DBDep,
+    current_user: CurrentUser,
+) -> OnSiteStatus:
+    """Say "I'm on site and have time" for the next ``minutes``.
+
+    Suggestions for a shift and help calls count it before the availability
+    entered in advance (``logic.availability.live_stretch``). It runs out by
+    itself; a member of the event only.
+    """
+    membership = await _my_membership(session, current_user, event_id)
+    await crud_membership.set_on_site_until(
+        session,
+        membership,
+        until=clock.utc_now() + dt.timedelta(minutes=body.minutes),
+    )
+    return OnSiteStatus(on_site_until=membership.on_site_until)
+
+
+@router.delete("/{event_id}/on-site/me", status_code=204)
+async def clear_my_on_site(
+    event_id: uuid.UUID, session: DBDep, current_user: CurrentUser
+) -> None:
+    """Take back "I'm on site and have time" before it runs out."""
+    membership = await _my_membership(session, current_user, event_id)
+    await crud_membership.set_on_site_until(session, membership, until=None)
 
 
 # --- Membership ---------------------------------------------------------

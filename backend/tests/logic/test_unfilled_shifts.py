@@ -21,6 +21,7 @@ from app.models.notification import Notification, NotificationType
 from app.models.shift import Shift
 from app.models.task import Task
 from app.models.user import User
+from app.models.user_availability import UserAvailability
 
 TYPE_CODE = "shift.starting_soon_unfilled"
 
@@ -204,6 +205,39 @@ class TestCheckUpcomingShifts:
         assert shift.title in alert.body
         assert f"{LOOKAHEAD_MINUTES} minutes" in alert.body
         assert "0 of 2 places" in alert.body
+
+    async def test_says_how_many_members_would_be_free(
+        self,
+        db_session: AsyncSession,
+        test_task: Task,
+        test_user: User,
+        test_event_admin_user: User,
+    ) -> None:
+        """So "find somebody" starts from the shift's suggestions."""
+        await self._seed_type(db_session)
+        await self._make_shift(
+            db_session, test_task, starts_in=dt.timedelta(minutes=10)
+        )
+        assert test_task.event_id is not None
+        db_session.add(
+            UserAvailability(
+                user_id=test_user.id,
+                event_id=test_task.event_id,
+                availability_type="fully_available",
+            )
+        )
+        await db_session.flush()
+
+        await _run_check(db_session)
+
+        alert = next(
+            a
+            for a in await self._alerts(db_session)
+            if a.recipient_id == test_event_admin_user.id
+        )
+        assert alert.data is not None
+        assert alert.data["free_count"] == 1
+        assert alert.body.endswith("Free then, by their availability: 1.")
 
     async def test_a_platform_admin_outside_the_event_hears_nothing(
         self,

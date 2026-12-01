@@ -95,16 +95,18 @@ const dayCount = computed(() => {
 
 const defaultTimesError = computed<string | null>(() => {
   if (!startTime.value || !endTime.value) return null
-  if (endTime.value <= startTime.value) return t('duties.events.fields.defaultTimesInvalid')
+  // An end before the start runs into the next morning; only start == end is refused.
+  if (endTime.value === startTime.value) return t('duties.events.fields.defaultTimesInvalid')
   return null
 })
 
 const timesSummary = computed(() => {
   if (startTime.value && endTime.value) {
-    return t('duties.events.createView.timesSummary', {
-      start: startTime.value,
-      end: endTime.value,
-    })
+    const key =
+      endTime.value < startTime.value
+        ? 'duties.events.createView.timesSummaryOvernight'
+        : 'duties.events.createView.timesSummary'
+    return t(key, { start: startTime.value, end: endTime.value })
   }
   return t('duties.events.createView.timesEmpty')
 })

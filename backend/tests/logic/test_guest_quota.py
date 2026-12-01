@@ -141,7 +141,11 @@ class TestReserveMail:
         db_session: AsyncSession,
         caplog: pytest.LogCaptureFixture,
         test_event: Event,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        # Switched off here, not taken from the environment: a developer's
+        # .env with SMTP would otherwise make this test fail.
+        monkeypatch.setattr(settings, "SMTP_HOST", None)
         with caplog.at_level(logging.INFO):
             reserved = await guest_quota.reserve_mail(
                 db_session,

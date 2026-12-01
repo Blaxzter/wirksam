@@ -10,7 +10,8 @@ import type { RouteLocationRaw } from 'vue-router'
 import { parseServerDate } from '@/lib/server-time'
 
 /** What a notice opens, which names its "Open …" link. */
-export type NotificationTargetKind = 'invitation' | 'task' | 'team' | 'people' | 'event' | 'bookings'
+export type NotificationTargetKind =
+  'invitation' | 'requests' | 'task' | 'team' | 'people' | 'event' | 'bookings'
 
 export interface NotificationTarget {
   kind: NotificationTargetKind
@@ -39,7 +40,17 @@ export function notificationTarget(
   if (!data) return null
   const token = text(data.token)
   if (token) return { kind: 'invitation', to: { name: 'invite-accept', params: { token } } }
+  // A help call or a shift request is answered on the dashboard's "For you".
+  if (text(data.help_request_id) || text(data.shift_request_id))
+    return { kind: 'requests', to: { name: 'home' } }
   const taskId = text(data.task_id)
+  // A notice about one shift that needs people opens that shift's dialog.
+  const focus = text(data.focus_shift)
+  if (taskId && focus)
+    return {
+      kind: 'task',
+      to: { name: 'task-detail', params: { eventId: taskId }, query: { shift: focus } },
+    }
   // The task route's parameter is called `eventId`, but it is the task's id.
   if (taskId) return { kind: 'task', to: { name: 'task-detail', params: { eventId: taskId } } }
   const eventId = text(data.event_id)

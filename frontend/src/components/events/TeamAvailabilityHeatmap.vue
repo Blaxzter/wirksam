@@ -10,77 +10,71 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
 import type { UserAvailabilityWithUser } from '@/client/types.gen'
-
-type AvailabilityType = 'fully_available' | 'specific_dates' | 'time_range'
+import {
+  type AvailabilitySource,
+  columnCount,
+  heatLevel,
+  localIsoDate,
+  sourceCells,
+} from '@/lib/availability-grid'
+import type { ColumnNeed } from '@/lib/staffing'
 
 const props = defineProps<{
   days: Date[]
+  /** The hour rows the grid shows; heat is the share of them a member is free. */
   hours: number[]
   members: UserAvailabilityWithUser[]
+  /** Where each column's 24 hours start (see `gridAnchor`). */
+  anchor?: number
   currentUserId?: string | null
-  selfMode?: AvailabilityType | null
-  selfPaint?: Set<string> | null
-  selfDailyFrom?: number | null
-  selfDailyTo?: number | null
-  selfDailyExcluded?: Set<number> | null
+  /** Your own row from what you are editing, saved or not. */
+  selfSource?: AvailabilitySource | null
+  /** Demand per column (`needsByColumn`): a row of open places above the people. */
+  needs?: Map<number, ColumnNeed> | null
 }>()
 
 const { t, locale } = useI18n()
 const { formatDateLabel } = useFormatters()
 
-function dateKey(d: Date) {
-  return d.toISOString().slice(0, 10)
-}
+const dayKeys = computed(() => props.days.map(localIsoDate))
 
-function heatFromHours(onCount: number): number {
-  if (onCount === 0) return 0
-  if (onCount < 4) return 1
-  if (onCount < 9) return 2
-  return 3
-}
+// The cells each member is free in, once per change rather than per cell.
+const memberCells = computed(() => {
+  const out = new Map<string, Set<string>>()
+  for (const m of props.members) {
+    const source = m.user_id === props.currentUserId && props.selfSource ? props.selfSource : m
+    out.set(m.id, sourceCells(source, dayKeys.value, props.anchor ?? 0))
+  }
+  return out
+})
 
 // Returns a 0..3 heat level for member×day.
 function heatFor(m: UserAvailabilityWithUser, di: number): number {
-  // Current user: reflect live (unsaved) edit state
-  if (m.user_id === props.currentUserId && props.selfMode) {
-    if (props.selfMode === 'fully_available') return 3
-    if (props.selfMode === 'time_range') {
-      if (props.selfDailyExcluded?.has(di)) return 0
-      const start = props.selfDailyFrom ?? 9
-      const end = props.selfDailyTo ?? 17
-      return heatFromHours(Math.max(0, end - start))
-    }
-    if (props.selfPaint) {
-      const onCount = props.hours.filter((h) => props.selfPaint!.has(`${di}-${h}`)).length
-      return heatFromHours(onCount)
-    }
-  }
-
-  if (m.availability_type === 'fully_available') return 3
-  if (m.availability_type === 'time_range') {
-    const start = m.default_start_time
-    const end = m.default_end_time
-    if (!start || !end) return 2
-    const hrs = parseInt(end.slice(0, 2), 10) - parseInt(start.slice(0, 2), 10)
-    return heatFromHours(hrs)
-  }
-  // specific_dates
-  const k = dateKey(props.days[di])
-  const hits = (m.available_dates ?? []).filter((d) => d.slot_date === k)
-  if (hits.length === 0) return 0
-  let onCount = 0
-  for (const e of hits) {
-    if (!e.start_time && !e.end_time) return 3
-    const start = e.start_time ? parseInt(e.start_time.slice(0, 2), 10) : props.hours[0]
-    const end = e.end_time
-      ? parseInt(e.end_time.slice(0, 2), 10)
-      : props.hours[props.hours.length - 1] + 1
-    onCount += Math.max(0, end - start)
-  }
-  return heatFromHours(onCount)
+  const cells = memberCells.value.get(m.id)
+  if (!cells) return 0
+  return heatLevel(columnCount(cells, di, props.hours), props.hours.length)
 }
 
 const heatStyles = ['bg-muted', 'bg-primary/15', 'bg-primary/45', 'bg-primary/80']
+
+const hasNeeds = computed(() => !!props.needs && props.needs.size > 0)
+
+function needClass(di: number): string {
+  const need = props.needs?.get(di)
+  if (!need) return 'bg-muted/50'
+  return need.short ? 'bg-destructive/70' : 'bg-primary/30'
+}
+
+function needLabel(di: number): string {
+  const need = props.needs?.get(di)
+  const day = formatDateLabel(dayKeys.value[di])
+  if (!need) return `${day} · ${t('duties.availability.needs.none')}`
+  return `${day} · ${t('duties.availability.needs.worst', {
+    time: need.worst.start.slice(11, 16),
+    needed: need.worst.needed,
+    available: need.worst.available,
+  })}`
+}
 
 const sortedMembers = computed(() => {
   const me = props.members.find((m) => m.user_id === props.currentUserId)
@@ -131,6 +125,30 @@ function memberDisplayShort(m: UserAvailabilityWithUser): string {
         class="text-muted-foreground flex-1 text-center text-[8px] font-semibold"
       >
         {{ d.getDate() }}
+      </div>
+    </div>
+
+    <!-- Demand: the tightest hour of each day, red where people are missing -->
+    <div v-if="hasNeeds" class="flex items-center py-1" data-testid="heatmap-needs">
+      <div class="hidden w-[200px] pr-3 sm:block">
+        <div class="text-[13px] leading-tight font-semibold">
+          {{ t('duties.availability.needs.title') }}
+        </div>
+        <div class="text-muted-foreground text-[10px]">
+          {{ t('duties.availability.needs.hint') }}
+        </div>
+      </div>
+      <div class="w-[88px] shrink-0 text-[11px] font-semibold sm:hidden">
+        {{ t('duties.availability.needs.title') }}
+      </div>
+      <div class="flex flex-1 gap-0.5 sm:gap-1">
+        <HintTooltip v-for="(d, di) in days" :key="di" :label="needLabel(di)">
+          <div
+            class="h-[18px] flex-1 rounded-sm sm:h-[22px]"
+            :class="needClass(di)"
+            :data-short="needs?.get(di)?.short || undefined"
+          />
+        </HintTooltip>
       </div>
     </div>
 
@@ -187,7 +205,7 @@ function memberDisplayShort(m: UserAvailabilityWithUser): string {
 
         <div class="flex flex-1 gap-0.5 sm:gap-1">
           <!-- Hover a cell to see its date. -->
-          <HintTooltip v-for="(d, di) in days" :key="di" :label="formatDateLabel(dateKey(d))">
+          <HintTooltip v-for="(d, di) in days" :key="di" :label="formatDateLabel(dayKeys[di])">
             <div
               class="h-[18px] flex-1 rounded-sm sm:h-[22px]"
               :class="heatStyles[heatFor(m, di)]"

@@ -429,6 +429,38 @@ class CRUDBooking(CRUDBase[Booking, BookingCreate, BookingUpdate]):
         )
         return dict(result.all())
 
+    async def confirmed_counts(
+        self, db: AsyncSession, *, slot_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """``{shift_id: confirmed bookings}``; shifts nobody booked are missing."""
+        if not slot_ids:
+            return {}
+        result = await db.execute(
+            select(col(Booking.shift_id), func.count())
+            .where(
+                col(Booking.shift_id).in_(slot_ids),
+                col(Booking.status) == "confirmed",
+            )
+            .group_by(col(Booking.shift_id))
+        )
+        out: dict[uuid.UUID, int] = {}
+        for shift_id, count in result.all():
+            if shift_id is not None:  # matched by IN above; for the checker
+                out[shift_id] = count
+        return out
+
+    async def confirmed_times_by_user(
+        self, db: AsyncSession, *, event_id: uuid.UUID
+    ) -> list[tuple[uuid.UUID, dt.time | None, dt.time | None]]:
+        """``(user_id, start, end)`` of every confirmed booking in the event."""
+        result = await db.execute(
+            select(col(Booking.user_id), col(Shift.start_time), col(Shift.end_time))
+            .join(Shift, col(Shift.id) == col(Booking.shift_id))
+            .join(Task, col(Task.id) == col(Shift.task_id))
+            .where(col(Task.event_id) == event_id, col(Booking.status) == "confirmed")
+        )
+        return [(u, s, e) for u, s, e in result.all()]
+
     async def count_confirmed_for_shifts(
         self,
         db: AsyncSession,

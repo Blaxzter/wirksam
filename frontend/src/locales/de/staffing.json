@@ -1,0 +1,128 @@
+{
+    "candidates": {
+        "ask": "Anfragen",
+        "asked": "Angefragt",
+        "assign": "Einteilen",
+        "assigned": "{name} ist jetzt eingeteilt.",
+        "bookedHours": "bisher {h} Std. gebucht",
+        "coverage": {
+            "full": "Hat die ganze Schicht Zeit",
+            "none": "Hat dann keine Zeit",
+            "partial": "Hat einen Teil der Zeit",
+            "unknown": "Keine Verfügbarkeit eingetragen"
+        },
+        "enterToAsk": "Enter zum Anfragen",
+        "noMatch": "Niemand mit diesem Namen",
+        "none": "Laut Verfügbarkeit hat dann niemand Zeit. Unten kannst du trotzdem jemanden fragen.",
+        "onSite": "Vor Ort",
+        "openForAssignment": "Darf eingeteilt werden",
+        "pending": {
+            "title": "Warten auf Antwort",
+            "withdraw": "Zurückziehen",
+            "withdrawFor": "Anfrage an {name} zurückziehen",
+            "withdrawn": "Anfrage zurückgezogen."
+        },
+        "pickPlaceholder": "Nach Namen suchen",
+        "reason": {
+            "asked": "Schon angefragt",
+            "booked": "Schon in dieser Schicht",
+            "busy": "Hat Dienst: {what}",
+            "team": "Nicht im Team dieser Aufgabe"
+        },
+        "requestSent": "{name} ist angefragt. Du bekommst Bescheid, sobald eine Antwort kommt.",
+        "showAll": "Alle {n} zeigen",
+        "showFewer": "Weniger zeigen",
+        "someoneElse": "Jemand anderen fragen",
+        "subtitle": "Nach der eingetragenen Verfügbarkeit, und ohne andere Schicht zu der Zeit",
+        "title": "Wer hätte Zeit?"
+    },
+    "fits": {
+        "full": "Passt zu deiner Verfügbarkeit",
+        "outside": "Liegt außerhalb der Zeiten, die du angegeben hast. Eintragen kannst du dich trotzdem.",
+        "partial": "Passt teilweise zu deiner Verfügbarkeit"
+    },
+    "forYou": {
+        "help": {
+            "accept": "Ich komme",
+            "body": "{name} braucht noch eine Person bis {until} Uhr | {name} braucht noch {n} Leute bis {until} Uhr",
+            "coming": "Danke! Du bist eingetragen, bis gleich.",
+            "decline": "Gerade nicht",
+            "filled": "Es sind schon genug Leute unterwegs.",
+            "title": "Hilfe gebraucht bei {task}",
+            "youAreComing": "Du bist unterwegs. Danke!"
+        },
+        "request": {
+            "accept": "Übernehmen",
+            "body": "{name} fragt, ob du diese Schicht übernehmen kannst.",
+            "decline": "Kann nicht",
+            "full": "Die Schicht ist inzwischen voll.",
+            "taken": "Du bist eingetragen."
+        },
+        "thanks": "Danke für die Rückmeldung.",
+        "title": "Für dich"
+    },
+    "help": {
+        "button": "Hilfe anfordern",
+        "dialogDescription": "Geht an die Mitglieder, die laut Verfügbarkeit jetzt Zeit haben und keine andere Schicht haben. Wer zusagt, wird hier für eine kurze zusätzliche Schicht eingetragen.",
+        "dialogTitle": "Jetzt Hilfe anfordern",
+        "duration": {
+            "h": "{n} Std.",
+            "min": "{n} Min."
+        },
+        "durationLabel": "Wie lange, ab jetzt?",
+        "end": "Beenden",
+        "endConfirm": "Diesen Hilferuf beenden? Wer schon unterwegs ist, behält die Schicht.",
+        "ended": "Hilferuf beendet.",
+        "fewer": "Eine Person weniger",
+        "includeUnregistered": "Auch Mitglieder fragen, die keine Verfügbarkeit eingetragen haben",
+        "message": "Notiz (optional)",
+        "messagePlaceholder": "Zum Beispiel: lange Schlange an der Bar, wir brauchen Leute an der Kasse",
+        "more": "Eine Person mehr",
+        "needed": "Wie viele Leute?",
+        "prompt": "Gerade Land unter?",
+        "promptHint": "Frag die Mitglieder, die jetzt Zeit haben, ob sie mit anpacken.",
+        "running": {
+            "filled": "Hilfe ist unterwegs",
+            "helpers": "Unterwegs: {names}",
+            "nobodyAsked": "Laut Verfügbarkeit hatte niemand Zeit, deshalb wurde niemand gefragt.",
+            "status": "{confirmed} von {needed} unterwegs · {asked} gefragt · bis {until} Uhr",
+            "title": "Hilferuf läuft"
+        },
+        "send": "Hilferuf senden",
+        "sent": "Hilferuf an eine Person geschickt. | Hilferuf an {n} Leute geschickt.",
+        "sentNobody": "Laut Verfügbarkeit hat gerade niemand Zeit. Die zusätzliche Schicht steht trotzdem in der Aufgabe, für alle, die sie buchen."
+    },
+    "onSite": {
+        "active": "Du bist vor Ort bis {time} Uhr",
+        "activeHint": "Die Organisator:innen sehen dich zuerst, wenn ein Stand Leute braucht.",
+        "clear": "Bin weg",
+        "forHowLong": "Wie lange",
+        "hint": "Dann sehen dich die Organisator:innen zuerst, wenn ein Stand Leute braucht.",
+        "prompt": "Vor Ort und hast Zeit?",
+        "saved": "Danke! Die Organisator:innen sehen, dass du Zeit hast."
+    },
+    "settings": {
+        "description": "Wenn an einem Stand Land unter ist, kann dort jemand Hilfe anfordern: Die Mitglieder, die laut Verfügbarkeit gerade Zeit haben, bekommen eine Nachricht, und wer zusagt, wird für eine kurze zusätzliche Schicht eingetragen. Diese Schicht zählt wie jede andere, auch für Marken.",
+        "modes": {
+            "admins": {
+                "hint": "Zusätzliche Schichten, und die Marken dafür, bleiben bei den Admins.",
+                "title": "Nur die Event-Admins"
+            },
+            "in_charge": {
+                "hint": "Wer eine Aufgabe verantwortet, kann für sie Hilfe anfordern.",
+                "title": "Admins und Verantwortliche"
+            },
+            "off": {
+                "hint": "Niemand kann Hilferufe senden.",
+                "title": "Aus"
+            },
+            "on_shift": {
+                "hint": "Auch wer an einer Aufgabe gerade Schicht hat, kann dort Hilfe anfordern.",
+                "title": "Auch wer gerade Schicht hat"
+            }
+        },
+        "saved": "Gespeichert.",
+        "title": "Hilferufe"
+    },
+    "someone": "Jemand"
+}

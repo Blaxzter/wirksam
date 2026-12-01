@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from collections.abc import Iterable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -85,6 +86,7 @@ class CRUDUserAvailability(
             existing.notes = obj_in.notes
             existing.default_start_time = obj_in.default_start_time
             existing.default_end_time = obj_in.default_end_time
+            existing.open_for_assignment = obj_in.open_for_assignment
             # Replace dates — use cascade-aware clear instead of manual delete
             existing.available_dates.clear()
             await db.flush()
@@ -101,6 +103,7 @@ class CRUDUserAvailability(
                 notes=obj_in.notes,
                 default_start_time=obj_in.default_start_time,
                 default_end_time=obj_in.default_end_time,
+                open_for_assignment=obj_in.open_for_assignment,
             )
             db.add(avail)
             await db.flush()
@@ -129,6 +132,34 @@ class CRUDUserAvailability(
         await db.delete(existing)
         await db.flush()
         return True
+
+    async def by_user_for_event(
+        self, db: AsyncSession, *, event_id: uuid.UUID
+    ) -> dict[uuid.UUID, UserAvailability]:
+        """Every member's availability for the event, with its dates, by user."""
+        result = await db.execute(
+            select(UserAvailability)
+            .where(col(UserAvailability.event_id) == event_id)
+            .options(selectinload(UserAvailability.available_dates))  # type: ignore[arg-type]
+        )
+        return {a.user_id: a for a in result.scalars().all()}
+
+    async def by_event_for_user(
+        self, db: AsyncSession, *, user_id: uuid.UUID, event_ids: Iterable[uuid.UUID]
+    ) -> dict[uuid.UUID, UserAvailability]:
+        """The user's availability for each of the events, with its dates, by event."""
+        ids = list(set(event_ids))
+        if not ids:
+            return {}
+        result = await db.execute(
+            select(UserAvailability)
+            .where(
+                col(UserAvailability.user_id) == user_id,
+                col(UserAvailability.event_id).in_(ids),
+            )
+            .options(selectinload(UserAvailability.available_dates))  # type: ignore[arg-type]
+        )
+        return {a.event_id: a for a in result.scalars().all()}
 
 
 user_availability = CRUDUserAvailability(UserAvailability)

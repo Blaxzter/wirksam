@@ -58,6 +58,10 @@ class Event(Base, table=True):
             name="ck_events_voucher_manual_redeem",
         ),
         sa.CheckConstraint(
+            "help_requests IN ('off', 'admins', 'in_charge', 'on_shift')",
+            name="ck_events_help_requests",
+        ),
+        sa.CheckConstraint(
             _one_of("primary_color", EVENT_PRIMARY_COLORS),
             name="ck_events_primary_color",
         ),
@@ -161,6 +165,16 @@ class Event(Base, table=True):
             "of their own tasks, which opens those tasks to people without an "
             "account. Off: only the event admins may; people in charge can "
             "still pause and end their lists."
+        ),
+    )
+    help_requests: str = Field(
+        default="in_charge",
+        sa_column=sa.Column(sa.String(16), nullable=False, server_default="in_charge"),
+        description=(
+            "Who may send a help call from a task (app/logic/help_requests.py): "
+            "'off' - nobody; 'admins' - the event admins; 'in_charge' - also the "
+            "task's people in charge; 'on_shift' - also whoever has a running "
+            "shift at the task. A call adds a shift, so it can add vouchers too."
         ),
     )
     primary_color: str | None = Field(

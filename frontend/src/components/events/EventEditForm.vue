@@ -75,11 +75,11 @@ const statusOptions = computed(() => [
   },
 ])
 
-// Default time window must satisfy end > start when both set (overnight wrap
-// is not supported — see issue #85).
+// An end before the start runs into the next morning (18:00–02:00, #85); only
+// a window that starts where it ends is refused.
 const defaultTimesError = computed<string | null>(() => {
   if (!startTime.value || !endTime.value) return null
-  if (endTime.value <= startTime.value) {
+  if (endTime.value === startTime.value) {
     return t('duties.events.fields.defaultTimesInvalid')
   }
   return null
@@ -328,7 +328,7 @@ onMounted(() => {
           </p>
         </div>
         <div class="flex items-center gap-2 pt-2">
-          <Button type="submit" size="sm" :disabled="saving">
+          <Button type="submit" size="sm" :disabled="saving" data-testid="btn-save-event">
             <Check class="mr-2 h-4 w-4" />
             {{ t('common.actions.save') }}
           </Button>

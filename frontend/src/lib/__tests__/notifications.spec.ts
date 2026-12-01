@@ -26,6 +26,19 @@ describe('notificationTarget', () => {
     expect(notificationTarget({ booking_id: 'b1', slot_id: 's1', task_id: 't1' })).toEqual(task)
   })
 
+  it('sends help calls and shift requests to the dashboard, where they are answered', () => {
+    const home = { kind: 'requests', to: { name: 'home' } }
+    expect(notificationTarget({ help_request_id: 'h1', slot_id: 's1' })).toEqual(home)
+    expect(notificationTarget({ shift_request_id: 'r1', task_id: 't1' })).toEqual(home)
+  })
+
+  it('opens the shift a notice about a short-staffed shift is about', () => {
+    expect(notificationTarget({ task_id: 't1', slot_id: 's1', focus_shift: 's1' })).toEqual({
+      kind: 'task',
+      to: { name: 'task-detail', params: { eventId: 't1' }, query: { shift: 's1' } },
+    })
+  })
+
   it('opens the team on the Teams page', () => {
     expect(notificationTarget({ team_id: 'tm1', event_id: 'e1', user_id: 'u1' })).toEqual({
       kind: 'team',

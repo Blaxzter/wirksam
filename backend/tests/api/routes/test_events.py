@@ -219,6 +219,44 @@ class TestAvailabilityRoutes:
         assert r.json()["notes"] == "Ready!"
         assert r.json()["available_dates"] == []
 
+    async def test_overnight_window_and_open_for_assignment(
+        self, async_client: AsyncClient, test_event: Event
+    ):
+        """#85: a daily window and a day's stretch may run past midnight."""
+        r = await async_client.post(
+            f"/api/v1/events/{test_event.id}/availability",
+            json={
+                "availability_type": "time_range",
+                "default_start_time": "22:00:00",
+                "default_end_time": "02:00:00",
+                "open_for_assignment": True,
+                "dates": [
+                    {
+                        "date": "2026-06-10",
+                        "start_time": "18:00:00",
+                        "end_time": "01:00:00",
+                    }
+                ],
+            },
+        )
+        assert r.status_code == 201, r.text
+        assert r.json()["open_for_assignment"] is True
+        assert r.json()["default_end_time"] == "02:00:00"
+        assert r.json()["available_dates"][0]["end_time"] == "01:00:00"
+
+    async def test_empty_window_refused(
+        self, async_client: AsyncClient, test_event: Event
+    ):
+        r = await async_client.post(
+            f"/api/v1/events/{test_event.id}/availability",
+            json={
+                "availability_type": "time_range",
+                "default_start_time": "22:00:00",
+                "default_end_time": "22:00:00",
+            },
+        )
+        assert r.status_code == 422
+
     async def test_set_availability_specific_dates(
         self, async_client: AsyncClient, test_event: Event
     ):

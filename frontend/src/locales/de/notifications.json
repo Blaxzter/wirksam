@@ -5,6 +5,7 @@
         "admin": "Admin",
         "booking": "Buchungen",
         "event": "Veranstaltungen",
+        "help": "Hilferufe",
         "shift": "Dienstschichten",
         "task": "Aufgaben",
         "user": "Konto"
@@ -62,6 +63,7 @@
         "event": "Veranstaltung öffnen",
         "invitation": "Einladung öffnen",
         "people": "Personen öffnen",
+        "requests": "Antworten",
         "task": "Aufgabe öffnen",
         "team": "Team öffnen"
     },
@@ -219,7 +221,33 @@
                 "name": "Rolle geändert"
             }
         },
+        "help": {
+            "accepted": {
+                "description": "Wenn jemand auf einen Hilferuf von dir zusagt",
+                "name": "Hilfe ist unterwegs"
+            },
+            "requested": {
+                "description": "Wenn ein Stand gerade Hilfe braucht und du laut Verfügbarkeit Zeit hast",
+                "name": "Hilferuf"
+            }
+        },
         "shift": {
+            "assigned": {
+                "description": "Wenn dich Organisator:innen für eine Schicht einteilen, weil du das erlaubt hast",
+                "name": "Für eine Schicht eingeteilt"
+            },
+            "assignment_requested": {
+                "description": "Wenn dich Organisator:innen fragen, ob du eine Schicht übernimmst",
+                "name": "Schichtanfrage"
+            },
+            "cancelled_late": {
+                "description": "Wenn jemand eine Schicht deiner Aufgabe weniger als einen Tag vorher absagt",
+                "name": "Kurzfristige Absage"
+            },
+            "request_answered": {
+                "description": "Wenn jemand auf eine Schichtanfrage von dir antwortet",
+                "name": "Antwort auf Schichtanfrage"
+            },
             "starting_soon_unfilled": {
                 "description": "Wenn eine Schicht in deiner Veranstaltung bald beginnt und noch Plätze frei sind",
                 "name": "Schicht beginnt bald (unbesetzt)"

@@ -291,6 +291,27 @@ class CRUDSharedList:
         )
         return list(result.scalars().all())
 
+    async def exclude_shift_on_task_lists(
+        self, session: AsyncSession, *, task_id: uuid.UUID, shift_id: uuid.UUID
+    ) -> None:
+        """Leave a new shift of the task off every list the task is on.
+
+        For a help call's shift, which is for the event's members: a list
+        offers a task's shifts added later unless they are excluded.
+        """
+        result = await session.execute(
+            select(col(SharedListTask.shared_list_id)).where(
+                col(SharedListTask.task_id) == task_id
+            )
+        )
+        for shared_list_id in result.scalars().all():
+            session.add(
+                SharedListExcludedShift(
+                    shared_list_id=shared_list_id, shift_id=shift_id
+                )
+            )
+        await session.flush()
+
     async def detach_task_from_lists(
         self, session: AsyncSession, *, task_id: uuid.UUID
     ) -> None:

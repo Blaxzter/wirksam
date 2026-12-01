@@ -438,6 +438,39 @@ export type BookingsTrendPoint = {
 }
 
 /**
+ * BusyWith
+ *
+ * The confirmed shift that keeps a member busy, with as much as an
+ * organiser needs to see why.
+ */
+export type BusyWith = {
+  /**
+   * Shift Id
+   */
+  shift_id: string
+  /**
+   * Title
+   */
+  title: string
+  /**
+   * Task Name
+   */
+  task_name?: string | null
+  /**
+   * Date
+   */
+  date: string
+  /**
+   * Start Time
+   */
+  start_time?: string | null
+  /**
+   * End Time
+   */
+  end_time?: string | null
+}
+
+/**
  * CalendarFeedRead
  *
  * Response for calendar feed management endpoints.
@@ -665,6 +698,10 @@ export type DashboardOpenShift = {
    * Places Left
    */
   places_left: number
+  /**
+   * My Availability
+   */
+  my_availability?: 'full' | 'partial' | 'none' | 'unknown' | null
 }
 
 /**
@@ -1461,6 +1498,10 @@ export type EventRead = {
    */
   managers_share_lists?: boolean
   /**
+   * Help Requests
+   */
+  help_requests?: 'off' | 'admins' | 'in_charge' | 'on_shift'
+  /**
    * Logo Etag
    */
   logo_etag?: string | null
@@ -1876,6 +1917,10 @@ export type EventUpdate = {
    * Managers Share Lists
    */
   managers_share_lists?: boolean | null
+  /**
+   * Help Requests
+   */
+  help_requests?: 'off' | 'admins' | 'in_charge' | 'on_shift' | null
   /**
    * Primary Color
    */
@@ -2405,6 +2450,235 @@ export type GuestVoucherAccount = {
    */
   event_name: string
   account: VoucherAccount
+}
+
+/**
+ * HelpRequestCreate
+ */
+export type HelpRequestCreate = {
+  /**
+   * Needed
+   */
+  needed: number
+  /**
+   * Minutes
+   */
+  minutes: number
+  /**
+   * Message
+   */
+  message?: string | null
+  /**
+   * Include Unregistered
+   */
+  include_unregistered?: boolean
+}
+
+/**
+ * HelpRequestCreated
+ *
+ * The new call. ``recipient_count`` 0 means nobody was free: the shift is
+ * there anyway, for whoever books it from the task.
+ */
+export type HelpRequestCreated = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Event Id
+   */
+  event_id: string
+  /**
+   * Task Id
+   */
+  task_id: string
+  /**
+   * Task Name
+   */
+  task_name: string
+  /**
+   * Shift Id
+   */
+  shift_id: string
+  /**
+   * Requested By Id
+   */
+  requested_by_id: string
+  /**
+   * Requested By Name
+   */
+  requested_by_name?: string | null
+  /**
+   * Needed
+   */
+  needed: number
+  /**
+   * Message
+   */
+  message?: string | null
+  /**
+   * Include Unregistered
+   */
+  include_unregistered: boolean
+  /**
+   * State
+   */
+  state: 'open' | 'filled' | 'closed' | 'cancelled'
+  /**
+   * Date
+   */
+  date: string
+  /**
+   * Start Time
+   */
+  start_time?: string | null
+  /**
+   * End Time
+   */
+  end_time?: string | null
+  /**
+   * Location
+   */
+  location?: string | null
+  /**
+   * Created At
+   */
+  created_at: string
+  /**
+   * Recipient Count
+   */
+  recipient_count: number
+  /**
+   * Accepted Count
+   */
+  accepted_count: number
+  /**
+   * Declined Count
+   */
+  declined_count: number
+  /**
+   * Confirmed Count
+   */
+  confirmed_count: number
+  /**
+   * Helper Names
+   */
+  helper_names?: Array<string>
+  /**
+   * My Response
+   */
+  my_response?: 'accepted' | 'declined' | null
+  /**
+   * Is Recipient
+   */
+  is_recipient?: boolean
+  /**
+   * Can Cancel
+   */
+  can_cancel?: boolean
+}
+
+/**
+ * HelpRequestRead
+ */
+export type HelpRequestRead = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Event Id
+   */
+  event_id: string
+  /**
+   * Task Id
+   */
+  task_id: string
+  /**
+   * Task Name
+   */
+  task_name: string
+  /**
+   * Shift Id
+   */
+  shift_id: string
+  /**
+   * Requested By Id
+   */
+  requested_by_id: string
+  /**
+   * Requested By Name
+   */
+  requested_by_name?: string | null
+  /**
+   * Needed
+   */
+  needed: number
+  /**
+   * Message
+   */
+  message?: string | null
+  /**
+   * Include Unregistered
+   */
+  include_unregistered: boolean
+  /**
+   * State
+   */
+  state: 'open' | 'filled' | 'closed' | 'cancelled'
+  /**
+   * Date
+   */
+  date: string
+  /**
+   * Start Time
+   */
+  start_time?: string | null
+  /**
+   * End Time
+   */
+  end_time?: string | null
+  /**
+   * Location
+   */
+  location?: string | null
+  /**
+   * Created At
+   */
+  created_at: string
+  /**
+   * Recipient Count
+   */
+  recipient_count: number
+  /**
+   * Accepted Count
+   */
+  accepted_count: number
+  /**
+   * Declined Count
+   */
+  declined_count: number
+  /**
+   * Confirmed Count
+   */
+  confirmed_count: number
+  /**
+   * Helper Names
+   */
+  helper_names?: Array<string>
+  /**
+   * My Response
+   */
+  my_response?: 'accepted' | 'declined' | null
+  /**
+   * Is Recipient
+   */
+  is_recipient?: boolean
+  /**
+   * Can Cancel
+   */
+  can_cancel?: boolean
 }
 
 /**
@@ -3017,6 +3291,31 @@ export type MyBookingsListResponse = {
 }
 
 /**
+ * MyShiftRequest
+ *
+ * A request waiting for the current user's answer.
+ */
+export type MyShiftRequest = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Message
+   */
+  message?: string | null
+  /**
+   * Created At
+   */
+  created_at: string
+  /**
+   * Requested By Name
+   */
+  requested_by_name?: string | null
+  shift: ShiftSummaryForRequest
+}
+
+/**
  * NotificationListResponse
  */
 export type NotificationListResponse = {
@@ -3260,6 +3559,28 @@ export type NotificationTypeRead = {
    * Is User Configurable
    */
   is_user_configurable: boolean
+}
+
+/**
+ * OnSiteStatus
+ *
+ * "I'm on site and have time", until when (naive UTC; None: not on site).
+ */
+export type OnSiteStatus = {
+  /**
+   * On Site Until
+   */
+  on_site_until?: string | null
+}
+
+/**
+ * OnSiteUpdate
+ */
+export type OnSiteUpdate = {
+  /**
+   * Minutes
+   */
+  minutes: number
 }
 
 /**
@@ -5063,6 +5384,16 @@ export type SharedListUpdate = {
 }
 
 /**
+ * ShiftAssign
+ */
+export type ShiftAssign = {
+  /**
+   * User Id
+   */
+  user_id: string
+}
+
+/**
  * ShiftBatchRead
  */
 export type ShiftBatchRead = {
@@ -5200,6 +5531,79 @@ export type ShiftBookingEntry = {
    * Via List Title
    */
   via_list_title?: string | null
+}
+
+/**
+ * ShiftCandidate
+ *
+ * One member of the event, judged against one shift.
+ *
+ * The member fields match ``EventMemberRead``, so the member picker takes the
+ * list as it is. People in charge see the verdict on someone's availability
+ * (``coverage``), never their calendar.
+ */
+export type ShiftCandidate = {
+  /**
+   * User Id
+   */
+  user_id: string
+  /**
+   * Event Id
+   */
+  event_id: string
+  /**
+   * Role
+   */
+  role: 'owner' | 'admin' | 'member'
+  /**
+   * Joined At
+   */
+  joined_at: string
+  /**
+   * Name
+   */
+  name?: string | null
+  /**
+   * Email
+   */
+  email?: string | null
+  /**
+   * Avatar Etag
+   */
+  avatar_etag?: string | null
+  /**
+   * Coverage
+   */
+  coverage: 'full' | 'partial' | 'none' | 'unknown'
+  /**
+   * Open For Assignment
+   */
+  open_for_assignment: boolean
+  busy_with?: BusyWith | null
+  /**
+   * May Book
+   */
+  may_book: boolean
+  /**
+   * Booked Minutes
+   */
+  booked_minutes: number
+  /**
+   * Is Free
+   */
+  is_free: boolean
+  /**
+   * Is Booked
+   */
+  is_booked?: boolean
+  /**
+   * Has Pending Request
+   */
+  has_pending_request?: boolean
+  /**
+   * On Site
+   */
+  on_site?: boolean
 }
 
 /**
@@ -5395,6 +5799,10 @@ export type ShiftRead = {
    */
   collides_with_my_booking?: boolean
   /**
+   * My Availability
+   */
+  my_availability?: 'full' | 'partial' | 'none' | 'unknown' | null
+  /**
    * Event Id
    */
   event_id?: string | null
@@ -5452,6 +5860,66 @@ export type ShiftRegenerationResult = {
 }
 
 /**
+ * ShiftRequestCreate
+ */
+export type ShiftRequestCreate = {
+  /**
+   * User Id
+   */
+  user_id: string
+  /**
+   * Message
+   */
+  message?: string | null
+}
+
+/**
+ * ShiftRequestRead
+ */
+export type ShiftRequestRead = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Shift Id
+   */
+  shift_id: string
+  /**
+   * User Id
+   */
+  user_id: string
+  /**
+   * Requested By Id
+   */
+  requested_by_id: string
+  /**
+   * Message
+   */
+  message?: string | null
+  /**
+   * Status
+   */
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn'
+  /**
+   * Created At
+   */
+  created_at: string
+  /**
+   * Answered At
+   */
+  answered_at?: string | null
+  /**
+   * User Name
+   */
+  user_name?: string | null
+  /**
+   * Requested By Name
+   */
+  requested_by_name?: string | null
+}
+
+/**
  * ShiftSummary
  *
  * Lightweight shift info nested inside a booking response.
@@ -5497,6 +5965,66 @@ export type ShiftSummary = {
    * Event Timezone
    */
   event_timezone?: string | null
+}
+
+/**
+ * ShiftSummaryForRequest
+ *
+ * What a member needs to decide: which shift, when, where, of what.
+ */
+export type ShiftSummaryForRequest = {
+  /**
+   * Shift Id
+   */
+  shift_id: string
+  /**
+   * Title
+   */
+  title: string
+  /**
+   * Date
+   */
+  date: string
+  /**
+   * Start Time
+   */
+  start_time?: string | null
+  /**
+   * End Time
+   */
+  end_time?: string | null
+  /**
+   * Location
+   */
+  location?: string | null
+  /**
+   * Task Id
+   */
+  task_id: string
+  /**
+   * Task Name
+   */
+  task_name: string
+  /**
+   * Event Id
+   */
+  event_id: string
+  /**
+   * Event Name
+   */
+  event_name: string
+  /**
+   * Event Timezone
+   */
+  event_timezone: string
+  /**
+   * Open Places
+   */
+  open_places: number
+  /**
+   * Vouchers Per Shift
+   */
+  vouchers_per_shift?: number
 }
 
 /**
@@ -5667,6 +6195,26 @@ export type SidebarTask = {
    * Is Managed
    */
   is_managed?: boolean
+}
+
+/**
+ * StaffingHour
+ *
+ * One hour of the event that still needs people, next to who has time.
+ */
+export type StaffingHour = {
+  /**
+   * Start
+   */
+  start: string
+  /**
+   * Needed
+   */
+  needed: number
+  /**
+   * Available
+   */
+  available: number
 }
 
 /**
@@ -5881,6 +6429,26 @@ export type TaskFillRate = {
    * Fill Rate
    */
   fill_rate: number
+}
+
+/**
+ * TaskHelpRequests
+ *
+ * A task's running and recent help calls, for the task page.
+ */
+export type TaskHelpRequests = {
+  /**
+   * Items
+   */
+  items: Array<HelpRequestRead>
+  /**
+   * Can Send
+   */
+  can_send: boolean
+  /**
+   * Blocked Reason
+   */
+  blocked_reason?: string | null
 }
 
 /**
@@ -6725,6 +7293,10 @@ export type UserAvailabilityCreate = {
    */
   default_end_time?: string | null
   /**
+   * Open For Assignment
+   */
+  open_for_assignment?: boolean
+  /**
    * Dates
    */
   dates?: Array<string | UserAvailabilityDateInput>
@@ -6732,6 +7304,9 @@ export type UserAvailabilityCreate = {
 
 /**
  * UserAvailabilityDateInput
+ *
+ * One stretch of a day. An end before the start runs into the next
+ * morning (an evening column of the grid, 18:00-02:00).
  */
 export type UserAvailabilityDateInput = {
   /**
@@ -6791,6 +7366,10 @@ export type UserAvailabilityRead = {
    */
   default_end_time?: string | null
   /**
+   * Open For Assignment
+   */
+  open_for_assignment?: boolean
+  /**
    * Id
    */
   id: string
@@ -6838,6 +7417,10 @@ export type UserAvailabilityWithUser = {
    * Default End Time
    */
   default_end_time?: string | null
+  /**
+   * Open For Assignment
+   */
+  open_for_assignment?: boolean
   /**
    * Id
    */
@@ -8947,6 +9530,10 @@ export type EventReadWritable = {
    * Managers Share Lists
    */
   managers_share_lists?: boolean
+  /**
+   * Help Requests
+   */
+  help_requests?: 'off' | 'admins' | 'in_charge' | 'on_shift'
   /**
    * Logo Etag
    */
@@ -13309,6 +13896,844 @@ export type BookingsDismissBookingResponses = {
 export type BookingsDismissBookingResponse =
   BookingsDismissBookingResponses[keyof BookingsDismissBookingResponses]
 
+export type ShiftRequestsListShiftCandidatesData = {
+  body?: never
+  path: {
+    /**
+     * Shift Id
+     */
+    shift_id: string
+  }
+  query?: never
+  url: '/api/v1/shifts/{shift_id}/candidates'
+}
+
+export type ShiftRequestsListShiftCandidatesErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsListShiftCandidatesError =
+  ShiftRequestsListShiftCandidatesErrors[keyof ShiftRequestsListShiftCandidatesErrors]
+
+export type ShiftRequestsListShiftCandidatesResponses = {
+  /**
+   * Response Shift-Requests-List Shift Candidates
+   *
+   * Successful Response
+   */
+  200: Array<ShiftCandidate>
+}
+
+export type ShiftRequestsListShiftCandidatesResponse =
+  ShiftRequestsListShiftCandidatesResponses[keyof ShiftRequestsListShiftCandidatesResponses]
+
+export type ShiftRequestsAssignToShiftData = {
+  body: ShiftAssign
+  path: {
+    /**
+     * Shift Id
+     */
+    shift_id: string
+  }
+  query?: never
+  url: '/api/v1/shifts/{shift_id}/assign'
+}
+
+export type ShiftRequestsAssignToShiftErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsAssignToShiftError =
+  ShiftRequestsAssignToShiftErrors[keyof ShiftRequestsAssignToShiftErrors]
+
+export type ShiftRequestsAssignToShiftResponses = {
+  /**
+   * Successful Response
+   */
+  201: BookingRead
+}
+
+export type ShiftRequestsAssignToShiftResponse =
+  ShiftRequestsAssignToShiftResponses[keyof ShiftRequestsAssignToShiftResponses]
+
+export type ShiftRequestsListShiftRequestsData = {
+  body?: never
+  path: {
+    /**
+     * Shift Id
+     */
+    shift_id: string
+  }
+  query?: never
+  url: '/api/v1/shifts/{shift_id}/requests'
+}
+
+export type ShiftRequestsListShiftRequestsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsListShiftRequestsError =
+  ShiftRequestsListShiftRequestsErrors[keyof ShiftRequestsListShiftRequestsErrors]
+
+export type ShiftRequestsListShiftRequestsResponses = {
+  /**
+   * Response Shift-Requests-List Shift Requests
+   *
+   * Successful Response
+   */
+  200: Array<ShiftRequestRead>
+}
+
+export type ShiftRequestsListShiftRequestsResponse =
+  ShiftRequestsListShiftRequestsResponses[keyof ShiftRequestsListShiftRequestsResponses]
+
+export type ShiftRequestsCreateShiftRequestData = {
+  body: ShiftRequestCreate
+  path: {
+    /**
+     * Shift Id
+     */
+    shift_id: string
+  }
+  query?: never
+  url: '/api/v1/shifts/{shift_id}/requests'
+}
+
+export type ShiftRequestsCreateShiftRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsCreateShiftRequestError =
+  ShiftRequestsCreateShiftRequestErrors[keyof ShiftRequestsCreateShiftRequestErrors]
+
+export type ShiftRequestsCreateShiftRequestResponses = {
+  /**
+   * Successful Response
+   */
+  201: ShiftRequestRead
+}
+
+export type ShiftRequestsCreateShiftRequestResponse =
+  ShiftRequestsCreateShiftRequestResponses[keyof ShiftRequestsCreateShiftRequestResponses]
+
+export type ShiftRequestsListMyShiftRequestsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/shift-requests/me'
+}
+
+export type ShiftRequestsListMyShiftRequestsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsListMyShiftRequestsError =
+  ShiftRequestsListMyShiftRequestsErrors[keyof ShiftRequestsListMyShiftRequestsErrors]
+
+export type ShiftRequestsListMyShiftRequestsResponses = {
+  /**
+   * Response Shift-Requests-List My Shift Requests
+   *
+   * Successful Response
+   */
+  200: Array<MyShiftRequest>
+}
+
+export type ShiftRequestsListMyShiftRequestsResponse =
+  ShiftRequestsListMyShiftRequestsResponses[keyof ShiftRequestsListMyShiftRequestsResponses]
+
+export type ShiftRequestsAcceptShiftRequestData = {
+  body?: never
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string
+  }
+  query?: never
+  url: '/api/v1/shift-requests/{request_id}/accept'
+}
+
+export type ShiftRequestsAcceptShiftRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsAcceptShiftRequestError =
+  ShiftRequestsAcceptShiftRequestErrors[keyof ShiftRequestsAcceptShiftRequestErrors]
+
+export type ShiftRequestsAcceptShiftRequestResponses = {
+  /**
+   * Successful Response
+   */
+  200: BookingRead
+}
+
+export type ShiftRequestsAcceptShiftRequestResponse =
+  ShiftRequestsAcceptShiftRequestResponses[keyof ShiftRequestsAcceptShiftRequestResponses]
+
+export type ShiftRequestsDeclineShiftRequestData = {
+  body?: never
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string
+  }
+  query?: never
+  url: '/api/v1/shift-requests/{request_id}/decline'
+}
+
+export type ShiftRequestsDeclineShiftRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsDeclineShiftRequestError =
+  ShiftRequestsDeclineShiftRequestErrors[keyof ShiftRequestsDeclineShiftRequestErrors]
+
+export type ShiftRequestsDeclineShiftRequestResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type ShiftRequestsDeclineShiftRequestResponse =
+  ShiftRequestsDeclineShiftRequestResponses[keyof ShiftRequestsDeclineShiftRequestResponses]
+
+export type ShiftRequestsWithdrawShiftRequestData = {
+  body?: never
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string
+  }
+  query?: never
+  url: '/api/v1/shift-requests/{request_id}'
+}
+
+export type ShiftRequestsWithdrawShiftRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type ShiftRequestsWithdrawShiftRequestError =
+  ShiftRequestsWithdrawShiftRequestErrors[keyof ShiftRequestsWithdrawShiftRequestErrors]
+
+export type ShiftRequestsWithdrawShiftRequestResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type ShiftRequestsWithdrawShiftRequestResponse =
+  ShiftRequestsWithdrawShiftRequestResponses[keyof ShiftRequestsWithdrawShiftRequestResponses]
+
+export type HelpRequestsListTaskHelpRequestsData = {
+  body?: never
+  path: {
+    /**
+     * Task Id
+     */
+    task_id: string
+  }
+  query?: never
+  url: '/api/v1/tasks/{task_id}/help-requests'
+}
+
+export type HelpRequestsListTaskHelpRequestsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type HelpRequestsListTaskHelpRequestsError =
+  HelpRequestsListTaskHelpRequestsErrors[keyof HelpRequestsListTaskHelpRequestsErrors]
+
+export type HelpRequestsListTaskHelpRequestsResponses = {
+  /**
+   * Successful Response
+   */
+  200: TaskHelpRequests
+}
+
+export type HelpRequestsListTaskHelpRequestsResponse =
+  HelpRequestsListTaskHelpRequestsResponses[keyof HelpRequestsListTaskHelpRequestsResponses]
+
+export type HelpRequestsCreateHelpRequestData = {
+  body: HelpRequestCreate
+  path: {
+    /**
+     * Task Id
+     */
+    task_id: string
+  }
+  query?: never
+  url: '/api/v1/tasks/{task_id}/help-requests'
+}
+
+export type HelpRequestsCreateHelpRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type HelpRequestsCreateHelpRequestError =
+  HelpRequestsCreateHelpRequestErrors[keyof HelpRequestsCreateHelpRequestErrors]
+
+export type HelpRequestsCreateHelpRequestResponses = {
+  /**
+   * Successful Response
+   */
+  201: HelpRequestCreated
+}
+
+export type HelpRequestsCreateHelpRequestResponse =
+  HelpRequestsCreateHelpRequestResponses[keyof HelpRequestsCreateHelpRequestResponses]
+
+export type HelpRequestsListMyHelpRequestsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/help-requests/me'
+}
+
+export type HelpRequestsListMyHelpRequestsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type HelpRequestsListMyHelpRequestsError =
+  HelpRequestsListMyHelpRequestsErrors[keyof HelpRequestsListMyHelpRequestsErrors]
+
+export type HelpRequestsListMyHelpRequestsResponses = {
+  /**
+   * Response Help-Requests-List My Help Requests
+   *
+   * Successful Response
+   */
+  200: Array<HelpRequestRead>
+}
+
+export type HelpRequestsListMyHelpRequestsResponse =
+  HelpRequestsListMyHelpRequestsResponses[keyof HelpRequestsListMyHelpRequestsResponses]
+
+export type HelpRequestsAcceptHelpRequestData = {
+  body?: never
+  path: {
+    /**
+     * Call Id
+     */
+    call_id: string
+  }
+  query?: never
+  url: '/api/v1/help-requests/{call_id}/accept'
+}
+
+export type HelpRequestsAcceptHelpRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type HelpRequestsAcceptHelpRequestError =
+  HelpRequestsAcceptHelpRequestErrors[keyof HelpRequestsAcceptHelpRequestErrors]
+
+export type HelpRequestsAcceptHelpRequestResponses = {
+  /**
+   * Successful Response
+   */
+  200: BookingRead
+}
+
+export type HelpRequestsAcceptHelpRequestResponse =
+  HelpRequestsAcceptHelpRequestResponses[keyof HelpRequestsAcceptHelpRequestResponses]
+
+export type HelpRequestsDeclineHelpRequestData = {
+  body?: never
+  path: {
+    /**
+     * Call Id
+     */
+    call_id: string
+  }
+  query?: never
+  url: '/api/v1/help-requests/{call_id}/decline'
+}
+
+export type HelpRequestsDeclineHelpRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type HelpRequestsDeclineHelpRequestError =
+  HelpRequestsDeclineHelpRequestErrors[keyof HelpRequestsDeclineHelpRequestErrors]
+
+export type HelpRequestsDeclineHelpRequestResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type HelpRequestsDeclineHelpRequestResponse =
+  HelpRequestsDeclineHelpRequestResponses[keyof HelpRequestsDeclineHelpRequestResponses]
+
+export type HelpRequestsCancelHelpRequestData = {
+  body?: never
+  path: {
+    /**
+     * Call Id
+     */
+    call_id: string
+  }
+  query?: never
+  url: '/api/v1/help-requests/{call_id}/cancel'
+}
+
+export type HelpRequestsCancelHelpRequestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type HelpRequestsCancelHelpRequestError =
+  HelpRequestsCancelHelpRequestErrors[keyof HelpRequestsCancelHelpRequestErrors]
+
+export type HelpRequestsCancelHelpRequestResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type HelpRequestsCancelHelpRequestResponse =
+  HelpRequestsCancelHelpRequestResponses[keyof HelpRequestsCancelHelpRequestResponses]
+
 export type BookingRemindersGetReminderDefaultsData = {
   body?: never
   path?: never
@@ -14380,6 +15805,68 @@ export type EventsCloneEventResponses = {
 
 export type EventsCloneEventResponse = EventsCloneEventResponses[keyof EventsCloneEventResponses]
 
+export type EventsListStaffingNeedsData = {
+  body?: never
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/events/{event_id}/staffing-needs'
+}
+
+export type EventsListStaffingNeedsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type EventsListStaffingNeedsError =
+  EventsListStaffingNeedsErrors[keyof EventsListStaffingNeedsErrors]
+
+export type EventsListStaffingNeedsResponses = {
+  /**
+   * Response Events-List Staffing Needs
+   *
+   * Successful Response
+   */
+  200: Array<StaffingHour>
+}
+
+export type EventsListStaffingNeedsResponse =
+  EventsListStaffingNeedsResponses[keyof EventsListStaffingNeedsResponses]
+
 export type EventsListEventAvailabilitiesData = {
   body?: never
   path: {
@@ -14630,6 +16117,181 @@ export type EventsSetMyAvailabilityResponses = {
 
 export type EventsSetMyAvailabilityResponse =
   EventsSetMyAvailabilityResponses[keyof EventsSetMyAvailabilityResponses]
+
+export type EventsClearMyOnSiteData = {
+  body?: never
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/events/{event_id}/on-site/me'
+}
+
+export type EventsClearMyOnSiteErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type EventsClearMyOnSiteError = EventsClearMyOnSiteErrors[keyof EventsClearMyOnSiteErrors]
+
+export type EventsClearMyOnSiteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type EventsClearMyOnSiteResponse =
+  EventsClearMyOnSiteResponses[keyof EventsClearMyOnSiteResponses]
+
+export type EventsGetMyOnSiteData = {
+  body?: never
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/events/{event_id}/on-site/me'
+}
+
+export type EventsGetMyOnSiteErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type EventsGetMyOnSiteError = EventsGetMyOnSiteErrors[keyof EventsGetMyOnSiteErrors]
+
+export type EventsGetMyOnSiteResponses = {
+  /**
+   * Successful Response
+   */
+  200: OnSiteStatus
+}
+
+export type EventsGetMyOnSiteResponse = EventsGetMyOnSiteResponses[keyof EventsGetMyOnSiteResponses]
+
+export type EventsSetMyOnSiteData = {
+  body: OnSiteUpdate
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/events/{event_id}/on-site/me'
+}
+
+export type EventsSetMyOnSiteErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type EventsSetMyOnSiteError = EventsSetMyOnSiteErrors[keyof EventsSetMyOnSiteErrors]
+
+export type EventsSetMyOnSiteResponses = {
+  /**
+   * Successful Response
+   */
+  200: OnSiteStatus
+}
+
+export type EventsSetMyOnSiteResponse = EventsSetMyOnSiteResponses[keyof EventsSetMyOnSiteResponses]
 
 export type EventsListEventMembersData = {
   body?: never

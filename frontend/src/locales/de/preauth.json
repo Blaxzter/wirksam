@@ -197,6 +197,10 @@
         "inShort": "Kurz gesagt",
         "onThisPage": "Auf dieser Seite",
         "pages": {
+            "featureAvailability": {
+                "name": "Verfügbarkeit und Hilferufe",
+                "tagline": "Die fragen, die Zeit haben, und vom Stand aus Hilfe rufen."
+            },
             "featureBooking": {
                 "name": "Schichten buchen",
                 "tagline": "Helfende suchen sich ihre Schichten selbst aus."
@@ -415,6 +419,10 @@
                     "answer": "Ja. WirkSam ist Open Source unter der MIT-Lizenz, der Code liegt auf GitHub unter github.com/Blaxzter/wirksam. Es läuft mit Docker Compose, und auf deiner eigenen Installation entscheidest du, wer sich registrieren darf.",
                     "question": "Kann ich WirkSam selbst betreiben?"
                 },
+                "shortStaffed": {
+                    "answer": "Wer die Aufgabe betreut, tippt auf ihrer Seite auf „Hilfe anfordern“ und wählt, wie viele Leute wie lange gebraucht werden. Die Mitglieder, die laut Verfügbarkeit gerade Zeit und keine andere Schicht haben, bekommen eine Nachricht aufs Handy, und wer zusagt, wird für eine kurze zusätzliche Schicht eingetragen. Schon vor dem Tag zeigt jede offene Schicht, wer Zeit hätte, und ein Tipp fragt die Person an.",
+                    "question": "Was, wenn einem Stand am Tag selbst Leute fehlen?"
+                },
                 "visibility": {
                     "answer": "Nur die Leute, die du einlädst. Eine neue Veranstaltung ist privat: Du fügst Leute per E-Mail oder über einen Einladungslink hinzu. Stellst du sie öffentlich, können alle Angemeldeten anfragen, und die Organisator:innen entscheiden weiterhin, wer mitmachen darf. Teilst du eine Liste, sieht jede Person mit dem Link die Schichten darauf, sonst nichts.",
                     "question": "Wer kann meine Veranstaltung sehen?"
@@ -436,8 +444,8 @@
             "more": {
                 "items": {
                     "availability": {
-                        "description": "Sammle ein, wer wann kann, und sieh die Verfügbarkeit des ganzen Teams, bevor du Schichten verteilst.",
-                        "title": "Verfügbarkeit vorab"
+                        "description": "Sieh, wer für eine offene Schicht Zeit hätte, und frag mit einem Tipp an. Ist an einem Stand Land unter, erreicht ein Hilferuf alle, die gerade frei sind.",
+                        "title": "Fragen, wer Zeit hat"
                     },
                     "calendarFeed": {
                         "description": "Ein privater Link bringt deine gebuchten Schichten in Google Kalender, Apple Kalender oder Outlook und hält sie aktuell.",
@@ -768,6 +776,10 @@
         "clubFestival": {
             "description": "So planst du die Helfenden für Vereinsfest, Sommerfest oder Sportfest: Stände als Aufgaben anlegen, Schichten erzeugen lassen, per Link einladen, und alle tragen sich selbst ein, mit Erinnerung vor jeder Schicht. Kostenlos.",
             "title": "Helferplan fürs Vereinsfest online erstellen · WirkSam"
+        },
+        "featureAvailability": {
+            "description": "Sieh, wer für eine offene Schicht Zeit hätte, frag die Leute mit einem Tipp an oder teil sie direkt ein, und schick vom überlasteten Stand einen Hilferuf an alle, die gerade frei sind.",
+            "title": "Verfügbarkeit, Schichtanfragen und Hilferufe · WirkSam"
         },
         "featureBooking": {
             "description": "Helfende wählen ihre Schichten selbst, am Handy oder Rechner, buchen nichts doppelt, geben an, wann sie können, und haben ihre Schichten im eigenen Kalender.",

@@ -18,7 +18,7 @@
  */
 import { computed } from 'vue'
 
-import { MapPin } from '@lucide/vue'
+import { CalendarCheck, MapPin } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormatters } from '@/composables/useFormatters'
@@ -110,6 +110,16 @@ const signUpLabel = computed(() => {
         >
           <MapPin class="size-3.5 shrink-0" aria-hidden="true" />
           <span class="truncate">{{ shift.location }}</span>
+        </p>
+        <p
+          v-if="shift.my_availability === 'full' || shift.my_availability === 'partial'"
+          data-testid="open-shift-fits"
+          class="mt-1 flex items-center gap-1 text-[13px] font-semibold text-primary"
+        >
+          <CalendarCheck class="size-3.5 shrink-0" aria-hidden="true" />
+          {{
+            shift.my_availability === 'full' ? t('staffing.fits.full') : t('staffing.fits.partial')
+          }}
         </p>
         <p
           v-if="showEventName && shift.event_name"

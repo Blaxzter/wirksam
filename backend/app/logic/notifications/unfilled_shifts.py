@@ -18,6 +18,7 @@ from app.core.logger import get_logger
 from app.crud.event_membership import event_membership as crud_membership
 from app.crud.shift import on_own_clock, shift_zone, wall_clocks
 from app.logic import clock
+from app.logic.availability import free_for_shift
 from app.logic.notifications.messages import get_message
 from app.logic.notifications.service import NotificationService
 from app.models.booking import Booking
@@ -48,32 +49,55 @@ async def _already_alerted(db: AsyncSession, shift: Shift) -> bool:
     return result.scalar_one() > 0
 
 
+async def free_count(db: AsyncSession, shift: Shift, event_id: uuid.UUID) -> int:
+    """How many members would have time for the shift (``logic.availability``)."""
+    event = await db.get(Event, event_id)
+    task = await db.get(Task, shift.task_id)
+    if event is None or task is None:
+        return 0
+    return await free_for_shift(db, event=event, task=task, shift=shift)
+
+
+def _message(lang: str, shift: Shift, confirmed: int, free: int) -> tuple[str, str]:
+    title, body = get_message(
+        TYPE_CODE,
+        lang,
+        slot_title=shift.title,
+        minutes=str(LOOKAHEAD_MINUTES),
+        confirmed=str(confirmed),
+        max_bookings=str(shift.max_bookings),
+    )
+    if free:
+        body += get_message(f"{TYPE_CODE}.free", lang, count=str(free))[0]
+    return title, body
+
+
 async def _alert(
     db: AsyncSession, shift: Shift, event_id: uuid.UUID, confirmed: int
 ) -> bool:
-    """Tell the event's organisers about this shift. False if it has none."""
+    """Tell the event's organisers about this shift. False if it has none.
+
+    The notice says how many members would be free for it, so "find somebody"
+    starts from the shift dialog's suggestions rather than the phone book.
+    """
     organisers = await crud_membership.list_user_ids(
         db, event_id=event_id, minimum_role="admin"
     )
     if not organisers:
         return False
+    free = await free_count(db, shift, event_id)
     await NotificationService(db).notify(
         recipient_ids=organisers,
         type_code=TYPE_CODE,
-        message_factory=lambda lang: get_message(
-            TYPE_CODE,
-            lang,
-            slot_title=shift.title,
-            minutes=str(LOOKAHEAD_MINUTES),
-            confirmed=str(confirmed),
-            max_bookings=str(shift.max_bookings),
-        ),
+        message_factory=lambda lang: _message(lang, shift, confirmed, free),
         data={
             "slot_id": str(shift.id),
             "task_id": str(shift.task_id),
             "open_spots": shift.max_bookings - confirmed,
             "confirmed": confirmed,
             "max_bookings": shift.max_bookings,
+            "free_count": free,
+            "focus_shift": str(shift.id),
         },
         scope_chain=[
             ("shift", shift.id),
