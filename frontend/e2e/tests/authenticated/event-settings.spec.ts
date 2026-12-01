@@ -45,7 +45,7 @@ test.describe('Event Settings – details tab', () => {
 
     const newName = uniqueName('E2E Renamed')
     await page.locator('input').first().fill(newName)
-    await page.getByRole('button', { name: /save|speichern/i }).click()
+    await page.getByTestId('btn-save-event').click()
 
     // Name is persisted — subtitle under the heading shows the event name
     await expect(page.getByText(newName).first()).toBeVisible()
@@ -65,7 +65,7 @@ test.describe('Event Settings – details tab', () => {
           resp.request().method() === 'PATCH' &&
           resp.ok(),
       ),
-      page.getByRole('button', { name: /save|speichern/i }).click(),
+      page.getByTestId('btn-save-event').click(),
     ])
 
     const updated = await api<EventRead>(page, 'GET', `/events/${event.id}`)
@@ -93,7 +93,7 @@ test.describe('Event Settings – details tab', () => {
             resp.request().method() === 'PATCH' &&
             resp.ok(),
         ),
-        page.getByRole('button', { name: /save|speichern/i }).click(),
+        page.getByTestId('btn-save-event').click(),
       ])
 
       const updated = await api<EventRead>(page, 'GET', `/events/${draft.id}`)

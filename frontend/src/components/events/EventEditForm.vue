@@ -328,7 +328,7 @@ onMounted(() => {
           </p>
         </div>
         <div class="flex items-center gap-2 pt-2">
-          <Button type="submit" size="sm" :disabled="saving">
+          <Button type="submit" size="sm" :disabled="saving" data-testid="btn-save-event">
             <Check class="mr-2 h-4 w-4" />
             {{ t('common.actions.save') }}
           </Button>
