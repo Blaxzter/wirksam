@@ -222,5 +222,32 @@ class CRUDShift(CRUDBase[Shift, ShiftCreate, ShiftUpdate]):
         result = await db.execute(query)
         return result.scalar_one()
 
+    async def times_for_task(
+        self, db: AsyncSession, *, task_id: uuid.UUID
+    ) -> list[tuple[dt.date, dt.time | None, dt.time | None]]:
+        """``(date, start, end)`` of every shift of the task."""
+        result = await db.execute(
+            select(col(Shift.date), col(Shift.start_time), col(Shift.end_time)).where(
+                col(Shift.task_id) == task_id
+            )
+        )
+        return [(d, s, e) for d, s, e in result.all()]
+
+    async def timed_published_in_event(
+        self, db: AsyncSession, *, event_id: uuid.UUID
+    ) -> list[Shift]:
+        """Shifts with times on the event's published tasks."""
+        result = await db.execute(
+            select(Shift)
+            .join(Task, col(Task.id) == col(Shift.task_id))
+            .where(
+                col(Task.event_id) == event_id,
+                col(Task.status) == "published",
+                col(Shift.start_time).is_not(None),
+                col(Shift.end_time).is_not(None),
+            )
+        )
+        return list(result.scalars().all())
+
 
 shift = CRUDShift(Shift)

@@ -47,6 +47,7 @@ import {
 import { joinNames } from '@/components/events/teams/teamHelpers'
 import LocationDescription from '@/components/locations/LocationDescription.vue'
 import ShiftRoster from '@/components/tasks/ShiftRoster.vue'
+import ShiftStaffing from '@/components/tasks/ShiftStaffing.vue'
 import TeamJoinButton from '@/components/tasks/TeamJoinButton.vue'
 import VenueMiniMap from '@/components/venue-map/VenueMiniMap.vue'
 
@@ -172,22 +173,23 @@ watch(
       }
     }
 
-    // Load bookings
-    if (shiftId) {
-      loadingBookings.value = true
-      try {
-        const response = await get<{ data: ShiftBookingEntry[] }>({
-          url: `/shifts/${shiftId}/bookings`,
-        })
-        shiftBookings.value = response.data
-      } catch {
-        shiftBookings.value = []
-      } finally {
-        loadingBookings.value = false
-      }
-    }
+    if (shiftId) await loadBookings(shiftId)
   },
 )
+
+async function loadBookings(shiftId: string) {
+  loadingBookings.value = true
+  try {
+    const response = await get<{ data: ShiftBookingEntry[] }>({
+      url: `/shifts/${shiftId}/bookings`,
+    })
+    shiftBookings.value = response.data
+  } catch {
+    shiftBookings.value = []
+  } finally {
+    loadingBookings.value = false
+  }
+}
 
 // --- Location details ---
 // "Location and site plan", below the roster: how to get there, who to ask and
@@ -305,6 +307,21 @@ const headline = computed(
 const capacity = computed(() => resolvedShift.value?.max_bookings ?? 1)
 const bookedCount = computed(() => resolvedShift.value?.current_bookings ?? 0)
 
+/** Places still open, from the roster once it is in. */
+const openPlaces = computed(() =>
+  Math.max(
+    0,
+    capacity.value - (loadingBookings.value ? bookedCount.value : shiftBookings.value.length),
+  ),
+)
+
+/** An organiser put someone on the shift from "Who's free?". */
+async function onAssigned() {
+  const shiftId = resolvedShift.value?.id
+  if (shiftId) await loadBookings(shiftId)
+  emit('booking-updated')
+}
+
 /**
  * "Saturday, 18 July · 14:00 – 17:00" — the one line people actually scan for.
  * The year only when it isn't this one.
@@ -330,6 +347,14 @@ const isShiftFull = computed(() => bookedCount.value >= capacity.value)
  * window where the roster is still in flight, or came back empty on an error.
  */
 const bookedByMeOnServer = computed(() => resolvedShift.value?.is_booked_by_me === true)
+
+/**
+ * Outside the availability the user entered for the event: a soft note, the
+ * booking still goes through. Said nothing about when nothing was entered.
+ */
+const outsideMyAvailability = computed(
+  () => !resolvedMyBooking.value && resolvedShift.value?.my_availability === 'none',
+)
 
 /** Overlaps a shift the user already holds — the server would refuse it. */
 const clashesWithMine = computed(
@@ -570,6 +595,14 @@ const actionClass = computed(() =>
             :my-id="myId"
           />
 
+          <ShiftStaffing
+            v-if="canManage && !hasEnded"
+            :shift-id="resolvedShift.id"
+            :open-places="openPlaces"
+            :compact="isPhone"
+            @assigned="onAssigned"
+          />
+
           <!-- The place itself: how to get there, who to ask, where on the map -->
           <Collapsible
             v-if="locationDetail && showLocation"
@@ -667,6 +700,13 @@ const actionClass = computed(() =>
         </p>
         <p v-else-if="isShiftFull && !resolvedMyBooking" :class="noteClass">
           {{ t('duties.shifts.detail.fullyBooked') }}
+        </p>
+        <p
+          v-else-if="outsideMyAvailability && canBook"
+          data-testid="shift-outside-availability-note"
+          :class="noteClass"
+        >
+          {{ t('staffing.fits.outside') }}
         </p>
         <p
           v-else-if="clashesWithMine"

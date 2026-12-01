@@ -20,6 +20,7 @@ from app.crud.shift import (
     wall_clocks,
 )
 from app.crud.task_manager import task_manager as crud_task_manager
+from app.logic.availability import mark_my_coverage
 from app.logic.event_scope import (
     get_manageable_event_ids,
     get_user_event_scope,
@@ -285,6 +286,7 @@ async def _load_open_shifts(
         )
         for r in rows
     ]
+    await mark_my_coverage(session, user_id=user_id, entries=items)
     return items, len(items), sum(i.places_left for i in items)
 
 

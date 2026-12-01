@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -55,6 +56,9 @@ class ShiftRead(ShiftBase):
     is_booked_by_me: bool = False
     #: Overlaps a shift the user has already booked, so booking it would fail.
     collides_with_my_booking: bool = False
+    #: How the caller's own availability for the event covers the shift:
+    #: ``full``, ``partial`` or ``none``; ``None`` when they entered none.
+    my_availability: Literal["full", "partial", "none", "unknown"] | None = None
     #: The event the shift's task belongs to, so a client can link to that
     #: event's pages rather than whichever event happens to be selected.
     event_id: uuid.UUID | None = None

@@ -51,6 +51,14 @@
         "rate_limited": "Zu viele Versuche in kurzer Zeit. Warte bitte ein paar Minuten und versuch es dann noch einmal.",
         "reject_confirmed": "Diese Eintragungen hast du selbst bestätigt. Du kannst dich austragen oder deine Daten löschen."
     },
+    "help": {
+        "already_open": "Für diese Aufgabe läuft schon ein Hilferuf.",
+        "closed": "Dieser Hilferuf ist vorbei.",
+        "disabled": "Hilferufe sind für diese Veranstaltung ausgeschaltet.",
+        "filled": "Danke! Es sind schon genug Leute unterwegs.",
+        "not_allowed": "Du kannst für diese Aufgabe keinen Hilferuf senden.",
+        "not_found": "Diesen Hilferuf gibt es nicht mehr."
+    },
     "invitation": {
         "address_limited": "An diese Adresse gingen heute schon mehrere Einladungen. Versuch es morgen noch einmal.",
         "already_used": "Diese Einladung wurde schon benutzt.",
@@ -115,6 +123,13 @@
     },
     "shift": {
         "not_found": "Diese Schicht wurde nicht gefunden."
+    },
+    "shift_request": {
+        "already_pending": "Diese Person ist für diese Schicht schon angefragt.",
+        "answered": "Diese Anfrage ist schon beantwortet oder zurückgezogen.",
+        "not_found": "Diese Anfrage gibt es nicht mehr.",
+        "not_member": "Diese Person ist kein Mitglied der Veranstaltung.",
+        "not_open_for_assignment": "Diese Person hat nicht erlaubt, direkt eingeteilt zu werden. Frag sie stattdessen an."
     },
     "task": {
         "admin_only_field": "Nur Organisator:innen können eine Aufgabe veröffentlichen, ändern, wer sie buchen kann oder wie viele Marken es gibt, oder sie in eine andere Veranstaltung verschieben.",

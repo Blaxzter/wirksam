@@ -167,6 +167,22 @@ anything that changes what an ended booking earned (a rate, moving or deleting a
 or task, attendance) must call `vouchers.settle_earnings` first, and a balance only
 goes down under `crud_voucher.lock_ledger`. See [`docs/VOUCHERS.md`](docs/VOUCHERS.md).
 
+**Availability in use** (`app/logic/availability.py`): `event_candidates` /
+`shift_candidates` judge every member against a stretch of time (coverage by the
+availability they entered, a clashing confirmed shift of any event, the team gate)
+and are the only "who is free" there is. On top of it: suggestions, requests and
+direct assignment for a shift (`app/api/routes/shift_requests.py`, organiser side is
+`require_task_manager`; assignment needs `user_availabilities.open_for_assignment`),
+and help calls from a task (`app/api/routes/help_requests.py`, `app/logic/help_requests.py`,
+gate `require_help_requester` / `help_call_refusal` from `events.help_requests`). A help
+call is an ordinary shift plus recipients. A live "on site and free"
+(`event_memberships.on_site_until`) counts before planned availability there, and
+`staffing_needs` / `mark_my_coverage` / `without_time_for_task` in the same module feed
+the heatmap's demand row, "fits your availability" and `task.published`. Every way of booking someone goes through
+`app/logic/booking.py::book_shift`, so it runs every check `POST /bookings/` runs. An
+availability end at or before its start runs past midnight, as for shifts (#85). See
+[`docs/plans/2026-11-29-availability-in-use.md`](docs/plans/2026-11-29-availability-in-use.md).
+
 For queries, `backend/app/logic/event_scope.py` returns the id list to filter
 by. `None` means unrestricted (superadmin only); an **empty list means "nothing"
 and must never be collapsed to `None`** — that would hand a new account the

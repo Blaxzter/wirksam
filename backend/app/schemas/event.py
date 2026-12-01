@@ -21,6 +21,8 @@ EventVisibility = Literal["public", "private"]
 #: Who may redeem vouchers without a code, by picking the person: ``on_shift``
 #: also whoever is on a running shift at that point, ``in_charge`` only the
 #: event admins and the point's people in charge.
+#: Who may send a help call from a task (``events.help_requests``).
+HelpRequestsMode = Literal["off", "admins", "in_charge", "on_shift"]
 VoucherManualRedeem = Literal["on_shift", "in_charge"]
 #: The colours an event wears while it is open; ``None`` keeps the app's own.
 #: A preset, tuned for contrast in ``frontend/src/index.css``, or an own colour
@@ -76,16 +78,14 @@ class EventBase(BaseModel):
 
     @field_validator("default_end_time")
     @classmethod
-    def default_end_time_after_start(
+    def default_end_time_differs_from_start(
         cls, v: dt.time | None, info: Any
     ) -> dt.time | None:
+        """An end before the start is a window across midnight (18:00-02:00),
+        as for shifts. Only an empty window is refused."""
         start = info.data.get("default_start_time")
-        if start is not None and v is not None and v <= start:
-            msg = (
-                "default_end_time must be after default_start_time. "
-                "Overnight windows are not yet supported — leave both empty for "
-                "events that span midnight."
-            )
+        if start is not None and v is not None and v == start:
+            msg = "default_end_time must differ from default_start_time"
             raise ValueError(msg)
         return v
 
@@ -115,6 +115,8 @@ class EventUpdate(BaseModel):
     #: Whether people in charge may share their tasks on shared lists. An
     #: explicit ``null`` leaves the value (NOT NULL).
     managers_share_lists: bool | None = None
+    #: Who may send a help call. An explicit ``null`` leaves the value (NOT NULL).
+    help_requests: HelpRequestsMode | None = None
     #: An explicit ``null`` goes back to the app's own colour.
     primary_color: EventPrimaryColor | HexColour | None = None
     secondary_color: EventSecondaryColor | HexColour | None = None
@@ -142,6 +144,8 @@ class EventRead(EventBase):
     #: People in charge may create, edit, resume and rotate shared lists of
     #: their own tasks; pausing and ending stay theirs either way.
     managers_share_lists: bool = True
+    #: Who may send a help call from a task.
+    help_requests: HelpRequestsMode = "in_charge"
     #: Version of the event's logo, ``None`` without one. The image is at
     #: ``GET /events/{id}/logo``; append ``?v=<etag>`` so a new one busts caches.
     logo_etag: str | None = None

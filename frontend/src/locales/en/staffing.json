@@ -1,0 +1,128 @@
+{
+    "candidates": {
+        "ask": "Ask",
+        "asked": "Asked",
+        "assign": "Put on shift",
+        "assigned": "{name} is on the shift now.",
+        "bookedHours": "{h} h booked so far",
+        "coverage": {
+            "full": "Has time for the whole shift",
+            "none": "Has no time then",
+            "partial": "Has time for part of it",
+            "unknown": "Entered no availability"
+        },
+        "enterToAsk": "Enter to ask",
+        "noMatch": "Nobody by that name",
+        "none": "By what people entered, nobody has time then. You can still ask someone below.",
+        "onSite": "On site",
+        "openForAssignment": "May be put on shifts",
+        "pending": {
+            "title": "Waiting for an answer",
+            "withdraw": "Withdraw",
+            "withdrawFor": "Withdraw the request to {name}",
+            "withdrawn": "Request withdrawn."
+        },
+        "pickPlaceholder": "Search by name",
+        "reason": {
+            "asked": "Already asked",
+            "booked": "Already on this shift",
+            "busy": "On duty: {what}",
+            "team": "Not in the team for this task"
+        },
+        "requestSent": "{name} has been asked. You will hear back when they answer.",
+        "showAll": "Show all {n}",
+        "showFewer": "Show fewer",
+        "someoneElse": "Ask someone else",
+        "subtitle": "By the availability people entered, and not on another shift then",
+        "title": "Who has time?"
+    },
+    "fits": {
+        "full": "Fits your availability",
+        "outside": "Outside the times you said you have. You can still sign up.",
+        "partial": "Partly fits your availability"
+    },
+    "forYou": {
+        "help": {
+            "accept": "I'm coming",
+            "body": "{name} needs one more person until {until} | {name} needs {n} more people until {until}",
+            "coming": "Thanks! You are on the shift, see you there.",
+            "decline": "Not now",
+            "filled": "Enough people are on their way already.",
+            "title": "Help needed at {task}",
+            "youAreComing": "You are on your way. Thanks!"
+        },
+        "request": {
+            "accept": "Take it",
+            "body": "{name} asks whether you can take this shift.",
+            "decline": "I can't",
+            "full": "This shift has filled up in the meantime.",
+            "taken": "You are on the shift."
+        },
+        "thanks": "Thanks for letting them know.",
+        "title": "For you"
+    },
+    "help": {
+        "button": "Ask for help",
+        "dialogDescription": "Goes to the members who have time now by their availability and are not on another shift. Whoever says yes is put on a short extra shift here.",
+        "dialogTitle": "Ask for help now",
+        "duration": {
+            "h": "{n} h",
+            "min": "{n} min"
+        },
+        "durationLabel": "For how long, from now?",
+        "end": "End",
+        "endConfirm": "End this help call? Whoever is on their way keeps their shift.",
+        "ended": "Help call ended.",
+        "fewer": "One fewer",
+        "includeUnregistered": "Also ask members who have not entered their availability",
+        "message": "Note (optional)",
+        "messagePlaceholder": "For example: long queue at the bar, we need hands at the till",
+        "more": "One more",
+        "needed": "How many people?",
+        "prompt": "Overwhelmed right now?",
+        "promptHint": "Ask the members who have time right now for a hand.",
+        "running": {
+            "filled": "Help is on its way",
+            "helpers": "On their way: {names}",
+            "nobodyAsked": "Nobody had time by their availability, so nobody was asked.",
+            "status": "{confirmed} of {needed} on their way · asked {asked} · until {until}",
+            "title": "Help call running"
+        },
+        "send": "Send help call",
+        "sent": "Help call sent to one person. | Help call sent to {n} people.",
+        "sentNobody": "By their availability nobody has time right now. The extra shift is on the task anyway, for anyone who books it."
+    },
+    "onSite": {
+        "active": "You are on site until {time}",
+        "activeHint": "Organisers see you first when a stand needs people.",
+        "clear": "I am off",
+        "forHowLong": "For how long",
+        "hint": "Then organisers see you first when a stand needs people.",
+        "prompt": "On site and have time?",
+        "saved": "Thanks! Organisers can see you have time."
+    },
+    "settings": {
+        "description": "When a stand is overwhelmed, someone there can ask for help: the members who have time right then, by their availability, get a message, and whoever says yes is put on a short extra shift. That shift counts like any other, also for vouchers.",
+        "modes": {
+            "admins": {
+                "hint": "Keeps extra shifts, and the vouchers they earn, with the admins.",
+                "title": "Only the event admins"
+            },
+            "in_charge": {
+                "hint": "Whoever runs a task can ask for help for it.",
+                "title": "Admins and people in charge"
+            },
+            "off": {
+                "hint": "Nobody can send help calls.",
+                "title": "Off"
+            },
+            "on_shift": {
+                "hint": "Anyone on a running shift at a task can ask for help there too.",
+                "title": "Also whoever is on shift"
+            }
+        },
+        "saved": "Saved.",
+        "title": "Help calls"
+    },
+    "someone": "Someone"
+}

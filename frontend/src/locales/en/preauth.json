@@ -197,6 +197,10 @@
         "inShort": "In short",
         "onThisPage": "On this page",
         "pages": {
+            "featureAvailability": {
+                "name": "Availability and help calls",
+                "tagline": "Ask the people who have time, and call for help from a stand."
+            },
             "featureBooking": {
                 "name": "Booking shifts",
                 "tagline": "Volunteers pick their own shifts."
@@ -415,6 +419,10 @@
                     "answer": "Yes. WirkSam is open source under the MIT licence, and the code is on GitHub at github.com/Blaxzter/wirksam. It runs with Docker Compose, and on your own installation you decide who may register.",
                     "question": "Can I run WirkSam myself?"
                 },
+                "shortStaffed": {
+                    "answer": "Whoever runs the task taps \"Ask for help\" on its page and picks how many people for how long. The members who are free right then, by the availability they entered and with no other shift, get a message on their phone, and whoever says yes is booked onto a short extra shift. Before the day, every open shift shows who would have time, and one tap asks them.",
+                    "question": "What if a stand runs short of people on the day?"
+                },
                 "visibility": {
                     "answer": "Only the people you invite. A new event is private: you add people by email or with a share link. If you make it public, anyone signed in can ask to join, and your organisers still decide who gets in. If you share a list, anyone with that link sees the shifts on it, nothing else.",
                     "question": "Who can see my event?"
@@ -436,8 +444,8 @@
             "more": {
                 "items": {
                     "availability": {
-                        "description": "Collect who can be there when, and see the whole team's availability before you start assigning shifts.",
-                        "title": "Availability up front"
+                        "description": "See who would have time for an open shift and ask them with one tap. When a stand is overwhelmed, a help call reaches everyone who is free right now.",
+                        "title": "Ask who has time"
                     },
                     "calendarFeed": {
                         "description": "A private link puts your booked shifts into Google Calendar, Apple Calendar, or Outlook and keeps them up to date.",
@@ -768,6 +776,10 @@
         "clubFestival": {
             "description": "Plan the volunteer shifts for a club festival, summer fête or sports day: set up each stand as a task, generate the shifts, invite helpers by link and let them sign up themselves, with a reminder before every shift. Free.",
             "title": "Plan your club festival's volunteer roster online · WirkSam"
+        },
+        "featureAvailability": {
+            "description": "See who would have time for an open shift, ask them or put them on it with one tap, and send a help call from an overwhelmed stand to everyone who is free right now.",
+            "title": "Availability, shift requests and help calls · WirkSam"
         },
         "featureBooking": {
             "description": "Volunteers pick their own shifts on a phone or computer, never double-book, say when they can help and get their shifts in their own calendar.",

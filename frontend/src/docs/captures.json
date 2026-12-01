@@ -44,13 +44,13 @@
         },
         "save": {
           "box": [
-            0.159,
+            0.2718,
             0.1943,
             0.0923,
             0.0379
           ],
           "pin": [
-            0.3077,
+            0.4205,
             0.2133
           ]
         }
@@ -193,6 +193,18 @@
       "marks": {}
     },
     "event-people-phone": {
+      "marks": {}
+    },
+    "for-you": {
+      "marks": {}
+    },
+    "for-you-phone": {
+      "marks": {}
+    },
+    "help-call": {
+      "marks": {}
+    },
+    "help-call-phone": {
       "marks": {}
     },
     "helper-bookings": {
@@ -657,6 +669,12 @@
           ]
         }
       }
+    },
+    "shift-staffing": {
+      "marks": {}
+    },
+    "shift-staffing-phone": {
+      "marks": {}
     },
     "task-detail": {
       "marks": {
@@ -1280,13 +1298,13 @@
         },
         "save": {
           "box": [
-            0.159,
+            0.2718,
             0.1943,
             0.0923,
             0.0379
           ],
           "pin": [
-            0.3077,
+            0.4205,
             0.2133
           ]
         }
@@ -1429,6 +1447,18 @@
       "marks": {}
     },
     "event-people-phone": {
+      "marks": {}
+    },
+    "for-you": {
+      "marks": {}
+    },
+    "for-you-phone": {
+      "marks": {}
+    },
+    "help-call": {
+      "marks": {}
+    },
+    "help-call-phone": {
       "marks": {}
     },
     "helper-bookings": {
@@ -1893,6 +1923,12 @@
           ]
         }
       }
+    },
+    "shift-staffing": {
+      "marks": {}
+    },
+    "shift-staffing-phone": {
+      "marks": {}
     },
     "task-detail": {
       "marks": {

@@ -96,13 +96,38 @@ async def load_booked_shifts(
     events are in several zones it widens further and reads each shift's zone;
     with one zone in use the query needs neither.
     """
+    booked = await load_booked_shifts_of_users(
+        session,
+        user_ids=[user_id],
+        date_from=date_from,
+        date_to=date_to,
+        clocks=clocks,
+    )
+    return booked.get(user_id, [])
+
+
+async def load_booked_shifts_of_users(
+    session: AsyncSession,
+    *,
+    user_ids: Sequence[uuid.UUID],
+    date_from: dt.date,
+    date_to: dt.date,
+    clocks: WallClocks,
+) -> dict[uuid.UUID, list[BookedShift]]:
+    """:func:`load_booked_shifts` for many people in one query, by user id.
+
+    For "who is free then" (``logic.availability``), which asks it for every
+    member of an event at once.
+    """
+    if not user_ids:
+        return {}
     several_zones = len(clocks) > 1
     margin = ZONE_MARGIN if several_zones else dt.timedelta()
     query = (
-        select(Shift)
+        select(Shift, col(Booking.user_id))
         .join(Booking, col(Booking.shift_id) == col(Shift.id))
         .where(
-            col(Booking.user_id) == user_id,
+            col(Booking.user_id).in_(list(user_ids)),
             col(Booking.status) == "confirmed",
             col(Shift.date) >= date_from - dt.timedelta(days=1) - margin,
             col(Shift.date) <= date_to + margin,
@@ -114,13 +139,14 @@ async def load_booked_shifts(
     if several_zones:
         query = query.add_columns(shift_zone())
     rows: Sequence[Any] = (await session.execute(query)).all()
-    booked: list[BookedShift] = []
+    booked: dict[uuid.UUID, list[BookedShift]] = {}
     for row in rows:
         shift: Shift = row[0]
-        zone: str = row[1] if several_zones else next(iter(clocks))
+        owner: uuid.UUID = row[1]
+        zone: str = row[2] if several_zones else next(iter(clocks))
         interval = shift_interval(shift.date, shift.start_time, shift.end_time)
         if interval is not None:
-            booked.append(
+            booked.setdefault(owner, []).append(
                 BookedShift(shift=shift, start=interval[0], end=interval[1], zone=zone)
             )
     return booked

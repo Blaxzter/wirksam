@@ -72,6 +72,7 @@ import TeamJoinButton from '@/components/tasks/TeamJoinButton.vue'
 import TaskActionSheet, {
   type TaskSheetAction,
 } from '@/components/tasks/detail/TaskActionSheet.vue'
+import TaskHelpCall from '@/components/tasks/detail/TaskHelpCall.vue'
 import TaskInChargeCard from '@/components/tasks/detail/TaskInChargeCard.vue'
 import TaskShiftTile from '@/components/tasks/detail/TaskShiftTile.vue'
 import TaskVouchersCard from '@/components/tasks/detail/TaskVouchersCard.vue'
@@ -769,9 +770,30 @@ const loadShifts = async () => {
       query: { task_id: eventId.value, limit: 200, with_bookers: true },
     })
     shifts.value = response.data.items
+    openFocusedShift()
   } catch (error) {
     toastApiError(error)
   }
+}
+
+/**
+ * `?shift=<id>` opens that shift's dialog once the shifts are in: a notice
+ * about a late cancellation or a shift starting with places open lands on the
+ * shift, with its "Who has time?" list. The parameter is dropped again, so a
+ * reload does not reopen it: from the address bar only, since the router view
+ * is keyed on the full path and a router navigation would remount the page,
+ * dialog and all.
+ */
+let focusHandled = false
+function openFocusedShift() {
+  const focus = route.query.shift
+  if (focusHandled || typeof focus !== 'string') return
+  focusHandled = true
+  const shift = shifts.value.find((s) => s.id === focus)
+  const url = new URL(window.location.href)
+  url.searchParams.delete('shift')
+  window.history.replaceState(window.history.state, '', url)
+  if (shift) openShiftDetail(shift)
 }
 
 const loadMyBookings = async () => {
@@ -1308,6 +1330,13 @@ onMounted(async () => {
           />
         </AlertDescription>
       </Alert>
+
+      <!-- A stand that needs people right now -->
+      <TaskHelpCall
+        v-if="task.status === 'published' && task.event_id"
+        :task="task"
+        @changed="reloadShiftsAndBookings"
+      />
 
       <!-- Who runs it, and how vouchers work here -->
       <div

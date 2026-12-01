@@ -123,6 +123,71 @@ SHIFT_TIME_CHANGED = NotificationTypeDef(
     default_channels=["email", "push"],
 )
 
+SHIFT_ASSIGNMENT_REQUESTED = NotificationTypeDef(
+    code="shift.assignment_requested",
+    name="Shift Request",
+    description="When organisers ask you to take a shift",
+    category="shift",
+    classification="match",
+    default_channels=["email", "push"],
+)
+
+SHIFT_ASSIGNED = NotificationTypeDef(
+    code="shift.assigned",
+    name="Put on a Shift",
+    description=(
+        "When organisers put you on a shift, because you said they may "
+        "(open for assignment)"
+    ),
+    category="shift",
+    classification="change",
+    default_channels=["email", "push"],
+)
+
+SHIFT_REQUEST_ANSWERED = NotificationTypeDef(
+    code="shift.request_answered",
+    name="Shift Request Answered",
+    description="When someone answers a shift request you sent",
+    category="shift",
+    classification="change",
+    default_channels=["push"],
+)
+
+SHIFT_CANCELLED_LATE = NotificationTypeDef(
+    code="shift.cancelled_late",
+    name="Late Cancellation",
+    description=(
+        "When someone cancels a shift of a task you run less than a day before "
+        "it starts, with how many people would have time"
+    ),
+    category="shift",
+    classification="change",
+    default_channels=["push"],
+)
+
+# ── Help calls ─────────────────────────────────────────────────────
+
+HELP_REQUESTED = NotificationTypeDef(
+    code="help.requested",
+    name="Help Call",
+    description=(
+        "When a stand needs help right now and you are free, by your availability"
+    ),
+    category="help",
+    classification="match",
+    # Mail is too slow for "we need two people at the bar for an hour".
+    default_channels=["push", "telegram"],
+)
+
+HELP_ACCEPTED = NotificationTypeDef(
+    code="help.accepted",
+    name="Help on its Way",
+    description="When someone says yes to a help call you sent",
+    category="help",
+    classification="change",
+    default_channels=["push"],
+)
+
 # ── Task notifications ───────────────────────────────────────────
 
 TASK_PUBLISHED = NotificationTypeDef(
@@ -348,6 +413,12 @@ ALL_NOTIFICATION_TYPES: list[NotificationTypeDef] = [
     BOOKING_REMINDER,
     SHIFT_STARTING_SOON_UNFILLED,
     SHIFT_TIME_CHANGED,
+    SHIFT_ASSIGNMENT_REQUESTED,
+    SHIFT_ASSIGNED,
+    SHIFT_REQUEST_ANSWERED,
+    SHIFT_CANCELLED_LATE,
+    HELP_REQUESTED,
+    HELP_ACCEPTED,
     TASK_PUBLISHED,
     EVENT_PUBLISHED,
     EVENT_INVITATION,

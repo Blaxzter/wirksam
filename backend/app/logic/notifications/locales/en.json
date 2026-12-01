@@ -224,5 +224,49 @@
   "user.rejected": {
     "title": "Account Rejected",
     "body": "Your registration was not approved.{detail}"
+  },
+  "shift.assignment_requested": {
+    "title": "Can you take a shift?",
+    "body": "{requester} asks whether you can take “{slot_title}” ({task_name}) on {date}{times}.{message}"
+  },
+  "shift.assigned": {
+    "title": "You are on a shift",
+    "body": "{requester} put you on “{slot_title}” ({task_name}) on {date}{times}. If that does not work, cancel it under My shifts."
+  },
+  "shift.request_answered.accepted": {
+    "title": "Shift request accepted",
+    "body": "{name} takes “{slot_title}” on {date}."
+  },
+  "shift.request_answered.declined": {
+    "title": "Shift request declined",
+    "body": "{name} cannot take “{slot_title}” on {date}."
+  },
+  "help.requested": {
+    "title": "Help needed at {task_name}",
+    "body": "{requester} needs {needed} at “{task_name}”, {times}.{message}{why}"
+  },
+  "help.accepted": {
+    "title": "Help is on its way",
+    "body": "{name} is coming to “{task_name}”. {confirmed} of {needed} are on their way."
+  },
+  "help.people.one": {
+    "title": "one person",
+    "body": ""
+  },
+  "help.people.many": {
+    "title": "{count} people",
+    "body": ""
+  },
+  "shift.starting_soon_unfilled.free": {
+    "title": " Free then, by their availability: {count}.",
+    "body": ""
+  },
+  "shift.cancelled_late": {
+    "title": "Short-notice cancellation: {task_name}",
+    "body": "{name} cancelled “{slot_title}” on {date}{times}. By their availability, {free} members would have time."
+  },
+  "help.requested.why": {
+    "title": " You are free then, by your availability.",
+    "body": ""
   }
 }

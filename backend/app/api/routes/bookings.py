@@ -1,10 +1,8 @@
 import datetime as dt
 import uuid
-from typing import NoReturn
 
 from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -13,35 +11,32 @@ from app.core.errors import raise_problem
 from app.crud.booking import booking as crud_booking
 from app.crud.booking_reminder import booking_reminder as crud_reminder
 from app.crud.event import event as crud_event
-from app.crud.event_membership import event_membership as crud_membership
+from app.crud.help_request import help_request as crud_help_request
 from app.crud.shift import shift as crud_shift
 from app.crud.task import task as crud_task
 from app.logic import clock
-from app.logic.booking_capacity import lock_shifts
-from app.logic.booking_conflicts import find_conflicting_booking
+from app.logic.booking import book_shift, refuse_if_shift_over
 from app.logic.event_scope import get_user_event_scope
+from app.logic.notifications.availability_triggers import (
+    dispatch_shift_cancelled_late,
+    is_late_cancellation,
+)
 from app.logic.notifications.triggers import (
     dispatch_booking_cancelled_by_user,
-    dispatch_booking_cobooked,
-    dispatch_booking_confirmed,
 )
 from app.logic.permissions import (
     require_event_role,
-    require_team_for_booking,
     task_access,
 )
-from app.logic.work_hours import shift_ends_at
 from app.models.booking import Booking
 from app.models.shift import Shift
 from app.models.user import User
 from app.schemas.booking import (
-    BookingBase,
     BookingCreate,
     BookingRead,
     BookingReadWithShift,
     BookingUpdate,
     MyBookingsListResponse,
-    ShiftConflict,
     ShiftSummary,
 )
 
@@ -164,7 +159,6 @@ async def create_booking(
     )
     task = await crud_task.get(session, str(shift.task_id), raise_404_error=True)
     await require_event_role(current_user, session, task.event_id, minimum="member")
-    await _lock_membership(session, current_user, task.event_id)
     # Only asked when one of the two rules below needs it.
     access = (
         await task_access(current_user, session, task)
@@ -173,118 +167,21 @@ async def create_booking(
     )
     if task.status != "published" and access is None:
         raise_problem(403, code="task.not_published", detail="Task is not published")
-    await require_team_for_booking(current_user, session, task)
     zone = await crud_event.zone_of(session, task.event_id)
-    _refuse_if_shift_over(shift, zone)
-    if task.vouchers_per_shift > 0 and access is None:
-        _refuse_if_shift_started(shift, zone)
-
-    # Two requests for the last place, or one sent twice, take turns from
-    # here, so the second reads what the first committed.
-    await lock_shifts(session, [shift.id])
-    existing = await crud_booking.get_by_shift_and_user(
-        session, shift_id=shift.id, user_id=current_user.id
-    )
-    if existing and existing.status == "confirmed":
-        _already_booked()
-
-    conflict = await find_conflicting_booking(
-        session, user_id=current_user.id, shift=shift, zone=zone
-    )
-    if conflict is not None:
-        conflict_task = await crud_task.get(session, str(conflict.shift.task_id))
-        clash = ShiftConflict.model_validate(conflict.shift)
-        clash.task_name = conflict_task.name if conflict_task else None
-        raise_problem(
-            409,
-            code="booking.time_conflict",
-            detail=f"This shift overlaps your booked shift '{clash.title}'",
-            extensions={"conflicting_shift": clash.model_dump(mode="json")},
-        )
-
-    confirmed_count = await crud_booking.get_confirmed_count(session, shift_id=shift.id)
-    if confirmed_count >= shift.max_bookings:
-        raise_problem(
-            409, code="booking.slot_full", detail="This duty shift is fully booked"
-        )
-
-    # Collect existing confirmed bookers for co-booking notification
-    existing_bookings = await crud_booking.get_multi_by_shift(
-        session, shift_id=shift.id, status="confirmed"
-    )
-    existing_user_ids = [
-        b.user_id for b in existing_bookings if b.user_id != current_user.id
-    ]
-
-    # If previously cancelled, reactivate
-    if existing and existing.status == "cancelled":
-        result = await crud_booking.update(
-            session,
-            db_obj=existing,
-            obj_in=BookingUpdate(status="confirmed", notes=booking_in.notes),
-        )
-    else:
-        full_booking = BookingBase(
-            shift_id=booking_in.shift_id,
-            user_id=current_user.id,
-            notes=booking_in.notes,
-        )
-        try:
-            async with session.begin_nested():
-                result = await crud_booking.create(session, obj_in=full_booking)  # type: ignore[arg-type]
-        except IntegrityError as exc:
-            # The shift was deleted while this request waited: the foreign key
-            # check waits for the delete and fails once it has committed.
-            if "bookings_shift_id_fkey" in str(exc.orig):
-                raise_problem(404, code="shift.not_found", detail="Shift not found")
-            # uq_booking_shift_user: a row for this person and shift written
-            # without the shift lock above.
-            if "uq_booking_shift_user" in str(exc.orig):
-                _already_booked()
-            raise
-
-    task_name = task.name
-
-    # Dispatch notifications
-    background_tasks.add_task(
-        dispatch_booking_confirmed,
-        booking_id=result.id,
-        user_id=current_user.id,
-        slot_title=shift.title,
-        slot_date=shift.date,
-        slot_start_time=shift.start_time,
-        slot_end_time=shift.end_time,
-        slot_location=shift.location,
-        slot_zone=zone,
-        task_name=task_name,
-        slot_id=shift.id,
-        task_id=shift.task_id,
-        event_id=task.event_id,
-    )
-    if existing_user_ids:
-        background_tasks.add_task(
-            dispatch_booking_cobooked,
-            slot_id=shift.id,
-            slot_title=shift.title,
-            task_id=shift.task_id,
-            event_id=task.event_id,
-            new_user_name=current_user.name,
-            existing_user_ids=existing_user_ids,
-        )
-
-    # The user's default reminders. Replaced rather than added: a reactivated
-    # booking still has the rows its cancel left, under the same offsets.
-    await crud_reminder.replace_for_booking(
+    return await book_shift(
         session,
-        booking_id=result.id,
-        user_id=current_user.id,
-        shift_id=shift.id,
-        entries=current_user.default_reminder_offsets,
-        slot_start=_shift_start_datetime(shift.date, shift.start_time),
+        user=current_user,
+        shift=shift,
+        task=task,
         zone=zone,
+        background_tasks=background_tasks,
+        notes=booking_in.notes,
+        # A help call's shift starts the moment it is asked for, so "voucher
+        # shifts only before they start" would leave it to the organisers.
+        refuse_started=task.vouchers_per_shift > 0
+        and access is None
+        and not await crud_help_request.is_help_shift(session, shift_id=shift.id),
     )
-
-    return result
 
 
 @router.get("/{booking_id}", response_model=BookingRead)
@@ -307,6 +204,7 @@ async def update_booking(
     booking_in: BookingUpdate,
     session: DBDep,
     current_user: CurrentUser,
+    background_tasks: BackgroundTasks,
 ) -> Booking:
     """Update a booking. Only the owner or admin can modify."""
     db_booking = await crud_booking.get(session, booking_id, raise_404_error=True)
@@ -332,6 +230,7 @@ async def update_booking(
     if cancelling:
         # As DELETE does: the reminders of a shift no longer booked must not fire.
         await crud_reminder.cancel_by_booking(session, booking_id=updated.id)
+        await _tell_if_late(session, db_booking, current_user, background_tasks)
     return updated
 
 
@@ -350,7 +249,8 @@ async def cancel_booking(
             code="booking.forbidden",
             detail="You can only cancel your own bookings",
         )
-    if db_booking.status == "confirmed":
+    was_confirmed = db_booking.status == "confirmed"
+    if was_confirmed:
         await _refuse_if_booked_shift_over(session, db_booking)
     result = await crud_booking.update(
         session, db_obj=db_booking, obj_in=BookingUpdate(status="cancelled")
@@ -358,6 +258,8 @@ async def cancel_booking(
 
     # Cancel pending reminders
     await crud_reminder.cancel_by_booking(session, booking_id=db_booking.id)
+    if was_confirmed:
+        await _tell_if_late(session, db_booking, current_user, background_tasks)
 
     # Dispatch cancellation notification
     if db_booking.shift_id:
@@ -401,79 +303,34 @@ async def dismiss_booking(
     await session.commit()
 
 
-def _already_booked() -> NoReturn:
-    raise_problem(
-        409,
-        code="booking.already_exists",
-        detail="You already have a confirmed booking for this shift",
-    )
-
-
-def _refuse_if_shift_over(shift: Shift, zone: str | None) -> None:
-    """409 ``booking.shift_over`` once the shift has ended (event wall clock).
-
-    On every task, not only those with vouchers: hours are derived from booked
-    shifts that have ended, and so are the vouchers of a booking not settled
-    yet, at the task's current ``vouchers_per_shift``. A booking made after the
-    fact would credit work nobody did. Organisers fix the past with hour and
-    voucher corrections instead.
-    """
-    if shift_ends_at(shift.date, shift.start_time, shift.end_time) <= (
-        clock.wall_clock_now(zone)
-    ):
-        raise_problem(
-            409,
-            code="booking.shift_over",
-            detail="This shift is already over",
-        )
-
-
-def _refuse_if_shift_started(shift: Shift, zone: str | None) -> None:
-    """409 ``booking.shift_started`` once the shift has started (event wall clock).
-
-    Only for tasks that earn vouchers, and only for callers who cannot manage
-    the task; the route decides both. "Started" is the shift history rule's:
-    ``combine(date, start_time or 00:00)``, so a shift without times can be
-    booked until its day begins. Otherwise booking it at 23:58 would pay the
-    whole shift two minutes later, and shifts without times never clash with
-    one another, so every one of them could be taken at once.
-    """
-    starts = dt.datetime.combine(shift.date, shift.start_time or dt.time())
-    if starts <= clock.wall_clock_now(zone):
-        raise_problem(
-            409,
-            code="booking.shift_started",
-            detail=(
-                "This shift has already started. Shifts that earn vouchers can "
-                "only be booked before they start"
-            ),
-        )
-
-
-async def _lock_membership(
-    session: AsyncSession, user: User, event_id: uuid.UUID | None
+async def _tell_if_late(
+    session: AsyncSession,
+    booking: Booking,
+    actor: User,
+    background_tasks: BackgroundTasks,
 ) -> None:
-    """Hold the caller's membership row (``FOR KEY SHARE``) until commit.
-
-    Read, not just checked: a leave or removal committing between the
-    membership check and the insert would run its clean-up
-    (``cancel_unfinished_bookings_in_event``) before this booking exists and
-    miss it, leaving a former member on the rota and earning. With the row
-    held, the leave's DELETE waits for this transaction and its clean-up then
-    sees, and cancels, the booking. A leave that got there first has removed
-    the row, so the booking is refused (403 ``event.forbidden``). The
-    superadmin needs no row and takes no lock.
-    """
-    if user.is_admin or event_id is None:
+    """A confirmed booking cancelled less than a day before its shift: the
+    people in charge hear it, with how many members would have time
+    (``shift.cancelled_late``)."""
+    if booking.shift_id is None:
         return
-    if not await crud_membership.lock_member_ids(
-        session, event_id=event_id, user_ids=[user.id]
+    shift = await crud_shift.get(session, str(booking.shift_id))
+    task = await crud_task.get(session, str(shift.task_id)) if shift else None
+    if shift is None or task is None or task.status != "published":
+        return
+    zone = await crud_event.zone_of(session, task.event_id)
+    if not is_late_cancellation(
+        shift.date, shift.start_time, shift.end_time, clock.wall_clock_now(zone)
     ):
-        raise_problem(
-            403,
-            code="event.forbidden",
-            detail="You do not have permission to do this in this event",
-        )
+        return
+    owner = await session.get(User, booking.user_id)
+    background_tasks.add_task(
+        dispatch_shift_cancelled_late,
+        shift_id=shift.id,
+        cancelled_by_id=actor.id,
+        owner_id=booking.user_id,
+        name=owner.name if owner else None,
+    )
 
 
 async def _refuse_if_booked_shift_over(session: AsyncSession, booking: Booking) -> None:
@@ -485,13 +342,4 @@ async def _refuse_if_booked_shift_over(session: AsyncSession, booking: Booking) 
     if shift is not None:
         task = await crud_task.get(session, str(shift.task_id))
         zone = await crud_event.zone_of(session, task.event_id if task else None)
-        _refuse_if_shift_over(shift, zone)
-
-
-def _shift_start_datetime(
-    slot_date: dt.date, slot_start_time: dt.time | None
-) -> dt.datetime:
-    """Combine shift date + time into a naive wall-clock datetime."""
-    if slot_start_time:
-        return dt.datetime.combine(slot_date, slot_start_time)
-    return dt.datetime.combine(slot_date, dt.time(0, 0))
+        refuse_if_shift_over(shift, zone)

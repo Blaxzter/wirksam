@@ -24,6 +24,7 @@ from .event_team import (
     EventTeamMember,
     EventTeamRequirement,
 )
+from .help_request import HelpRequest, HelpRequestRecipient
 from .location import Location
 from .notification import (
     Notification,
@@ -43,6 +44,7 @@ from .shared_list import (
 )
 from .shift import Shift
 from .shift_batch import ShiftBatch
+from .shift_request import ShiftRequest
 from .stored_object import StorageDeletion, StoredObject
 from .task import Task
 from .task_manager import TaskManager
@@ -63,6 +65,9 @@ __all__ = [
     "BookingReminder",
     "CalendarFeedToken",
     "Shift",
+    "ShiftRequest",
+    "HelpRequest",
+    "HelpRequestRecipient",
     "StorageDeletion",
     "StoredObject",
     "Task",

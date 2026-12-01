@@ -77,6 +77,8 @@ export interface WorldSeed {
   prep: TaskSeed
   /** The reason on the one voucher correction. */
   correctionNote: string
+  /** The notes on the help call and the shift request in the staffing captures. */
+  staffing: { helpNote: string; requestNote: string }
   /** The first needs approval and has checks, the second is open to everyone. */
   teams: [TeamSeed, TeamSeed]
   /**
@@ -200,6 +202,10 @@ export const WORLD: Record<Locale, WorldSeed> = {
       fillPattern: [0.8],
     },
     correctionNote: 'Helped set up on Thursday',
+    staffing: {
+      helpNote: 'Long queue at the counter, we need hands at the till',
+      requestNote: 'Could you take this one? You know the coffee machine best.',
+    },
     logo: { name: 'St. Michael’s', tagline: 'Summer Festival' },
     teams: [
       {
@@ -326,6 +332,10 @@ export const WORLD: Record<Locale, WorldSeed> = {
       fillPattern: [0.8],
     },
     correctionNote: 'Hat am Donnerstag beim Aufbau geholfen',
+    staffing: {
+      helpNote: 'Lange Schlange an der Theke, wir brauchen Leute an der Kasse',
+      requestNote: 'Magst du die übernehmen? Du kennst die Kaffeemaschine am besten.',
+    },
     logo: { name: 'St. Michael', tagline: 'Gemeindefest' },
     teams: [
       {

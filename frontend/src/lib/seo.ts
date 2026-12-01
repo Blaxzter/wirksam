@@ -173,6 +173,7 @@ export const FAQ_KEYS = [
   'reminders',
   'calendar',
   'reuse',
+  'shortStaffed',
   'look',
   'data',
   'demo',

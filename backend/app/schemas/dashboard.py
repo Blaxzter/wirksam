@@ -9,6 +9,7 @@ arrives with the job it belongs to, where to turn up, and how full it is.
 
 import datetime as dt
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -60,6 +61,9 @@ class DashboardOpenShift(BaseModel):
     taken: int
     capacity: int
     places_left: int
+    #: How the caller's own availability for the event covers the shift:
+    #: ``full``, ``partial`` or ``none``; ``None`` when they entered none.
+    my_availability: Literal["full", "partial", "none", "unknown"] | None = None
 
 
 class DashboardAttention(BaseModel):

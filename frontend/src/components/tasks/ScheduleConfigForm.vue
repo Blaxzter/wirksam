@@ -76,25 +76,49 @@ function toMinutes(hhmm: string): number | null {
   return hi * 60 + mi
 }
 
+const DAY_MINUTES = 24 * 60
+
+// An event window whose end is at or before its start runs into the next
+// morning (18:00–02:00, #85). A task's own window cannot: the shift generator
+// and the backend refuse it, so it is compared as written and flagged below.
+function span(startHhmm: string, endHhmm: string): [number, number] | null {
+  const start = toMinutes(startHhmm)
+  let end = toMinutes(endHhmm)
+  if (start === null || end === null) return null
+  if (end <= start) end += DAY_MINUTES
+  return [start, end]
+}
+
 const eventWindow = computed(() => {
   if (!props.eventStartTime || !props.eventEndTime) return null
-  const start = toMinutes(props.eventStartTime.slice(0, 5))
-  const end = toMinutes(props.eventEndTime.slice(0, 5))
-  if (start === null || end === null) return null
+  const s = span(props.eventStartTime.slice(0, 5), props.eventEndTime.slice(0, 5))
+  if (!s) return null
   return {
-    start,
-    end,
+    start: s[0],
+    end: s[1],
     label: `${props.eventStartTime.slice(0, 5)}–${props.eventEndTime.slice(0, 5)}`,
   }
 })
 
+/** The task's window ends at or before it starts: not possible for a task. */
+const taskEndsBeforeStart = computed(() => {
+  const start = toMinutes(defaultStartTime.value)
+  const end = toMinutes(defaultEndTime.value)
+  return start !== null && end !== null && end <= start
+})
+
 const outsideEventWindow = computed(() => {
   const w = eventWindow.value
-  if (!w) return false
+  if (!w || taskEndsBeforeStart.value) return false
   const start = toMinutes(defaultStartTime.value)
   const end = toMinutes(defaultEndTime.value)
   if (start === null || end === null) return false
-  return start < w.start || end > w.end
+  const task: [number, number] = [start, end]
+  // Inside if it fits the window that day, or (the small hours) the one of the
+  // evening before.
+  return ![0, DAY_MINUTES, -DAY_MINUTES].some(
+    (shift) => task[0] + shift >= w.start && task[1] + shift <= w.end,
+  )
 })
 </script>
 
@@ -110,7 +134,15 @@ const outsideEventWindow = computed(() => {
     </div>
   </div>
   <p
-    v-if="outsideEventWindow && eventWindow"
+    v-if="taskEndsBeforeStart"
+    class="text-destructive -mt-2 flex items-start gap-1.5 text-xs"
+    data-testid="task-window-ends-before-start"
+  >
+    <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
+    <span>{{ t('duties.tasks.createView.schedule.endBeforeStart') }}</span>
+  </p>
+  <p
+    v-else-if="outsideEventWindow && eventWindow"
     class="text-muted-foreground -mt-2 flex items-start gap-1.5 text-xs"
     data-testid="task-outside-event-window"
   >

@@ -10,6 +10,7 @@ from app.api.routes import (
     event_logos,
     events,
     health,
+    help_requests,
     invitations,
     locations,
     notifications,
@@ -17,6 +18,7 @@ from app.api.routes import (
     reporting,
     shared_list_guests,
     shared_lists,
+    shift_requests,
     shifts,
     tasks,
     teams,
@@ -40,6 +42,8 @@ api_router.include_router(avatars.router)
 api_router.include_router(tasks.router)
 api_router.include_router(shifts.router)
 api_router.include_router(bookings.router)
+api_router.include_router(shift_requests.router)
+api_router.include_router(help_requests.router)
 api_router.include_router(booking_reminders.router)
 api_router.include_router(calendar_feed.router)
 api_router.include_router(events.router)

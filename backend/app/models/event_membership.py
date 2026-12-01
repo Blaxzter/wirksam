@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlmodel import Field
@@ -46,4 +47,13 @@ class EventMembership(Base, table=True):
             sa.String(16), nullable=False, server_default="member", index=True
         ),
         description="One of: owner, admin, member",
+    )
+    on_site_until: datetime | None = Field(
+        default=None,
+        sa_column=sa.Column(sa.DateTime, nullable=True),
+        description=(
+            "Naive UTC: the member said they are on site and have time until "
+            'then ("Ich bin vor Ort und frei"). Past or NULL: not live. '
+            "app/logic/availability.py counts it before planned availability."
+        ),
     )

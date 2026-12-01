@@ -85,4 +85,33 @@ describe('EventEditForm', () => {
     await card(w, 'btn-event-status-published').trigger('click')
     expect(w.find('[data-testid="public-unpublished-note"]').exists()).toBe(false)
   })
+
+  it('saves a window that runs past midnight (#85)', async () => {
+    const w = await mountForm({
+      ...EVENT,
+      default_start_time: '18:00:00',
+      default_end_time: '02:00:00',
+    } as EventRead)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.patch).toHaveBeenCalledOnce()
+    expect(api.patch.mock.calls[0][0].body).toMatchObject({
+      default_start_time: '18:00:00',
+      default_end_time: '02:00:00',
+    })
+  })
+
+  it('refuses a window that starts where it ends', async () => {
+    const w = await mountForm({
+      ...EVENT,
+      default_start_time: '18:00:00',
+      default_end_time: '18:00:00',
+    } as EventRead)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(api.patch).not.toHaveBeenCalled()
+    expect(w.text()).toContain(i18n.global.t('duties.events.fields.defaultTimesInvalid'))
+  })
 })
