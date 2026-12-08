@@ -112,6 +112,13 @@ jobs:
                   GHCR_USER: ${{ github.actor }}
                   DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
 
+    indexnow:
+        # Only once the new frontend is live, so the search engines crawl the
+        # pages this release changed. A failure here leaves the deploy alone.
+        needs: deploy
+        permissions: {}
+        uses: ./.github/workflows/indexnow.yml
+
     sync-dev:
         # Releases are cut from main, but dev is the default branch, so
         # Dependabot and new feature branches start from it. Bring it level with

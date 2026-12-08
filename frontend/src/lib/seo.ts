@@ -34,6 +34,7 @@ export interface PublicPage {
    * Whether the build writes this page out as static HTML. Privacy and the
    * impressum are left to the SPA: both print the operator's name and address
    * from runtime config, which a build shared by every deployment cannot know.
+   * A page that is not prerendered is also left out of the sitemap.
    */
   prerender: boolean
   changefreq: 'weekly' | 'monthly' | 'yearly'
