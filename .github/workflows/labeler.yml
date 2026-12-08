@@ -1,6 +1,11 @@
 name: Labels
+# `pull_request`, not `pull_request_target`: GitHub blocks the latter on public
+# repositories by default since December 2026. Nothing here needs secrets or
+# runs PR code. Dependabot's read-only token is raised by the job's
+# `permissions`. A fork's PR gets a read-only token whatever it asks for, so
+# label it by hand there; `labeled` re-runs the check.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
