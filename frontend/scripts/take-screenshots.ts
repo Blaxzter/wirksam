@@ -1589,8 +1589,11 @@ async function captureSharedLists(
   await visible('print-qr').waitFor()
   await shot('shared-list-notice')
 
-  // The list's own page: who signed up through it, beside its link.
-  await open(page, `/app/shared-lists/${seeded.eventId}/${openId}`)
+  // The list's own page: who signed up through it, beside its link. Its
+  // heading is the list's title, not a `page-heading`, so `open()` would wait
+  // for nothing.
+  await page.goto(`${BASE_URL}/app/shared-lists/${seeded.eventId}/${openId}`)
+  await visible('shared-list-detail-title').waitFor({ timeout: 20_000 })
   const details = visible('shared-list-detail')
   await details.getByTestId('shared-list-signup').first().waitFor()
   await shot('shared-list-detail')
