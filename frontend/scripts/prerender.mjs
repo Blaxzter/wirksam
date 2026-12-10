@@ -443,22 +443,26 @@ function sitemapXml(config) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
-    ...pagesFor(config).flatMap((page) =>
-      PUBLIC_LOCALES.map((locale) =>
-        [
-          '  <url>',
-          `    <loc>${absolute(localizedPath(page.path, locale))}</loc>`,
-          ...PUBLIC_LOCALES.map(
-            (alt) =>
-              `    <xhtml:link rel="alternate" hreflang="${alt}" href="${absolute(localizedPath(page.path, alt))}" />`,
-          ),
-          `    <xhtml:link rel="alternate" hreflang="x-default" href="${absolute(page.path)}" />`,
-          `    <changefreq>${page.changefreq}</changefreq>`,
-          `    <priority>${page.priority.toFixed(1)}</priority>`,
-          '  </url>',
-        ].join('\n'),
+    // A page left to the SPA is an empty shell to a crawler: privacy and the
+    // impressum stay reachable from every footer, just not listed here.
+    ...pagesFor(config)
+      .filter((page) => page.prerender)
+      .flatMap((page) =>
+        PUBLIC_LOCALES.map((locale) =>
+          [
+            '  <url>',
+            `    <loc>${absolute(localizedPath(page.path, locale))}</loc>`,
+            ...PUBLIC_LOCALES.map(
+              (alt) =>
+                `    <xhtml:link rel="alternate" hreflang="${alt}" href="${absolute(localizedPath(page.path, alt))}" />`,
+            ),
+            `    <xhtml:link rel="alternate" hreflang="x-default" href="${absolute(page.path)}" />`,
+            `    <changefreq>${page.changefreq}</changefreq>`,
+            `    <priority>${page.priority.toFixed(1)}</priority>`,
+            '  </url>',
+          ].join('\n'),
+        ),
       ),
-    ),
     '</urlset>',
     '',
   ].join('\n')

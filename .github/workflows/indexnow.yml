@@ -1,0 +1,65 @@
+name: IndexNow
+
+# Tells the IndexNow search engines (Bing, Yandex, Seznam, Naver; they share
+# what one receives) which public pages wirksam.app has, so they crawl them now
+# rather than whenever they next come by. Google does not take part and keeps
+# reading the sitemap.
+#
+# deploy-production.yml calls this after every release; run it by hand from the
+# Actions tab to resubmit. It sends every URL in the live sitemap.xml: a release
+# usually touches the changelog and some feature pages, and at about 60 URLs
+# that is well within what the protocol accepts.
+on:
+    workflow_call:
+    workflow_dispatch:
+
+permissions: {}
+
+env:
+    SITE_URL: https://wirksam.app
+    # Public, not a secret: frontend/public/<key>.txt serves it, which is how a
+    # search engine knows the key belongs to the site. Change both together.
+    INDEXNOW_KEY: 49046f39ae6160077bac9962b2ad16ad
+
+jobs:
+    submit:
+        # A fork's release deploys somewhere else, whose sitemap this is not.
+        if: github.repository == 'Blaxzter/wirksam'
+        runs-on: ubuntu-latest
+        permissions: {}
+
+        steps:
+            - name: Submit the sitemap's URLs
+              run: |
+                  set -euo pipefail
+                  key_url="$SITE_URL/$INDEXNOW_KEY.txt"
+
+                  # Without the key file live, the search engine answers 403.
+                  if [ "$(curl -fsS "$key_url")" != "$INDEXNOW_KEY" ]; then
+                      echo "::error::$key_url does not serve the IndexNow key"
+                      exit 1
+                  fi
+
+                  curl -fsS "$SITE_URL/sitemap.xml" \
+                      | grep -o '<loc>[^<]*</loc>' \
+                      | sed -e 's#<loc>##' -e 's#</loc>##' > urls.txt
+                  echo "Submitting $(wc -l < urls.txt) URLs"
+
+                  jq -n \
+                      --arg host "${SITE_URL#https://}" \
+                      --arg key "$INDEXNOW_KEY" \
+                      --arg keyLocation "$key_url" \
+                      --rawfile urls urls.txt \
+                      '{host: $host, key: $key, keyLocation: $keyLocation,
+                        urlList: ($urls | split("\n") | map(select(length > 0)))}' \
+                      > body.json
+
+                  status=$(curl -sS -o response.txt -w '%{http_code}' \
+                      -H 'Content-Type: application/json; charset=utf-8' \
+                      --data @body.json https://api.indexnow.org/indexnow)
+                  cat response.txt
+                  # 200: received. 202: received, the key is still being checked.
+                  case "$status" in
+                      200 | 202) echo "IndexNow answered $status" ;;
+                      *) echo "::error::IndexNow answered $status"; exit 1 ;;
+                  esac
