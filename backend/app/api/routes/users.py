@@ -23,7 +23,7 @@ from app.crud.task import task as crud_task
 from app.crud.task_manager import task_manager as crud_task_manager
 from app.crud.user import user as crud_user
 from app.logic import clock, vouchers
-from app.logic.auth.service import build_user_profile
+from app.logic.auth.service import build_user_profile, forget_verification_if_moved
 from app.models.booking import Booking
 from app.models.help_request import HelpRequestRecipient
 from app.models.notification import NotificationSubscription
@@ -203,7 +203,13 @@ async def update_user(
     user = await crud_user.get(session, id=user_id, raise_404_error=True)
     was_active = user.is_active
     old_rejection = user.rejection_reason
+    old_email = user.email
     updated = await crud_user.update(session, db_obj=user, obj_in=user_in)
+    # A new address is an unproven one: its mailbox has not been opened.
+    if await forget_verification_if_moved(
+        session, user=updated, previous_email=old_email
+    ):
+        logger.info(f"Address of user {updated.id} changed; marked unverified")
 
     # Suspension controls. With open signup, is_active is a moderation switch
     # rather than an approval gate — flipping it back on is a reinstatement.

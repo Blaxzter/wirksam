@@ -8,6 +8,11 @@
         "rejected": {
             "description": "An administrator of this site decided not to approve this account. If you think this is a mistake, get in touch with them.",
             "title": "Your registration was not approved"
+        },
+        "unverified": {
+            "description": "You have not confirmed {email} yet. Please open the link in the email we sent you.",
+            "resend": "Send the link again",
+            "sent": "We sent a new confirmation link to {email}."
         }
     },
     "accountSuspended": {

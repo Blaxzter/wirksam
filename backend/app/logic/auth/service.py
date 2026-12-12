@@ -10,9 +10,11 @@ Two things in this module are load-bearing beyond their size:
 
 * ``sync_superadmin_role`` is the **only** mechanism that grants the platform
   admin role. On a fresh deployment nobody has it, no route can grant it, and
-  the first person to register or sign in with an address listed in
-  ``SUPERADMIN_EMAILS`` becomes the administrator. Delete it and a new
-  installation has no way to reach the admin screens at all.
+  the account that *proves it owns* an address listed in ``SUPERADMIN_EMAILS``
+  (by its verification or password-reset link) becomes the administrator.
+  Delete it and a new installation has no way to reach the admin screens at
+  all; drop its ``email_verified`` check and anyone who registers a listed
+  address before its owner does is the administrator instead.
 * ``build_user_profile`` resolves the caller's role in each of their events.
   The frontend renders its entire navigation from that map, so a login response
   without it shows a signed-in user with no events.
@@ -24,21 +26,26 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
-from app.core.config import settings
 from app.core.errors import raise_problem
 from app.core.security import create_access_token, verify_password
 from app.crud.auth_session import auth_session as crud_auth_session
 from app.crud.event_membership import event_membership as crud_membership
 from app.crud.user import user as crud_user
 from app.crud.user_token import user_token as crud_user_token
+from app.logic import clock
 from app.logic.auth.passwords import hash_new_password
-from app.logic.auth.registration import admit_registration, registration_policy
+from app.logic.auth.registration import (
+    admit_registration,
+    is_superadmin_email,
+    registration_policy,
+)
 from app.logic.auth.tokens import (
+    check_user_token,
     consume_user_token,
     issue_refresh_session,
     issue_user_token,
@@ -47,13 +54,16 @@ from app.logic.auth.tokens import (
     rotate_refresh_session,
 )
 from app.models.auth_session import AuthSession
+from app.models.calendar_feed import CalendarFeedToken
 from app.models.event import Event
+from app.models.notification import PushSubscription, TelegramBinding
 from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
     RegisterRequest,
     RegistrationPolicy,
+    UserTokenPurpose,
 )
 from app.schemas.user import UserCreate
 from app.schemas.users import UserProfile
@@ -125,14 +135,62 @@ class PasswordResetLink:
 # ── Roles and profile ─────────────────────────────────────────────
 
 
+def superadmin_grant_due(user: User) -> bool:
+    """Whether ``sync_superadmin_role`` would change this account, once verified.
+
+    True for an address listed in ``SUPERADMIN_EMAILS`` that is not yet an
+    active, approved admin. See ``mailbox_takeover_due`` for what a mailed link
+    must do for such an account.
+
+    Compared case-insensitively, matching ``crud_user.get_by_email`` and the
+    ``lower(email)`` unique index: an operator who wrote "Admin@example.com" in
+    the env file while the account held "admin@example.com" must still match.
+    """
+    if not user.email or not is_superadmin_email(user.email):
+        return False
+    return (
+        "admin" not in user.roles
+        or not user.is_active
+        or user.approval_status != "approved"
+    )
+
+
+def mailbox_takeover_due(user: User) -> bool:
+    """Whether a mailed link redeemed for this account must take it over.
+
+    True for a ``SUPERADMIN_EMAILS`` address that the link would promote, and
+    for one whose address nobody has proved yet, whatever its roles: an account
+    made admin before addresses had to be confirmed may belong to somebody who
+    typed the address in. Opening the link proves the mailbox, not who chose
+    the password, so for these accounts the link sets a new password and signs
+    out everybody who held the account before (``_hand_over``), and
+    ``verify_email`` asks for that password before it confirms anything.
+    """
+    if not user.email or not is_superadmin_email(user.email):
+        return False
+    return not user.email_verified or superadmin_grant_due(user)
+
+
 def sync_superadmin_role(user: User) -> bool:
     """Grant the platform admin role to a configured superadmin address.
 
-    Called on both registration and sign-in, and the reason it must be called
-    on *sign-in* too is bootstrapping order: an operator typically adds their
-    address to ``SUPERADMIN_EMAILS`` after discovering they cannot reach the
-    admin screens, by which time their account already exists. Registration
-    alone would mean deleting and recreating it.
+    Only an account whose address is **verified** qualifies. The list names a
+    mailbox, and typing an address into the registration form proves nothing
+    about owning it: without this check, anyone who registered a listed address
+    before its owner did would be the administrator. So the role is granted
+    only where the mailbox is proved and the password is chosen in one step:
+    ``verify_email`` and ``reset_password``, where the link from the mail is
+    redeemed. Both hand the account to whoever opened the link (a new password,
+    every other session signed out): a mailbox proves nothing about who chose
+    the password, and someone else may have registered the address first. This
+    is the ordinary bootstrap: register, click the link, choose the password.
+
+    Neither registration nor sign-in qualifies. A new row is unverified, and an
+    address confirmed earlier proves nothing about who holds the password now:
+    the owner may have opened the confirmation mail of an account somebody else
+    registered, before the address was listed. An operator who lists the
+    address of an account that already exists uses "Forgot password", whose
+    link promotes it.
 
     Activation rides along with the role. An account that a moderator suspended
     is reactivated here if it is listed, on the grounds that the list is a
@@ -147,15 +205,7 @@ def sync_superadmin_role(user: User) -> bool:
 
     Returns whether anything changed, so the caller can skip a pointless write.
     """
-    if not user.email:
-        return False
-
-    # Compared case-insensitively, matching ``crud_user.get_by_email`` and the
-    # ``lower(email)`` unique index. The previous implementation compared the
-    # raw strings, so an operator who wrote "Admin@example.com" in the env file
-    # while the account held "admin@example.com" got no role and no explanation.
-    configured = {str(address).lower() for address in settings.SUPERADMIN_EMAILS}
-    if user.email.lower() not in configured:
+    if not user.email_verified or not superadmin_grant_due(user):
         return False
 
     changed = False
@@ -273,6 +323,11 @@ async def register_user(
     it is waiting, and every route behind ``CurrentUser`` refuses it until a
     superadmin approves it.
 
+    No address is made an administrator here, not even one listed in
+    ``SUPERADMIN_EMAILS``: the new row is unverified, so ``sync_superadmin_role``
+    would refuse it anyway. The role, and the approval that comes with it,
+    arrive when the verification link this mints is redeemed.
+
     The address is checked for uniqueness *and* the insert is guarded, because
     the check and the insert are not atomic. A double-clicked submit button
     sends two requests that both pass the check and then race on
@@ -327,7 +382,6 @@ async def register_user(
     # a hash is a schema that can be handed one. The value is stamped onto the
     # row we just made instead; both statements are in the same transaction.
     user.password_hash = password_hash
-    _ = sync_superadmin_role(user)
     db.add(user)
     await db.flush()
 
@@ -361,21 +415,28 @@ async def authenticate(
     frontend knows to show "your account is awaiting approval" and the reason
     given, instead of a login form that rejects a correct password with no
     explanation.
+
+    It never grants the platform admin role, not even to a verified address in
+    ``SUPERADMIN_EMAILS``: see ``sync_superadmin_role``.
+
+    The password is checked without a lock (bcrypt takes a quarter of a
+    second), then the account is locked and the hash compared again, so a
+    session is never opened on a password that a mailed link replaced in the
+    meantime, after that link listed the sessions to revoke.
     """
     user = await crud_user.get_by_email(db, email=str(data.email))
     password_ok = verify_password(
         data.password, user.password_hash if user is not None else None
     )
-    if user is None or not password_ok:
+    checked_hash = user.password_hash if user is not None else None
+    if user is not None and password_ok:
+        user = await crud_user.lock(db, user_id=user.id)
+    if user is None or not password_ok or user.password_hash != checked_hash:
         raise_problem(
             401,
             code="auth.invalid_credentials",
             detail="That email address and password do not match an account.",
         )
-
-    if sync_superadmin_role(user):
-        db.add(user)
-        await db.flush()
 
     return await _sign_in(db, user=user, user_agent=user_agent, ip_address=ip_address)
 
@@ -450,11 +511,19 @@ async def reset_password(db: AsyncSession, *, token: str, new_password: str) -> 
     **after** the password changes, because a reset is the flow someone reaches
     for when they believe their account is compromised — leaving the attacker's
     refresh cookie alive would make the whole exercise decorative.
+
+    Redeeming the link also confirms the address, since it proves the mailbox
+    exactly as a verification link does, and so may make a listed address the
+    administrator (``sync_superadmin_role``). That is also the way back for an
+    operator who finds their listed address already registered by somebody
+    else: the reset takes the account over (new password, every other session
+    gone) and promotes it in one step, while merely clicking that account's
+    verification link would promote whoever holds its password.
     """
     password_hash = hash_new_password(new_password)
 
     token_row = await consume_user_token(db, raw_token=token, purpose="reset_password")
-    user = await crud_user.get(db, token_row.user_id)
+    user = await crud_user.lock(db, user_id=token_row.user_id)
     if user is None:
         # The row survives its user only in the window between a cascade delete
         # and this read; treat it as any other dead link.
@@ -464,18 +533,47 @@ async def reset_password(db: AsyncSession, *, token: str, new_password: str) -> 
             detail="This link is not valid. Please request a new one.",
         )
 
+    takeover = mailbox_takeover_due(user)
     user.password_hash = password_hash
-    db.add(user)
-    await db.flush()
+    if user.email:
+        user.email_verified = True
+        _ = sync_superadmin_role(user)
+    await _hand_over(db, user, forget_channels=takeover)
+    return user
 
-    # Every *other* reset link now in an inbox is a spare key to an account
-    # whose owner has just told us they are worried about it — including the one
-    # an attacker may have requested. They go too.
+
+async def _hand_over(db: AsyncSession, user: User, *, forget_channels: bool) -> None:
+    """Sign out everybody who held the account before a mailed link took it over.
+
+    For ``reset_password`` and the promoting ``verify_email``, after the new
+    password is set, and with the account locked (``crud_user.lock``), which
+    sign-in and refresh take too: otherwise one of them racing this could add
+    a session after the revoke below had listed them. Every *other* reset link
+    now in an inbox is a spare key to an account whose owner has just told us
+    they are worried about it, including one an attacker may have requested,
+    so those go. Every session goes, and so do the access tokens already
+    handed out (``users.sessions_revoked_at``, checked in ``deps``): revoking a
+    session only stops its refreshes, and a 15-minute token held by whoever
+    registered a listed address would otherwise be a superadmin token once it
+    is promoted.
+
+    ``forget_channels`` also drops where the account's notifications go (its
+    Telegram chat, web-push subscriptions and calendar feed link), for a
+    takeover of a ``SUPERADMIN_EMAILS`` address (``mailbox_takeover_due``).
+    Whoever registered the address may have set those up, and would otherwise
+    keep reading the administrator's notifications. An ordinary reset keeps
+    them: it is mostly a forgotten password, not a stranger.
+    """
     _ = await crud_user_token.consume_outstanding(
         db, user_id=user.id, purpose="reset_password"
     )
     _ = await revoke_all_sessions(db, user_id=user.id)
-    return user
+    if forget_channels:
+        for model in (TelegramBinding, PushSubscription, CalendarFeedToken):
+            _ = await db.execute(delete(model).where(col(model.user_id) == user.id))
+    user.sessions_revoked_at = clock.utc_now()
+    db.add(user)
+    await db.flush()
 
 
 async def change_password(
@@ -528,10 +626,31 @@ async def change_password(
 # ── Email verification ────────────────────────────────────────────
 
 
-async def verify_email(db: AsyncSession, *, token: str) -> User:
-    """Redeem a verification link and mark the address confirmed."""
-    token_row = await consume_user_token(db, raw_token=token, purpose="verify_email")
-    user = await crud_user.get(db, token_row.user_id)
+async def verify_email(
+    db: AsyncSession, *, token: str, new_password: str | None = None
+) -> User:
+    """Redeem a verification link and mark the address confirmed.
+
+    For an address listed in ``SUPERADMIN_EMAILS`` that is not an active admin
+    yet, this is the moment the account becomes the administrator (and is
+    approved and reactivated), see ``sync_superadmin_role``. It is the bootstrap
+    path of a fresh deployment, in every registration mode: a listed signup that
+    waits in the approval queue, which nobody could empty yet, is let out by its
+    own link.
+
+    Opening the link proves the mailbox, not who chose the password. If somebody
+    else registered the listed address first, merely confirming it would make
+    *them* the administrator, through the session they already hold. So such a
+    link (``mailbox_takeover_due``) also takes the account over, exactly as a
+    reset does: it needs ``new_password``, and redeeming it replaces the
+    password and signs every device out. Without one it is refused with
+    ``409 auth.password_required`` and left unspent, so the page can ask for a
+    password and send it again. For every other account the link only confirms
+    the address, and a password sent along is ignored: a two-day verification
+    link is no reset link.
+    """
+    token_row = await check_user_token(db, raw_token=token, purpose="verify_email")
+    user = await crud_user.lock(db, user_id=token_row.user_id)
     if user is None:
         raise_problem(
             400,
@@ -539,11 +658,59 @@ async def verify_email(db: AsyncSession, *, token: str) -> User:
             detail="This link is not valid. Please request a new one.",
         )
 
-    if not user.email_verified:
-        user.email_verified = True
-        db.add(user)
-        await db.flush()
+    if not mailbox_takeover_due(user):
+        _ = await crud_user_token.consume(db, db_obj=token_row)
+        if not user.email_verified:
+            user.email_verified = True
+            db.add(user)
+            await db.flush()
+        return user
+
+    if new_password is None:
+        raise_problem(
+            409,
+            code="auth.password_required",
+            detail="Choose a password to finish setting up this account.",
+        )
+    # Hashed after the link is checked, so an unauthenticated caller cannot buy
+    # bcrypt work with a made-up token, and before it is spent, as in
+    # ``reset_password``: a password the policy refuses must not cost the link.
+    password_hash = hash_new_password(new_password)
+    _ = await crud_user_token.consume(db, db_obj=token_row)
+    user.password_hash = password_hash
+    user.email_verified = True
+    _ = sync_superadmin_role(user)
+    await _hand_over(db, user, forget_channels=True)
     return user
+
+
+async def forget_verification_if_moved(
+    db: AsyncSession, *, user: User, previous_email: str | None
+) -> bool:
+    """Treat an account whose address was changed as unverified again.
+
+    ``email_verified`` is a statement about one mailbox, so it cannot survive
+    a move to another one: the new address would count as proven by a mailbox
+    nobody has opened, and the next link for a ``SUPERADMIN_EMAILS`` address
+    (``mailbox_takeover_due``) would not know the account may not be its
+    owner's. Links already mailed go too. A token is bound to the user, not to the address it was sent
+    to, so a verification link in the *old* inbox would otherwise confirm the
+    new address, and a reset link there would still open the account.
+
+    Compared case-insensitively, like every other address lookup: re-casing an
+    address does not move it. Returns whether the address moved.
+    """
+    if (previous_email or "").lower() == (user.email or "").lower():
+        return False
+    user.email_verified = False
+    db.add(user)
+    await db.flush()
+    purposes: tuple[UserTokenPurpose, ...] = ("verify_email", "reset_password")
+    for purpose in purposes:
+        _ = await crud_user_token.consume_outstanding(
+            db, user_id=user.id, purpose=purpose
+        )
+    return True
 
 
 async def issue_verification(db: AsyncSession, *, user: User) -> str | None:

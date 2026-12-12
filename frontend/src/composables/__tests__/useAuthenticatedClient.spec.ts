@@ -11,19 +11,49 @@ import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('@/stores/sidebar', () => ({ useSidebarStore: () => ({ refresh }) }))
 
+const getAccessToken = vi.hoisted(() => vi.fn(async (): Promise<string | null> => 'token'))
+const discardAccessToken = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth-session', () => ({
-  authSession: { getAccessToken: async () => 'token' },
+  authSession: { getAccessToken, discardAccessToken },
 }))
 
-const send = vi.hoisted(() => vi.fn(async () => ({ data: null })))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('@/router', () => ({
+  default: {
+    push,
+    currentRoute: { value: { fullPath: '/events', matched: [{ beforeEnter: () => true }] } },
+  },
+}))
+
+type SentOptions = { auth: () => Promise<string> }
+const send = vi.hoisted(() =>
+  vi.fn<(options: SentOptions) => Promise<unknown>>(async () => ({ data: null })),
+)
 vi.mock('@/client/client.gen', () => ({
   client: { get: send, post: send, put: send, delete: send, patch: send },
 }))
 
 beforeEach(() => {
   refresh.mockClear()
-  send.mockClear()
+  send.mockReset()
+  send.mockImplementation(async () => ({ data: null }))
+  getAccessToken.mockReset()
+  getAccessToken.mockImplementation(async () => 'token')
+  discardAccessToken.mockClear()
+  push.mockClear()
 })
+
+/** What the generated client throws when the API refuses the access token. */
+function refused(code: string) {
+  return Object.assign(new Error('Request failed with status code 401'), {
+    response: { status: 401, data: { code } },
+  })
+}
+
+/** Run the request's auth callback, as the generated client does before sending. */
+async function sendWithToken(options: SentOptions) {
+  await options.auth()
+}
 
 describe('useAuthenticatedClient: the sidebar', () => {
   it.each([
@@ -61,5 +91,48 @@ describe('useAuthenticatedClient: the sidebar', () => {
         security: [expect.objectContaining({ scheme: 'bearer' })],
       }),
     )
+  })
+})
+
+describe('useAuthenticatedClient: a refused access token', () => {
+  it('renews the token once and sends the request again', async () => {
+    send.mockImplementationOnce(async (options: SentOptions) => {
+      await sendWithToken(options)
+      throw refused('auth.session_revoked')
+    })
+    getAccessToken.mockResolvedValueOnce('old').mockResolvedValue('new')
+
+    await useAuthenticatedClient().get({ url: '/users/me' })
+
+    expect(discardAccessToken).toHaveBeenCalledWith('old')
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('sends the visitor to sign in when the session is over', async () => {
+    send.mockImplementationOnce(async (options: SentOptions) => {
+      await sendWithToken(options)
+      throw refused('auth.session_revoked')
+    })
+    getAccessToken.mockResolvedValueOnce('old').mockResolvedValue(null)
+
+    await expect(useAuthenticatedClient().get({ url: '/users/me' })).rejects.toThrow()
+
+    expect(send).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith({ name: 'login', query: { redirect: '/events' } }),
+    )
+  })
+
+  it('leaves any other 401 alone', async () => {
+    send.mockImplementationOnce(async (options: SentOptions) => {
+      await sendWithToken(options)
+      throw refused('auth.invalid_credentials')
+    })
+
+    await expect(useAuthenticatedClient().post({ url: '/auth/change-password' })).rejects.toThrow()
+
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(discardAccessToken).not.toHaveBeenCalled()
   })
 })

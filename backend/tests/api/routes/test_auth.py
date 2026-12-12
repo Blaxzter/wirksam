@@ -35,7 +35,9 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col
 
 from app.api.routes import auth as auth_routes
 from app.core.config import settings
@@ -51,6 +53,8 @@ from app.crud.auth_session import auth_session as crud_auth_session
 from app.crud.user import user as crud_user
 from app.crud.user_token import user_token as crud_user_token
 from app.logic.auth.tokens import issue_user_token
+from app.models.calendar_feed import CalendarFeedToken
+from app.models.notification import PushSubscription, TelegramBinding
 from app.models.shared_list import SharedList
 from app.models.user import User
 from tests.fixtures.auth import AuthHeadersFactory
@@ -455,15 +459,22 @@ class TestRegister:
         self,
         unauthenticated_client: AsyncClient,
         db_session: AsyncSession,
+        outbox: list[SentMail],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Test that registering a listed address grants the ``admin`` role.
+        """Test that a listed address becomes ``admin`` once its link is opened.
 
         This is the whole bootstrap story for a fresh deployment: no row holds
         ``admin``, every route that could grant it is itself behind
         ``CurrentSuperuser``, and so the only way in is to register with an
-        address named in ``SUPERADMIN_EMAILS``. Lose this and a new installation
-        has no administrator and no way to appoint one.
+        address named in ``SUPERADMIN_EMAILS`` and confirm it. Lose this and a
+        new installation has no administrator and no way to appoint one.
+
+        Registering alone grants nothing: typing an address into the form proves
+        nothing about owning it, and whoever registered a listed address first
+        would otherwise be the administrator. The role arrives with the link
+        mailed to the address, and only together with a password chosen there,
+        since the link must also take the account from whoever chose the first.
 
         The configured address is spelled in a different case on purpose — an
         operator who typed it with a capital letter must not be silently left
@@ -474,12 +485,36 @@ class TestRegister:
         response = await _register(unauthenticated_client, email="boss@example.com")
 
         assert response.status_code == 201, response.text
-        assert response.json()["user"]["roles"] == ["admin"]
-        assert response.json()["user"]["is_admin"] is True
+        assert response.json()["user"]["roles"] == []
+        assert response.json()["user"]["is_admin"] is False
 
         created = await crud_user.get_by_email(db_session, email="boss@example.com")
         assert created is not None
+        assert created.roles == []
+
+        [mail] = outbox
+        asked = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": mail.token}
+        )
+        assert asked.status_code == 409, asked.text
+        assert asked.json()["code"] == "auth.password_required"
+
+        verified = await unauthenticated_client.post(
+            f"{AUTH}/verify-email",
+            json={"token": mail.token, "password": "the-operators-own-choice"},
+        )
+        assert verified.status_code == 204
+
+        await db_session.refresh(created)
+        assert created.email_verified is True
         assert created.roles == ["admin"]
+
+        signed_in = await unauthenticated_client.post(
+            f"{AUTH}/login",
+            json={"email": "boss@example.com", "password": "the-operators-own-choice"},
+        )
+        assert signed_in.status_code == 200, signed_in.text
+        assert signed_in.json()["user"]["is_admin"] is True
 
     async def test_an_ordinary_address_gains_no_roles(
         self, unauthenticated_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
@@ -789,33 +824,81 @@ class TestLogin:
         assert response.status_code == 200, response.text
         assert response.json()["user"]["is_active"] is False
 
-    async def test_superadmin_promotion_also_happens_on_sign_in(
+    async def test_a_confirmed_address_listed_later_is_not_promoted_on_sign_in(
         self,
         unauthenticated_client: AsyncClient,
         db_session: AsyncSession,
-        test_user: User,
+        outbox: list[SentMail],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Test that an address added to the list after signup is still promoted.
+        """Test that sign-in never promotes, and "Forgot password" does.
 
-        The realistic order of events: someone deploys, registers, discovers
-        there are no admin screens, and only then puts their address in the env
-        file. Promoting on registration alone would mean deleting the account
-        and making it again.
+        Somebody registers the operator's address before it is listed, and the
+        operator opens the confirmation mail that arrives: the address is now
+        confirmed, on an account whose password the stranger chose. When the
+        operator then lists it, signing in with that password must not make
+        the stranger the administrator. The operator's way in is a reset link,
+        which takes the account over and promotes it in one step.
         """
-        assert test_user.email is not None
-        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", [test_user.email])
+        squatted = await _register(unauthenticated_client, email="late@example.com")
+        assert squatted.status_code == 201, squatted.text
+        [confirmation] = outbox
+        confirmed = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": confirmation.token}
+        )
+        assert confirmed.status_code == 204
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["late@example.com"])
 
         response = await unauthenticated_client.post(
             f"{AUTH}/login",
-            json={"email": test_user.email, "password": TEST_USER_PASSWORD},
+            json={"email": "late@example.com", "password": NEW_PASSWORD},
         )
 
         assert response.status_code == 200, response.text
-        assert response.json()["user"]["roles"] == ["admin"]
+        assert response.json()["user"]["roles"] == []
+        stored = await crud_user.get_by_email(db_session, email="late@example.com")
+        assert stored is not None
+        assert stored.roles == []
 
-        await db_session.refresh(test_user)
-        assert test_user.roles == ["admin"]
+        forgot = await unauthenticated_client.post(
+            f"{AUTH}/forgot-password", json={"email": "late@example.com"}
+        )
+        assert forgot.status_code == 202
+        reset = await unauthenticated_client.post(
+            f"{AUTH}/reset-password",
+            json={"token": outbox[-1].token, "password": "the-operators-password"},
+        )
+        assert reset.status_code == 204
+        await db_session.refresh(stored)
+        assert stored.roles == ["admin"]
+
+    async def test_an_unverified_listed_address_is_not_promoted_on_sign_in(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that sign-in does not promote an address nobody has confirmed.
+
+        Somebody who registered the operator's address before the operator did
+        knows the password they chose, so signing in proves nothing about the
+        mailbox. Were sign-in enough, the verification gate on registration
+        would be one extra request away from useless.
+        """
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["boss@example.com"])
+        registered = await _register(unauthenticated_client, email="boss@example.com")
+        assert registered.status_code == 201, registered.text
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/login",
+            json={"email": "boss@example.com", "password": NEW_PASSWORD},
+        )
+
+        assert response.status_code == 200, response.text
+        assert response.json()["user"]["roles"] == []
+        stored = await crud_user.get_by_email(db_session, email="boss@example.com")
+        assert stored is not None
+        assert stored.roles == []
 
 
 # ── Refresh ───────────────────────────────────────────────────────
@@ -973,6 +1056,29 @@ class TestRefresh:
 
         assert response.status_code == 401
         assert response.json()["code"] == "auth.token_expired"
+
+    async def test_a_session_older_than_a_takeover_is_refused(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        """Test that a live session minted before the account was taken over is dead.
+
+        A takeover revokes every session under the account's lock, so none
+        should be left. Should one slip past anyway, it must not renew into an
+        access token issued after the takeover, which ``deps`` would accept.
+        """
+        assert test_user.email is not None
+        _ = await _sign_in(unauthenticated_client, email=test_user.email)
+        test_user.sessions_revoked_at = _naive_utc_now()
+        db_session.add(test_user)
+        await db_session.flush()
+
+        response = await unauthenticated_client.post(f"{AUTH}/refresh")
+
+        assert response.status_code == 401
+        assert response.json()["code"] == "auth.session_revoked"
 
     async def test_rotation_keeps_the_original_sign_in_time(
         self, unauthenticated_client: AsyncClient, test_user: User
@@ -1233,6 +1339,40 @@ class TestResetPassword:
         )
         assert with_old.status_code == 401
 
+    async def test_confirms_the_address_and_promotes_a_listed_one(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        outbox: list[SentMail],
+        test_passwordless_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that a reset link counts as proof of the mailbox.
+
+        It is the recovery path for an operator whose listed address somebody
+        else registered first: the reset takes the account over (new password,
+        every other session gone) and makes it the administrator in one step,
+        where opening that account's verification link would promote whoever
+        chose its password.
+        """
+        assert test_passwordless_user.email is not None
+        assert test_passwordless_user.email_verified is False
+        monkeypatch.setattr(
+            settings, "SUPERADMIN_EMAILS", [test_passwordless_user.email]
+        )
+        token = await self._reset_token_for(
+            unauthenticated_client, outbox, test_passwordless_user.email
+        )
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/reset-password", json={"token": token, "password": NEW_PASSWORD}
+        )
+
+        assert response.status_code == 204
+        await db_session.refresh(test_passwordless_user)
+        assert test_passwordless_user.email_verified is True
+        assert test_passwordless_user.roles == ["admin"]
+
     async def test_the_token_cannot_be_used_twice(
         self,
         unauthenticated_client: AsyncClient,
@@ -1319,6 +1459,100 @@ class TestResetPassword:
             db_session, user_id=test_user.id
         )
         assert list(remaining) == []
+
+    async def test_access_tokens_already_handed_out_stop_working(
+        self,
+        unauthenticated_client: AsyncClient,
+        other_client: AsyncClient,
+        outbox: list[SentMail],
+        test_user: User,
+    ) -> None:
+        """Test that a reset also cuts off the 15-minute tokens already out there.
+
+        Revoking a session only stops its refreshes; the access token is never
+        looked up. Without ``users.sessions_revoked_at`` whoever the reset was
+        meant to throw out would keep the account until that token ran out, and
+        after a reset that promotes a listed address, keep it as a superadmin.
+        """
+        assert test_user.email is not None
+        elsewhere = await _sign_in(other_client, email=test_user.email)
+        me = f"{settings.API_V1_STR}/users/me"
+        before = await other_client.get(me, headers=elsewhere.headers)
+        assert before.status_code == 200
+
+        token = await self._reset_token_for(
+            unauthenticated_client, outbox, test_user.email
+        )
+        response = await unauthenticated_client.post(
+            f"{AUTH}/reset-password", json={"token": token, "password": NEW_PASSWORD}
+        )
+        assert response.status_code == 204
+
+        refused = await other_client.get(me, headers=elsewhere.headers)
+        assert refused.status_code == 401
+        assert refused.json()["code"] == "auth.session_revoked"
+
+    async def test_signing_in_right_after_a_reset_works(
+        self,
+        unauthenticated_client: AsyncClient,
+        outbox: list[SentMail],
+        test_user: User,
+    ) -> None:
+        """Test that a token minted just after the reset is not taken for an old one.
+
+        Tokens issued at or before the reset are refused. In whole seconds a
+        sign-in within the same second as the reset would be refused as well,
+        and a script that resets and signs straight in would be locked out.
+        """
+        assert test_user.email is not None
+        token = await self._reset_token_for(
+            unauthenticated_client, outbox, test_user.email
+        )
+        response = await unauthenticated_client.post(
+            f"{AUTH}/reset-password", json={"token": token, "password": NEW_PASSWORD}
+        )
+        assert response.status_code == 204
+
+        signed_in = await _sign_in(
+            unauthenticated_client, email=test_user.email, password=NEW_PASSWORD
+        )
+        me = await unauthenticated_client.get(
+            f"{settings.API_V1_STR}/users/me", headers=signed_in.headers
+        )
+        assert me.status_code == 200, me.text
+
+    async def test_an_ordinary_reset_keeps_the_notification_channels(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        outbox: list[SentMail],
+        test_user: User,
+    ) -> None:
+        """Test that only the takeover of a listed address drops them.
+
+        Most resets are a forgotten password. Losing the Telegram chat and the
+        calendar subscription over that would be a penalty for nothing.
+        """
+        assert test_user.email is not None
+        db_session.add(
+            TelegramBinding(
+                user_id=test_user.id, telegram_chat_id="777", is_verified=True
+            )
+        )
+        await db_session.flush()
+        token = await self._reset_token_for(
+            unauthenticated_client, outbox, test_user.email
+        )
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/reset-password", json={"token": token, "password": NEW_PASSWORD}
+        )
+
+        assert response.status_code == 204
+        kept = await db_session.execute(
+            select(TelegramBinding).where(col(TelegramBinding.user_id) == test_user.id)
+        )
+        assert kept.scalars().first() is not None
 
     async def test_every_other_outstanding_link_is_burned(
         self,
@@ -1452,6 +1686,274 @@ class TestVerifyEmail:
         await db_session.refresh(test_passwordless_user)
         assert test_passwordless_user.email_verified is True
 
+    async def test_confirming_a_listed_address_makes_it_the_administrator(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        test_passwordless_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that the link promotes, approves and reactivates a listed address.
+
+        The account is set up the way a listed signup on an "approval" or
+        "invite" deployment starts: waiting in a queue that, on a fresh
+        install, nobody else could empty. Its own link has to be the way out,
+        together with the password chosen on the page it opens.
+        """
+        assert test_passwordless_user.email is not None
+        monkeypatch.setattr(
+            settings, "SUPERADMIN_EMAILS", [test_passwordless_user.email]
+        )
+        test_passwordless_user.approval_status = "pending"
+        test_passwordless_user.is_active = False
+        db_session.add(test_passwordless_user)
+        await db_session.flush()
+        token = await issue_user_token(
+            db_session, user_id=test_passwordless_user.id, purpose="verify_email"
+        )
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token, "password": NEW_PASSWORD}
+        )
+
+        assert response.status_code == 204
+        await db_session.refresh(test_passwordless_user)
+        assert test_passwordless_user.email_verified is True
+        assert test_passwordless_user.roles == ["admin"]
+        assert test_passwordless_user.approval_status == "approved"
+        assert test_passwordless_user.is_active is True
+
+    async def test_a_listed_address_needs_a_password_and_keeps_its_link(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        test_passwordless_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that a promoting link without a password changes nothing.
+
+        The page has to be able to ask for the password and send the same link
+        again, so the refusal must leave it unspent and the address unconfirmed.
+        """
+        assert test_passwordless_user.email is not None
+        monkeypatch.setattr(
+            settings, "SUPERADMIN_EMAILS", [test_passwordless_user.email]
+        )
+        token = await issue_user_token(
+            db_session, user_id=test_passwordless_user.id, purpose="verify_email"
+        )
+
+        refused = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token}
+        )
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "auth.password_required"
+        too_short = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token, "password": "short"}
+        )
+        assert too_short.status_code == 422
+
+        await db_session.refresh(test_passwordless_user)
+        assert test_passwordless_user.email_verified is False
+        assert test_passwordless_user.roles == []
+
+        accepted = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token, "password": NEW_PASSWORD}
+        )
+        assert accepted.status_code == 204
+
+    async def test_a_squatter_on_a_listed_address_loses_the_account(
+        self,
+        unauthenticated_client: AsyncClient,
+        other_client: AsyncClient,
+        db_session: AsyncSession,
+        outbox: list[SentMail],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that the mailbox owner, not the registrant, ends up as admin.
+
+        Somebody without access to the mailbox registers a listed address and
+        keeps the session. The confirmation mail goes to the real owner; when
+        they open it, the account must become theirs (their password, every
+        earlier session signed out) before it becomes the administrator, or the
+        squatter's session would be a superadmin session.
+        """
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["ops@example.com"])
+        squatted = await _register(other_client, email="ops@example.com")
+        assert squatted.status_code == 201, squatted.text
+        squatter_token = squatted.json()["access_token"]
+        [mail] = outbox
+
+        owner = await unauthenticated_client.post(
+            f"{AUTH}/verify-email",
+            json={"token": mail.token, "password": "the-real-owners-password"},
+        )
+        assert owner.status_code == 204
+
+        # Neither the refresh cookie nor the access token from the registration
+        # survives: the token would otherwise be a superadmin token for the rest
+        # of its 15 minutes.
+        assert (await other_client.post(f"{AUTH}/refresh")).status_code == 401
+        users = await other_client.get(
+            f"{settings.API_V1_STR}/users/",
+            headers={"Authorization": f"Bearer {squatter_token}"},
+        )
+        assert users.status_code == 401
+        assert users.json()["code"] == "auth.session_revoked"
+        with_squatters_password = await other_client.post(
+            f"{AUTH}/login",
+            json={"email": "ops@example.com", "password": NEW_PASSWORD},
+        )
+        assert with_squatters_password.status_code == 401
+
+        account = await crud_user.get_by_email(db_session, email="ops@example.com")
+        assert account is not None
+        assert account.roles == ["admin"]
+        remaining = await crud_auth_session.list_active_for_user(
+            db_session, user_id=account.id
+        )
+        assert list(remaining) == []
+
+    async def test_the_takeover_drops_the_squatters_notification_channels(
+        self,
+        unauthenticated_client: AsyncClient,
+        other_client: AsyncClient,
+        db_session: AsyncSession,
+        outbox: list[SentMail],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that a Telegram chat, push subscription and feed link do not survive.
+
+        Whoever registered the listed address could set all three up before
+        the owner opened the link. Left in place they would keep receiving the
+        administrator's notifications, and the feed link their bookings.
+        """
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["ops@example.com"])
+        squatted = await _register(other_client, email="ops@example.com")
+        assert squatted.status_code == 201, squatted.text
+        account = await crud_user.get_by_email(db_session, email="ops@example.com")
+        assert account is not None
+        db_session.add_all(
+            [
+                TelegramBinding(
+                    user_id=account.id, telegram_chat_id="4242", is_verified=True
+                ),
+                PushSubscription(
+                    user_id=account.id,
+                    endpoint="https://push.example.com/squatter",
+                    p256dh_key="key",
+                    auth_key="auth",
+                ),
+                CalendarFeedToken(user_id=account.id),
+            ]
+        )
+        await db_session.flush()
+        [mail] = outbox
+
+        owner = await unauthenticated_client.post(
+            f"{AUTH}/verify-email",
+            json={"token": mail.token, "password": "the-real-owners-password"},
+        )
+        assert owner.status_code == 204
+
+        for model in (TelegramBinding, PushSubscription, CalendarFeedToken):
+            left = await db_session.execute(
+                select(model).where(col(model.user_id) == account.id)
+            )
+            assert left.scalars().all() == [], model.__name__
+
+    async def test_an_admin_with_an_unconfirmed_listed_address_is_taken_over(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        test_passwordless_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that the link asks for a password even when nothing is promoted.
+
+        Before addresses had to be confirmed, registering a listed address made
+        the account the administrator at once, so such an admin may belong to
+        whoever typed the address in. Its confirmation link must hand it to the
+        mailbox owner, not mark the stranger's account as theirs.
+        """
+        assert test_passwordless_user.email is not None
+        monkeypatch.setattr(
+            settings, "SUPERADMIN_EMAILS", [test_passwordless_user.email]
+        )
+        test_passwordless_user.roles = ["admin"]
+        db_session.add(test_passwordless_user)
+        await db_session.flush()
+        token = await issue_user_token(
+            db_session, user_id=test_passwordless_user.id, purpose="verify_email"
+        )
+
+        refused = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token}
+        )
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "auth.password_required"
+
+        accepted = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token, "password": NEW_PASSWORD}
+        )
+        assert accepted.status_code == 204
+        await db_session.refresh(test_passwordless_user)
+        assert test_passwordless_user.email_verified is True
+        assert test_passwordless_user.sessions_revoked_at is not None
+
+    async def test_a_password_is_ignored_where_nothing_is_promoted(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        """Test that an ordinary verification link cannot set a password.
+
+        It lives two days, where a reset link lives an hour; letting it reset
+        the password would turn every confirmation mail into a reset mail.
+        """
+        test_user.email_verified = False
+        db_session.add(test_user)
+        await db_session.flush()
+        before = test_user.password_hash
+        token = await issue_user_token(
+            db_session, user_id=test_user.id, purpose="verify_email"
+        )
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token, "password": NEW_PASSWORD}
+        )
+
+        assert response.status_code == 204
+        await db_session.refresh(test_user)
+        assert test_user.email_verified is True
+        assert test_user.password_hash == before
+
+    async def test_confirming_an_unlisted_address_grants_nothing(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        test_passwordless_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that verification is still only a nudge for everybody else."""
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["boss@example.com"])
+        test_passwordless_user.approval_status = "pending"
+        db_session.add(test_passwordless_user)
+        await db_session.flush()
+        token = await issue_user_token(
+            db_session, user_id=test_passwordless_user.id, purpose="verify_email"
+        )
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/verify-email", json={"token": token}
+        )
+
+        assert response.status_code == 204
+        await db_session.refresh(test_passwordless_user)
+        assert test_passwordless_user.roles == []
+        assert test_passwordless_user.approval_status == "pending"
+
     async def test_a_consumed_token_is_refused(
         self,
         unauthenticated_client: AsyncClient,
@@ -1564,6 +2066,33 @@ class TestResendVerification:
         assert redeemed.status_code == 204
         await db_session.refresh(test_passwordless_user)
         assert test_passwordless_user.email_verified is True
+
+    async def test_a_pending_account_may_ask_too(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        outbox: list[SentMail],
+        auth_headers: AuthHeadersFactory,
+        test_passwordless_user: User,
+    ) -> None:
+        """Test that the approval queue does not cut off the way out of it.
+
+        A ``SUPERADMIN_EMAILS`` signup on an "approval" deployment waits until
+        its own link approves it. Were this ``CurrentUser``, an operator whose
+        first link expired would have no way to get another, and nobody to
+        approve them either.
+        """
+        test_passwordless_user.approval_status = "pending"
+        db_session.add(test_passwordless_user)
+        await db_session.flush()
+
+        response = await unauthenticated_client.post(
+            f"{AUTH}/resend-verification",
+            headers=auth_headers(test_passwordless_user),
+        )
+
+        assert response.status_code == 202
+        assert [mail.kind for mail in outbox] == ["verify_email"]
 
     async def test_an_already_verified_account_is_sent_nothing(
         self,

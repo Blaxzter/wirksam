@@ -4395,6 +4395,7 @@ export const zVerifyEmailRequest = z
     token: z.string().min(1).max(255).register(z.globalRegistry, {
       description: 'Secret from the verification link',
     }),
+    password: z.string().nullish(),
   })
   .register(z.globalRegistry, {
     description: 'Redeem a verification link.',

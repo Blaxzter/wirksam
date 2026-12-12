@@ -27,7 +27,7 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
-from app.api.deps import CurrentUser, DBDep
+from app.api.deps import AnyUser, CurrentUser, DBDep
 from app.core.config import settings
 from app.core.errors import raise_problem
 from app.core.logger import get_logger
@@ -454,13 +454,20 @@ async def verify_email(
     browser from the one that registered — a phone, or a mail client's
     in-app view — and requiring a session there would strand people who did
     exactly what the mail told them to.
+
+    One case asks for more: an address in ``SUPERADMIN_EMAILS`` that this link
+    would make the administrator answers ``409 auth.password_required`` until a
+    ``password`` comes with it, and is then taken over like a reset (new
+    password, every device signed out). See ``service.verify_email``.
     """
-    _ = await service.verify_email(session, token=body.token)
+    _ = await service.verify_email(
+        session, token=body.token, new_password=body.password
+    )
 
 
 @router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
 async def resend_verification(
-    current_user: CurrentUser,
+    current_user: AnyUser,
     background_tasks: BackgroundTasks,
     session: DBDep,
 ) -> None:
@@ -469,6 +476,15 @@ async def resend_verification(
     Flat 202 in every case, including the two where nothing is sent (the
     address is already confirmed, or the account has none). There is nothing
     for the caller to do differently and nothing worth a different screen.
+
+    ``AnyUser`` rather than ``CurrentUser``, so a pending account can ask too.
+    A ``SUPERADMIN_EMAILS`` address registered on an "approval" or "invite"
+    deployment waits in the queue until its link is redeemed, and on a fresh
+    deployment there is nobody else to let it out: refusing it here would leave
+    the operator with an expired link and no way to get another. Someone who
+    registered such an address without owning it can use this to mail its owner
+    (three times an hour), but the link only hands the owner the account: it
+    asks for a new password and signs the registrant out (``verify_email``).
     """
     if current_user.is_sandbox:
         raise_problem(

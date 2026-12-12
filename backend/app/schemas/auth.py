@@ -242,6 +242,15 @@ class VerifyEmailRequest(BaseModel):
         max_length=255,
         description="Secret from the verification link",
     )
+    password: Password | None = Field(
+        default=None,
+        description=(
+            "New password. Required (409 auth.password_required otherwise) only "
+            "when confirming the address makes the account the platform "
+            "administrator, because that link also takes the account over; "
+            "ignored in every other case"
+        ),
+    )
 
 
 class ChangePasswordRequest(BaseModel):
