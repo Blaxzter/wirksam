@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     FRONTEND_HOST: str = "http://localhost:5555"
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
     TESTING: bool | None = None
+    # The release tag, baked into the backend image by the ``APP_VERSION``
+    # build arg (``backend/Dockerfile``, ``deploy-production.yml``). "dev"
+    # means unknown: the admin system block then reports no version.
+    APP_VERSION: str = "dev"
 
     BACKEND_CORS_ORIGINS: Annotated[
         list[AnyUrl] | str, BeforeValidator(parse_cors)

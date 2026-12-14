@@ -254,7 +254,10 @@ This is the checklist. Each row is one guard, individually testable, covered in
 | `api/routes/vouchers.py` | every route starts with `require_event_visible`, so balances, codes, points and redemptions of a demo are a 404 for anyone but its guest, the superadmin included; `require_event_role` alone would let the superadmin through |
 | `api/routes/dashboard.py::_sidebar_events` | excludes sandboxes unless the viewer created them — `visible_event_ids` is `None` for the superadmin and so cannot do this job |
 | `api/routes/reporting.py` | every query excludes sandbox tasks when there is no event filter, via `_non_sandbox_tasks()` |
-| `api/routes/events.py::set_event_featured` | 422 `event.sandbox_not_featurable` |
+| `api/routes/events.py::set_event_featured` | 422 `event.sandbox_not_featurable`, from `logic/admin/events.py::set_featured`, which `PUT /admin/events/{id}/featured` shares (that route answers 404 first). Refused whichever way the flag goes, since taking a demo off is a no-op whose success would answer with the whole demo event |
+| `api/routes/events.py::delete_event`, `transfer_event_ownership` | `require_event_visible` **before** the role check, so the superadmin gets 404 for a stranger's sandbox instead of deleting or handing it on by id |
+| `api/routes/admin.py` (`logic/admin/`, `crud/admin_*.py`) | every number, list and feed item of the superadmin's screens leaves out sandbox events, tasks and accounts (and a sandbox's list guests, through the event or task). Every action on a sandbox event answers `404 event.not_found` before any other check, so no sandbox ever reaches the audit log through them. See [`ADMIN.md`](ADMIN.md#privacy-rules) |
+| `api/routes/users.py::_managed_user` | 404 `user.not_found` for a sandbox account (and a list guest's) on `GET`, `PATCH`, `DELETE`, `approve`, `reject`, `owned-content` and `transfer-ownership` of `/users/{id}`. The E2E cleanup deletes only ordinary accounts through `DELETE`. `_get_valid_transfer_target` refuses a sandbox account as the heir too (`404 user.transfer_target_not_found`): its purge would cascade to the events handed to it |
 | `api/routes/events.py` invitation creators | 403 `sandbox.invitations_disabled` — a guest is `owner`, so `require_event_role` would let them mail a real address |
 | `api/routes/users.py::update_selected_event` | 404 for someone else's sandbox |
 | `crud/user.py::search` | guests never appear in the superadmin user list |
@@ -266,7 +269,8 @@ This is the checklist. Each row is one guard, individually testable, covered in
 | `logic/permissions.py::shared_list_scope`, `shared_list_access`, `require_shared_list_tasks` | 404 for a sandbox the caller did not create, placed **before** the role check. Every shared-list route of an event, and every route of one list, passes one of them, so a demo's task names, people in charge and fill levels stay hidden from the superadmin too |
 | `logic/shared_lists/guest_quota.py::reserve_mail` | refuses every guest mail about a demo event. The demo's own guest may share a list (it is `owner`), and a list is a public link that anyone signs up through with any address, so nothing about it is mailed: the sign-up shows the manage link instead (`show_manage_link`), and the public pages say it is a demo (`PublicEventRef.is_sandbox`) |
 
-The shared-list rows are covered in `backend/tests/logic/test_shared_list_access.py`,
+The rows for the superadmin's routes are covered in
+`backend/tests/api/routes/test_admin_*.py`. The shared-list rows are covered in `backend/tests/logic/test_shared_list_access.py`,
 `backend/tests/logic/test_guest_quota.py` and
 `backend/tests/api/routes/test_public_shared_lists.py`.
 

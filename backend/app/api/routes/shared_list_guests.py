@@ -32,6 +32,7 @@ from app.core.errors import raise_problem
 from app.crud.shared_list import shared_list as crud_shared_list
 from app.crud.shared_list_guest import shared_list_guest as crud_guest
 from app.logic import clock
+from app.logic.admin import audit
 from app.logic.permissions import (
     SharedListAccess,
     require_shared_list_visible,
@@ -176,30 +177,47 @@ async def preview_shared_list(
 @router.get("/list-guests", response_model=ListGuestAdminListResponse)
 async def search_list_guests(
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
     q: str = Query(min_length=3, max_length=100),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> ListGuestAdminListResponse:
-    """Find guests by address (exact), name or phone number (in part)."""
+    """Find guests by address (exact), name or phone number (in part).
+
+    Logged as a look at personal data, with the number of hits and never the
+    search text.
+    """
     items, total = await search_guests(session, q=q, skip=skip, limit=limit)
+    await audit.record_view(
+        session,
+        actor=admin,
+        scope="list_guest_search",
+        details={"result_count": total},
+    )
     return ListGuestAdminListResponse(items=items, total=total, skip=skip, limit=limit)
 
 
 @router.get("/list-guests/{guest_user_id}", response_model=ListGuestExport)
 async def export_list_guest(
-    guest_user_id: uuid.UUID, session: DBDep, _: CurrentSuperuser
+    guest_user_id: uuid.UUID, session: DBDep, admin: CurrentSuperuser
 ) -> ListGuestExport:
-    """Everything stored about one guest."""
+    """Everything stored about one guest. Logged by the guest's id alone."""
     export = await export_guest(session, user_id=guest_user_id)
     if export is None:
         raise_problem(404, code="guest_signup.not_found", detail="Guest not found")
+    await audit.record_view(
+        session,
+        actor=admin,
+        scope="list_guest_export",
+        target_type="list_guest",
+        target_id=guest_user_id,
+    )
     return export
 
 
 @router.post("/list-guests/{guest_user_id}/erase", status_code=204)
 async def erase_list_guest(
-    guest_user_id: uuid.UUID, session: DBDep, _: CurrentSuperuser
+    guest_user_id: uuid.UUID, session: DBDep, admin: CurrentSuperuser
 ) -> None:
     """Erase one guest's data, as their own "Meine Daten löschen" does.
 
@@ -216,11 +234,19 @@ async def erase_list_guest(
     if user is None or not user.is_list_guest:
         raise_problem(404, code="guest_signup.not_found", detail="Guest not found")
     await erase_guests(session, user_ids=[guest_user_id], now=clock.utc_now())
+    # The guest's id only: a list guest's row never carries a label.
+    _ = await audit.record(
+        session,
+        actor=admin,
+        action="list_guest.erased",
+        target_type="list_guest",
+        target_id=guest_user_id,
+    )
 
 
 @router.post("/list-guests/mail-suppressions/lift", status_code=204)
 async def lift_mail_suppression(
-    body: MailSuppressionLift, session: DBDep, _: CurrentSuperuser
+    body: MailSuppressionLift, session: DBDep, admin: CurrentSuperuser
 ) -> None:
     """Mail an address again after "Das war ich nicht", when its owner asks:
     they may have chosen it by mistake, or someone else reading the mailbox
@@ -231,3 +257,7 @@ async def lift_mail_suppression(
             code="guest_signup.not_suppressed",
             detail="Mail to this address is not stopped",
         )
+    # No target and no address: the log must not hold the address it lifted.
+    _ = await audit.record(
+        session, actor=admin, action="list_guest.mail_suppression_lifted"
+    )

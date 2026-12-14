@@ -29,7 +29,9 @@ from app.crud.task_manager import task_manager as crud_task_manager
 from app.crud.user import user as crud_user
 from app.crud.user_availability import user_availability as crud_availability
 from app.crud.venue_map import venue_map as crud_venue_map
-from app.logic import clock, vouchers
+from app.logic import clock, event_deletion, vouchers
+from app.logic.admin import audit, labels
+from app.logic.admin import events as admin_events
 from app.logic.availability import staffing_needs
 from app.logic.invitations import (
     check_new_invitation_quota,
@@ -402,21 +404,12 @@ async def set_event_featured(
     the whole of the superadmin's remaining editorial role.
     """
     db_event = await crud_event.get(session, event_id, raise_404_error=True)
-    if body.is_featured and db_event.is_sandbox:
-        raise_problem(
-            422,
-            code="event.sandbox_not_featurable",
-            detail="Demo events cannot be featured",
-        )
-    if body.is_featured and db_event.visibility != "public":
-        raise_problem(
-            422,
-            code="event.feature_requires_public",
-            detail="Only public events can be featured on the home screen",
-        )
-    db_event.is_featured = body.is_featured
-    session.add(db_event)
-    await session.flush()
+    # The rules and the audit row live in ``set_featured``, shared with
+    # ``PUT /admin/events/{id}/featured``. Unlike there, a sandbox gets the
+    # 422 from the rules rather than a 404 here (pinned by a test).
+    db_event = await admin_events.set_featured(
+        session, current_user, db_event, body.is_featured
+    )
     await session.refresh(db_event)
     return await decorate_event(session, current_user, db_event)
 
@@ -1309,8 +1302,30 @@ async def delete_event(
     event should not be able to destroy it.
     """
     db_event = await crud_event.get(session, event_id, raise_404_error=True)
+    # Before the role check: ``get_event_role`` reports the platform superadmin
+    # as owner of every event, so without this they could delete a visitor's
+    # sandbox by id.
+    _ = await require_event_visible(current_user, session, db_event)
     await require_event_role(current_user, session, db_event.id, minimum="owner")
-    await session.delete(db_event)
+    if await admin_events.acting_as_superadmin(session, current_user, db_event.id):
+        # Not confirmed by password: this route predates re-auth and the
+        # admin screens still use it (docs/ADMIN.md).
+        _ = await audit.record(
+            session,
+            actor=current_user,
+            action="event.deleted",
+            target_type="event",
+            target_id=db_event.id,
+            target_label=db_event.name,
+            details={
+                "via": "event_route",
+                "start_date": db_event.start_date.isoformat(),
+                "end_date": db_event.end_date.isoformat(),
+            },
+        )
+    await event_deletion.delete_event(session, db_event)
+    # Committed in the route, so a deferred constraint (``tasks.location_id``)
+    # fails right here.
     await session.commit()
 
 
@@ -1659,8 +1674,14 @@ async def transfer_event_ownership(
 
     The outgoing owner stays on as an admin rather than losing access.
     """
-    await crud_event.get(session, event_id, raise_404_error=True)
+    event = await crud_event.get(session, event_id, raise_404_error=True)
+    # As in ``delete_event``: a sandbox is invisible to the superadmin too.
+    _ = await require_event_visible(current_user, session, event)
     await require_event_role(current_user, session, event_id, minimum="owner")
+    # Asked before the roles change below, which demote a superadmin owner.
+    as_superadmin = await admin_events.acting_as_superadmin(
+        session, current_user, event_id
+    )
 
     target = await crud_membership.get(
         session, user_id=body.new_owner_id, event_id=event_id
@@ -1692,6 +1713,24 @@ async def transfer_event_ownership(
     db_event.created_by_id = body.new_owner_id
     session.add(db_event)
     await session.flush()
+
+    if as_superadmin:
+        new_owner = await crud_user.get(session, id=body.new_owner_id)
+        _ = await audit.record(
+            session,
+            actor=current_user,
+            action="event.owner_assigned",
+            target_type="event",
+            target_id=db_event.id,
+            target_label=db_event.name,
+            details={
+                "via": "event_route",
+                "new_owner_id": str(body.new_owner_id),
+                "new_owner_label": labels.person_label(
+                    new_owner.name if new_owner else None, body.new_owner_id
+                ),
+            },
+        )
 
     return await list_event_members(event_id, session, current_user)
 

@@ -69,6 +69,26 @@ class AuthSession(Base, table=True):
         sa_column=sa.Column(sa.DateTime, nullable=True),
         description="Last successful refresh through this session (naive UTC)",
     )
+    reauthenticated_at: datetime | None = Field(
+        default=None,
+        sa_column=sa.Column(sa.DateTime, nullable=True),
+        description=(
+            "When a superadmin last confirmed their password on this device "
+            "(app/logic/admin/reauth.py); carried across rotation, so it ends "
+            "with the session (naive UTC)"
+        ),
+    )
+    # No foreign key: the link is only followed, never joined, and a missing
+    # successor simply ends the walk (``app/logic/admin/reauth.py``).
+    replaced_by_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=sa.Column(sa.Uuid, nullable=True),
+        description=(
+            "The successor row a refresh rotated this one into. Set only by "
+            "rotation, so a revoked row without it was ended for good (logout, "
+            "revocation, reuse detection, password change or reset)"
+        ),
+    )
     user_agent: str | None = Field(
         default=None,
         sa_column=sa.Column(sa.String(255), nullable=True),

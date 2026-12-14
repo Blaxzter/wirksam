@@ -40,4 +40,9 @@ COPY ./app /app/app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync
 
+# The release tag, shown in the superadmin's system block. Declared after the
+# dependency sync so a new tag does not invalidate that layer's cache.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 CMD ["fastapi", "run", "--workers", "4", "--proxy-headers", "--port", "8787", "app/main.py"]

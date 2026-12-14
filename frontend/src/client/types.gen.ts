@@ -5,6 +5,97 @@ export type ClientOptions = {
 }
 
 /**
+ * ActivityItem
+ *
+ * One line of the platform feed: a single thing, or a count per hour.
+ */
+export type ActivityItem = {
+  /**
+   * Ts
+   *
+   * Exact time, or the start of the hour for an aggregate
+   */
+  ts: string
+  /**
+   * Day
+   *
+   * Local date in EVENT_TIMEZONE
+   */
+  day: string
+  /**
+   * Kind
+   */
+  kind:
+    | 'event.created'
+    | 'accounts.registered'
+    | 'shared_list.signups'
+    | 'help_request.created'
+    | 'event.members_joined'
+  /**
+   * Event Id
+   */
+  event_id?: string | null
+  /**
+   * Event Name
+   */
+  event_name?: string | null
+  /**
+   * Shared List Id
+   */
+  shared_list_id?: string | null
+  /**
+   * List Title
+   */
+  list_title?: string | null
+  /**
+   * Task Name
+   */
+  task_name?: string | null
+  /**
+   * Actor Label
+   *
+   * event.created only: the abbreviated current owner (the creator is not kept once ownership moves)
+   */
+  actor_label?: string | null
+  /**
+   * Count
+   *
+   * Accounts, sign-ups, recipients reached or members joined
+   */
+  count?: number | null
+  /**
+   * Pending Count
+   *
+   * accounts.registered: how many still wait for approval
+   */
+  pending_count?: number | null
+  /**
+   * Guest Count
+   *
+   * shared_list.signups: how many by list guests
+   */
+  guest_count?: number | null
+}
+
+/**
+ * ActivityPage
+ *
+ * Whole days of the feed, newest first.
+ */
+export type ActivityPage = {
+  /**
+   * Items
+   */
+  items: Array<ActivityItem>
+  /**
+   * Next Before
+   *
+   * Pass as ``before`` for the next page; null on the last
+   */
+  next_before?: string | null
+}
+
+/**
  * AddShiftsResponse
  */
 export type AddShiftsResponse = {
@@ -40,6 +131,472 @@ export type AddShiftsToTask = {
    */
   category?: string | null
   schedule: ShiftGenerationConfig
+}
+
+/**
+ * AdminAssignOwner
+ *
+ * Make someone the sole owner of an event; every other owner becomes admin.
+ */
+export type AdminAssignOwner = {
+  /**
+   * Reason
+   *
+   * Why the action is taken; stored in the audit log
+   */
+  reason: string
+  /**
+   * Password
+   *
+   * Needed unless confirmed in the last 10 minutes
+   */
+  password?: string | null
+  /**
+   * User Id
+   */
+  user_id: string
+  /**
+   * Notify
+   *
+   * Tell the new owner
+   */
+  notify?: boolean
+}
+
+/**
+ * AdminAttention
+ */
+export type AdminAttention = {
+  /**
+   * Open Items
+   *
+   * Blocks that need attention; the mail-limit list counts as one
+   */
+  open_items: number
+  pending_registrations: PendingRegistrations
+  events_without_owner: EventsWithoutOwner
+  /**
+   * Guest Mail Limit
+   */
+  guest_mail_limit: Array<GuestMailLimitHit>
+  storage_deletions: StorageQueue
+  sandbox: SandboxLoad
+}
+
+/**
+ * AdminAuditPage
+ */
+export type AdminAuditPage = {
+  /**
+   * Items
+   */
+  items: Array<AdminAuditRead>
+  /**
+   * Total
+   */
+  total: number
+  /**
+   * Skip
+   */
+  skip: number
+  /**
+   * Limit
+   */
+  limit: number
+}
+
+/**
+ * AdminAuditRead
+ */
+export type AdminAuditRead = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Created At
+   */
+  created_at: string
+  /**
+   * Actor Id
+   */
+  actor_id: string
+  /**
+   * Actor Label
+   */
+  actor_label: string
+  /**
+   * Action
+   */
+  action: string
+  /**
+   * Target Type
+   */
+  target_type: string | null
+  /**
+   * Target Id
+   */
+  target_id: string | null
+  /**
+   * Target Label
+   */
+  target_label: string | null
+  /**
+   * Reason
+   */
+  reason: string | null
+  /**
+   * Confirmed By Password
+   */
+  confirmed_by_password: boolean
+  /**
+   * Details
+   */
+  details: {
+    [key: string]: unknown
+  }
+}
+
+/**
+ * AdminBadge
+ *
+ * The count behind the admin navigation badge.
+ */
+export type AdminBadge = {
+  /**
+   * Pending Registrations
+   */
+  pending_registrations: number
+}
+
+/**
+ * AdminCriticalConfirm
+ *
+ * The body of every critical admin action: why, and (unless recent) the password.
+ */
+export type AdminCriticalConfirm = {
+  /**
+   * Reason
+   *
+   * Why the action is taken; stored in the audit log
+   */
+  reason: string
+  /**
+   * Password
+   *
+   * Needed unless confirmed in the last 10 minutes
+   */
+  password?: string | null
+}
+
+/**
+ * AdminEventCounts
+ */
+export type AdminEventCounts = {
+  /**
+   * All
+   */
+  all: number
+  /**
+   * Running
+   */
+  running: number
+  /**
+   * Upcoming
+   */
+  upcoming: number
+  /**
+   * Past
+   */
+  past: number
+  /**
+   * No Owner
+   */
+  no_owner: number
+}
+
+/**
+ * AdminEventListResponse
+ */
+export type AdminEventListResponse = {
+  /**
+   * Items
+   */
+  items: Array<AdminEventRow>
+  /**
+   * Total
+   */
+  total: number
+  /**
+   * Skip
+   */
+  skip: number
+  /**
+   * Limit
+   */
+  limit: number
+  counts: AdminEventCounts
+}
+
+/**
+ * AdminEventOwner
+ */
+export type AdminEventOwner = {
+  /**
+   * User Id
+   */
+  user_id: string
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Active
+   *
+   * Active and approved
+   */
+  active: boolean
+}
+
+/**
+ * AdminEventRow
+ */
+export type AdminEventRow = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Is Featured
+   */
+  is_featured: boolean
+  /**
+   * Status
+   */
+  status: 'draft' | 'published' | 'archived'
+  /**
+   * Time Status
+   *
+   * On the event's own clock
+   */
+  time_status: 'running' | 'upcoming' | 'past'
+  /**
+   * Visibility
+   */
+  visibility: 'public' | 'private'
+  /**
+   * Start Date
+   */
+  start_date: string
+  /**
+   * End Date
+   */
+  end_date: string
+  /**
+   * Timezone
+   */
+  timezone: string
+  /**
+   * The active owner if there is one, else any owner, else null
+   */
+  owner: AdminEventOwner | null
+  /**
+   * Has Active Owner
+   */
+  has_active_owner: boolean
+  /**
+   * Member Count
+   *
+   * Members, list guests not counted
+   */
+  member_count: number
+  /**
+   * Slots Total
+   */
+  slots_total: number
+  /**
+   * Slots Booked
+   *
+   * Confirmed, capped per shift
+   */
+  slots_booked: number
+  /**
+   * Booked Percent
+   *
+   * Rounded share booked, 100 only when every place is taken and 0 only when none is; null without capacity
+   */
+  booked_percent: number | null
+  /**
+   * Last Activity At
+   */
+  last_activity_at: string
+}
+
+/**
+ * AdminKpis
+ */
+export type AdminKpis = {
+  /**
+   * Accounts Total
+   */
+  accounts_total: number
+  accounts_new: PeriodCount
+  active_accounts: PeriodCount
+  /**
+   * Events Running
+   */
+  events_running: number
+  /**
+   * Events Upcoming
+   */
+  events_upcoming: number
+  bookings: PeriodCount
+  list_signups: PeriodCount
+  /**
+   * Sandboxes Active
+   */
+  sandboxes_active: number
+  /**
+   * Sandboxes Max
+   */
+  sandboxes_max: number
+  /**
+   * Sandbox Enabled
+   */
+  sandbox_enabled: boolean
+}
+
+/**
+ * AdminOverview
+ */
+export type AdminOverview = {
+  /**
+   * Days
+   */
+  days: number
+  /**
+   * Generated At
+   */
+  generated_at: string
+  kpis: AdminKpis
+  attention: AdminAttention
+  /**
+   * Weekly Signups
+   *
+   * Twelve ISO weeks, oldest first
+   */
+  weekly_signups: Array<WeeklySignups>
+  /**
+   * Recent Activity
+   *
+   * The newest feed items
+   */
+  recent_activity: Array<ActivityItem>
+  system: AdminSystem
+}
+
+/**
+ * AdminReauthRequest
+ *
+ * Confirm the password, so critical actions from this device skip asking for a while.
+ */
+export type AdminReauthRequest = {
+  /**
+   * Password
+   *
+   * Password as typed; never stored or logged
+   */
+  password: string
+}
+
+/**
+ * AdminReauthStatus
+ *
+ * Until when this device's password confirmation holds.
+ */
+export type AdminReauthStatus = {
+  /**
+   * Valid Until
+   *
+   * End of the grace window (naive UTC); null when there is none, or when the request has no session to hold one
+   */
+  valid_until?: string | null
+}
+
+/**
+ * AdminSetFeatured
+ */
+export type AdminSetFeatured = {
+  /**
+   * Is Featured
+   */
+  is_featured: boolean
+}
+
+/**
+ * AdminSystem
+ */
+export type AdminSystem = {
+  /**
+   * Sentry Enabled
+   */
+  sentry_enabled: boolean
+  /**
+   * App Version
+   *
+   * The release tag; null in development
+   */
+  app_version: string | null
+  /**
+   * Migrations Current
+   *
+   * Whether the database is at the single code head; null if unknown
+   */
+  migrations_current: boolean | null
+  /**
+   * Db Revision
+   */
+  db_revision: string | null
+  /**
+   * Code Heads
+   */
+  code_heads: Array<string>
+  /**
+   * Registration Mode
+   */
+  registration_mode: string
+  /**
+   * Turnstile Enabled
+   */
+  turnstile_enabled: boolean
+  /**
+   * Emails Configured
+   */
+  emails_configured: boolean
+  /**
+   * Sandbox Enabled
+   */
+  sandbox_enabled: boolean
+  /**
+   * Sandbox Ttl Minutes
+   */
+  sandbox_ttl_minutes: number
+  /**
+   * Sandbox Max Active
+   */
+  sandbox_max_active: number
+  /**
+   * Shared Lists Enabled
+   */
+  shared_lists_enabled: boolean
+  /**
+   * Storage Backend
+   */
+  storage_backend: string
 }
 
 /**
@@ -1582,6 +2139,20 @@ export type EventRead = {
 }
 
 /**
+ * EventRef
+ */
+export type EventRef = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Name
+   */
+  name: string
+}
+
+/**
  * EventTeamCreate
  */
 export type EventTeamCreate = {
@@ -1951,6 +2522,28 @@ export type EventUpdate = {
 }
 
 /**
+ * EventsWithoutOwner
+ *
+ * Events that are not over and have no active, approved owner.
+ */
+export type EventsWithoutOwner = {
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Sample
+   *
+   * At most three, soonest first
+   */
+  sample: Array<EventRef>
+  /**
+   * Needs Attention
+   */
+  needs_attention: boolean
+}
+
+/**
  * ExcludedShift
  */
 export type ExcludedShift = {
@@ -2258,6 +2851,30 @@ export type GuestConfirmResult = {
    */
   token: string
   manage: GuestSignupManage
+}
+
+/**
+ * GuestMailLimitHit
+ *
+ * An event whose guest mail reached the daily ceiling (rolling 24 hours).
+ */
+export type GuestMailLimitHit = {
+  /**
+   * Event Id
+   */
+  event_id: string
+  /**
+   * Event Name
+   */
+  event_name: string
+  /**
+   * Mails 24H
+   */
+  mails_24h: number
+  /**
+   * Limit
+   */
+  limit: number
 }
 
 /**
@@ -3584,6 +4201,34 @@ export type OnSiteUpdate = {
 }
 
 /**
+ * OwnerCandidate
+ *
+ * Someone who could take over an event.
+ */
+export type OwnerCandidate = {
+  /**
+   * User Id
+   */
+  user_id: string
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Email
+   *
+   * The only full contact detail /admin returns, to tell namesakes apart
+   */
+  email: string
+  /**
+   * Event Role
+   *
+   * Their role in this event; null when not a member
+   */
+  event_role: 'owner' | 'admin' | 'member' | null
+}
+
+/**
  * OwnershipTransferRequest
  *
  * Request body for transferring a user's owned content to another user.
@@ -3615,6 +4260,44 @@ export type OwnershipTransferResult = {
    * Number of tasks reassigned to the target user
    */
   tasks_transferred: number
+}
+
+/**
+ * PendingRegistrations
+ */
+export type PendingRegistrations = {
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Oldest At
+   */
+  oldest_at: string | null
+  /**
+   * Registration Mode
+   */
+  registration_mode: 'open' | 'approval' | 'invite'
+  /**
+   * Needs Attention
+   */
+  needs_attention: boolean
+}
+
+/**
+ * PeriodCount
+ *
+ * A count in the chosen period and in the one before it.
+ */
+export type PeriodCount = {
+  /**
+   * Current
+   */
+  current: number
+  /**
+   * Previous
+   */
+  previous: number
 }
 
 /**
@@ -4248,6 +4931,24 @@ export type SandboxCreate = {
    * UI language the visitor is currently reading
    */
   language?: 'en' | 'de'
+}
+
+/**
+ * SandboxLoad
+ */
+export type SandboxLoad = {
+  /**
+   * Active
+   */
+  active: number
+  /**
+   * Max
+   */
+  max: number
+  /**
+   * Needs Attention
+   */
+  needs_attention: boolean
 }
 
 /**
@@ -6215,6 +6916,28 @@ export type StaffingHour = {
    * Available
    */
   available: number
+}
+
+/**
+ * StorageQueue
+ */
+export type StorageQueue = {
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Oldest At
+   */
+  oldest_at: string | null
+  /**
+   * Backend
+   */
+  backend: 'postgres' | 's3'
+  /**
+   * Needs Attention
+   */
+  needs_attention: boolean
 }
 
 /**
@@ -9241,6 +9964,30 @@ export type VoucherShift = {
 }
 
 /**
+ * WeeklySignups
+ */
+export type WeeklySignups = {
+  /**
+   * Week Start
+   *
+   * Monday, local to EVENT_TIMEZONE
+   */
+  week_start: string
+  /**
+   * Iso Year
+   */
+  iso_year: number
+  /**
+   * Iso Week
+   */
+  iso_week: number
+  /**
+   * Count
+   */
+  count: number
+}
+
+/**
  * WorkLogCreate
  */
 export type WorkLogCreate = {
@@ -11617,6 +12364,698 @@ export type UsersTransferUserOwnershipResponses = {
 
 export type UsersTransferUserOwnershipResponse =
   UsersTransferUserOwnershipResponses[keyof UsersTransferUserOwnershipResponses]
+
+export type AdminGetBadgeData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/admin/badge'
+}
+
+export type AdminGetBadgeErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminGetBadgeError = AdminGetBadgeErrors[keyof AdminGetBadgeErrors]
+
+export type AdminGetBadgeResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminBadge
+}
+
+export type AdminGetBadgeResponse = AdminGetBadgeResponses[keyof AdminGetBadgeResponses]
+
+export type AdminGetOverviewData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Days
+     *
+     * Length of the period
+     */
+    days?: number
+  }
+  url: '/api/v1/admin/overview'
+}
+
+export type AdminGetOverviewErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminGetOverviewError = AdminGetOverviewErrors[keyof AdminGetOverviewErrors]
+
+export type AdminGetOverviewResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminOverview
+}
+
+export type AdminGetOverviewResponse = AdminGetOverviewResponses[keyof AdminGetOverviewResponses]
+
+export type AdminListEventsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Filter
+     */
+    filter?: 'all' | 'running' | 'upcoming' | 'past' | 'no_owner'
+    /**
+     * Q
+     *
+     * Part of the name
+     */
+    q?: string | null
+    /**
+     * Skip
+     */
+    skip?: number
+    /**
+     * Limit
+     */
+    limit?: number
+  }
+  url: '/api/v1/admin/events'
+}
+
+export type AdminListEventsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminListEventsError = AdminListEventsErrors[keyof AdminListEventsErrors]
+
+export type AdminListEventsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminEventListResponse
+}
+
+export type AdminListEventsResponse = AdminListEventsResponses[keyof AdminListEventsResponses]
+
+export type AdminListOwnerCandidatesData = {
+  body?: never
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query: {
+    /**
+     * Q
+     */
+    q: string
+    /**
+     * Reason
+     */
+    reason?: string | null
+  }
+  url: '/api/v1/admin/events/{event_id}/owner-candidates'
+}
+
+export type AdminListOwnerCandidatesErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminListOwnerCandidatesError =
+  AdminListOwnerCandidatesErrors[keyof AdminListOwnerCandidatesErrors]
+
+export type AdminListOwnerCandidatesResponses = {
+  /**
+   * Response Admin-List Owner Candidates
+   *
+   * Successful Response
+   */
+  200: Array<OwnerCandidate>
+}
+
+export type AdminListOwnerCandidatesResponse =
+  AdminListOwnerCandidatesResponses[keyof AdminListOwnerCandidatesResponses]
+
+export type AdminAssignEventOwnerData = {
+  body: AdminAssignOwner
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/events/{event_id}/owner'
+}
+
+export type AdminAssignEventOwnerErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminAssignEventOwnerError =
+  AdminAssignEventOwnerErrors[keyof AdminAssignEventOwnerErrors]
+
+export type AdminAssignEventOwnerResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminEventRow
+}
+
+export type AdminAssignEventOwnerResponse =
+  AdminAssignEventOwnerResponses[keyof AdminAssignEventOwnerResponses]
+
+export type AdminDeleteEventData = {
+  body: AdminCriticalConfirm
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/events/{event_id}'
+}
+
+export type AdminDeleteEventErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminDeleteEventError = AdminDeleteEventErrors[keyof AdminDeleteEventErrors]
+
+export type AdminDeleteEventResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type AdminDeleteEventResponse = AdminDeleteEventResponses[keyof AdminDeleteEventResponses]
+
+export type AdminSetEventFeaturedData = {
+  body: AdminSetFeatured
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/events/{event_id}/featured'
+}
+
+export type AdminSetEventFeaturedErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminSetEventFeaturedError =
+  AdminSetEventFeaturedErrors[keyof AdminSetEventFeaturedErrors]
+
+export type AdminSetEventFeaturedResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminEventRow
+}
+
+export type AdminSetEventFeaturedResponse =
+  AdminSetEventFeaturedResponses[keyof AdminSetEventFeaturedResponses]
+
+export type AdminListActivityData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Before
+     *
+     * Older than this (naive UTC); now when absent
+     */
+    before?: string | null
+    /**
+     * Limit
+     */
+    limit?: number
+  }
+  url: '/api/v1/admin/activity'
+}
+
+export type AdminListActivityErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminListActivityError = AdminListActivityErrors[keyof AdminListActivityErrors]
+
+export type AdminListActivityResponses = {
+  /**
+   * Successful Response
+   */
+  200: ActivityPage
+}
+
+export type AdminListActivityResponse = AdminListActivityResponses[keyof AdminListActivityResponses]
+
+export type AdminListAuditData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number
+    /**
+     * Limit
+     */
+    limit?: number
+    /**
+     * Action
+     */
+    action?:
+      | 'reauth.confirmed'
+      | 'reauth.failed'
+      | 'event.owner_assigned'
+      | 'event.deleted'
+      | 'event.featured'
+      | 'event.unfeatured'
+      | 'user.created'
+      | 'user.updated'
+      | 'user.approved'
+      | 'user.rejected'
+      | 'user.suspended'
+      | 'user.reinstated'
+      | 'user.admin_granted'
+      | 'user.admin_revoked'
+      | 'user.content_transferred'
+      | 'user.deleted'
+      | 'list_guest.erased'
+      | 'list_guest.mail_suppression_lifted'
+      | 'personal_data.viewed'
+      | null
+  }
+  url: '/api/v1/admin/audit'
+}
+
+export type AdminListAuditErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminListAuditError = AdminListAuditErrors[keyof AdminListAuditErrors]
+
+export type AdminListAuditResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminAuditPage
+}
+
+export type AdminListAuditResponse = AdminListAuditResponses[keyof AdminListAuditResponses]
+
+export type AdminGetReauthStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/admin/reauth'
+}
+
+export type AdminGetReauthStatusErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminGetReauthStatusError = AdminGetReauthStatusErrors[keyof AdminGetReauthStatusErrors]
+
+export type AdminGetReauthStatusResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminReauthStatus
+}
+
+export type AdminGetReauthStatusResponse =
+  AdminGetReauthStatusResponses[keyof AdminGetReauthStatusResponses]
+
+export type AdminConfirmPasswordData = {
+  body: AdminReauthRequest
+  path?: never
+  query?: never
+  url: '/api/v1/admin/reauth'
+}
+
+export type AdminConfirmPasswordErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminConfirmPasswordError = AdminConfirmPasswordErrors[keyof AdminConfirmPasswordErrors]
+
+export type AdminConfirmPasswordResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminReauthStatus
+}
+
+export type AdminConfirmPasswordResponse =
+  AdminConfirmPasswordResponses[keyof AdminConfirmPasswordResponses]
 
 export type UsersDeleteMyAvatarData = {
   body?: never

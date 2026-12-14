@@ -96,7 +96,9 @@ old digest still matches something, and what it matches is a dead session.
    so a later replay lands in the theft branch rather than the expiry branch.
 4. **Live** → revoke, mint, hand back. The successor inherits the original
    `created_at` so the Security settings list keeps showing when the device
-   actually signed in.
+   actually signed in, and `reauthenticated_at`, so a superadmin's password
+   confirmation outlives the refresh (see [Re-authentication](#re-authentication)).
+   The spent row records its successor in `replaced_by_id`.
 
 The expiry window slides: each rotation gets the full 30 days again, so a weekly
 user stays signed in indefinitely while an abandoned session dies thirty days
@@ -218,7 +220,9 @@ Failures are RFC 7807 problems (`raise_problem`) carrying an `auth.*` code the
 frontend translates through its `errorCodes` i18n namespace: `auth.invalid_credentials`,
 `auth.email_taken`, `auth.invalid_token`, `auth.token_expired`, `auth.rate_limited`,
 `auth.weak_password`, `auth.no_password_set`, `auth.session_revoked`,
-`auth.session_not_found` — plus, from the two demo endpoints,
+`auth.session_not_found` — plus, from the superadmin's password check
+([Re-authentication](#re-authentication)), `admin.reauth_required` and
+`admin.password_incorrect`, and, from the two demo endpoints,
 `sandbox.disabled`, `sandbox.capacity_reached`, `sandbox.forbidden` and
 `sandbox.not_available`. A code with
 no i18n entry renders as the raw string on screen, and a bare `HTTPException`
@@ -245,6 +249,10 @@ carries no code at all.
   (sha256 hex, unique), `expires_at`, `revoked_at`, `last_used_at`, plus
   `user_agent` / `ip_address` as display labels for the Security settings card.
   Those two are self-reported and are **never** an authentication signal.
+  `reauthenticated_at` (naive UTC, nullable) is when a superadmin last
+  confirmed their password on this device, and `replaced_by_id` (no foreign
+  key) is the row a refresh rotated this one into. Only rotation sets it; see
+  [Re-authentication](#re-authentication).
 - **`user_tokens`** — one row per outstanding verification or reset link:
   `purpose`, `token_hash`, `expires_at`, `consumed_at`.
 
@@ -293,6 +301,7 @@ to make online guessing and inbox flooding pointless, not to be exact.
 | `forgot_password` | 5 / hour | `<ip>\|<email>` |
 | `reset_password` | 10 / hour | `<ip>` |
 | `resend_verification` | 3 / hour | `<user id>` |
+| `admin_reauth` | 5 / 15 min | `<user id>` |
 
 Login is keyed on IP *and* address together on purpose: keying on the IP alone
 would let one household's shared connection lock out everybody behind it, and
@@ -510,9 +519,14 @@ approves new accounts" before anyone types.
 
 ## Bootstrapping the first administrator
 
-`app/logic/auth/service.py::sync_superadmin_role` is the **only** mechanism that
-grants the platform `admin` role, and it grants it only to an account whose
-address is **verified** (`users.email_verified`). The list names a mailbox, and
+`app/logic/auth/service.py::sync_superadmin_role` is the only *automatic*
+mechanism that grants the platform `admin` role, and it grants it only to an
+account whose address is **verified** (`users.email_verified`). The other way is
+by hand: an existing superadmin can give the role through `POST /users/` or
+`PATCH /users/{id}` with `roles`, and each grant or removal is written to the
+audit log (`user.admin_granted`, `user.admin_revoked`; see
+[`ADMIN.md`](ADMIN.md#the-audit-log)). For the first administrator, this
+function is the only way. The list names a mailbox, and
 typing an address into the registration form proves nothing about owning it:
 without the check, whoever registered a listed address first would be the
 administrator. It runs where the account proves the mailbox, or has proved it:
@@ -570,6 +584,32 @@ silently undo those.
 
 Delete this function and a fresh deployment has no way to reach the admin screens
 at all.
+
+## Re-authentication
+
+A superadmin confirms their password again before a critical action on
+`/api/v1/admin` (assigning an event's owner, deleting an event). The gate is
+`app/logic/admin/reauth.py::require_recent_reauth`; the whole flow is in
+[`ADMIN.md`](ADMIN.md#re-authentication). The parts that touch authentication:
+
+- The confirmation is stamped on `auth_sessions.reauthenticated_at` of the
+  session the access token names (`jti`, read by `deps.current_session_id`).
+  It holds for 10 minutes, on that device only, and ends with the session. An
+  access token of another session gets no grace.
+- `rotate_refresh_session` copies it to the successor row, or the grace would
+  end at the next refresh, and links the spent row to it (`replaced_by_id`).
+  The grace is read from the device's live row, found by following that link
+  from the row the token names. A row revoked any other way has no link, so
+  logout, ending a session, a password change or reset and reuse detection end
+  the grace even for an access token that is still good.
+- A wrong password is `403 admin.password_incorrect`, not
+  `auth.invalid_credentials`, which is worded for sign-in. The failed attempt
+  is written to the audit log and committed before the error is raised.
+  No confirmation yet is `403 admin.reauth_required`. Neither is a 401, so the
+  client does not try to refresh its token.
+- Every attempt counts against `admin_reauth` in the table above.
+- Under the E2E bypass there is no session, so nothing is stamped and every
+  critical call has to carry the password.
 
 ## The E2E bypass
 
