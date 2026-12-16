@@ -13,7 +13,7 @@ export type ActivityItem = {
   /**
    * Ts
    *
-   * Exact time, or the start of the hour for an aggregate
+   * Exact time, or the start of the local hour for an aggregate
    */
   ts: string
   /**
@@ -93,6 +93,12 @@ export type ActivityPage = {
    * Pass as ``before`` for the next page; null on the last
    */
   next_before?: string | null
+  /**
+   * Truncated
+   *
+   * The page's last day had more items than one page holds per day: its oldest are left out, and the next page starts the day before
+   */
+  truncated?: boolean
 }
 
 /**

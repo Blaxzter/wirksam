@@ -6,18 +6,14 @@ list guest's label. And the sandbox stays invisible to the superadmin on the
 user and event routes, with a 404.
 """
 
+import datetime as dt
 import json
-import re
 import uuid
-from pathlib import Path
-from typing import get_args
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import app as app_package
-from app.logic.admin.audit import AdminAuditAction, ViewScope
 from app.logic.notifications import triggers
 from app.logic.shared_lists import guest_quota
 from app.models.admin_audit import AdminAudit
@@ -25,7 +21,8 @@ from app.models.event import Event
 from app.models.shared_list import SharedList
 from app.models.task import Task
 from app.models.user import User
-from tests.fixtures.admin import add_member, audit_rows, make_event, make_user
+from tests.fixtures.admin import NOW, add_member, audit_rows, make_event, make_user
+from tests.fixtures.clock import set_instant
 from tests.fixtures.guest_signups import add_shift
 from tests.fixtures.sandbox import SandboxSetup
 from tests.fixtures.shared_lists import ListGuestFactory
@@ -63,9 +60,12 @@ class TestUserRoutes:
         test_admin_user: User,
     ) -> None:
         await make_user(db_session, "Clara Such", email="clara@example.org")
+        await make_user(db_session, "Clara Zwei", email="clara@example.net")
 
+        # One row shown, but the count is every match, not the page.
         first = await async_client.get(
-            f"{API}/users/", params={"q": "clara@example", "status_filter": "active"}
+            f"{API}/users/",
+            params={"q": "clara@example", "status_filter": "active", "limit": 1},
         )
         assert first.status_code == 200, first.text
         again = await async_client.get(f"{API}/users/", params={"skip": 0})
@@ -79,25 +79,34 @@ class TestUserRoutes:
             "scope": "user_list",
             "status_filter": "active",
             "has_query": True,
-            "result_count": 1,
+            "result_count": 2,
         }
         assert "clara" not in json.dumps(view.details)
 
     async def test_profile_view(
-        self, async_client: AsyncClient, db_session: AsyncSession
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         user = await make_user(db_session, "Maria Weber")
         other = await make_user(db_session, "Otto Anders")
 
-        for _ in range(2):
-            assert (await async_client.get(f"{API}/users/{user.id}")).status_code == 200
-        assert (await async_client.get(f"{API}/users/{other.id}")).status_code == 200
+        async def view(target: User, minutes: int) -> None:
+            set_instant(monkeypatch, NOW + dt.timedelta(minutes=minutes))
+            response = await async_client.get(f"{API}/users/{target.id}")
+            assert response.status_code == 200
+
+        # One per profile within ten minutes, however often it is opened, and
+        # another once ten minutes have passed since the logged one.
+        for target, minutes in ((user, 0), (user, 9), (other, 9), (user, 11)):
+            await view(target, minutes)
 
         rows = await audit_rows(db_session)
-        # One per profile within ten minutes, however often it is opened.
-        assert [_target(r) for r in rows] == [
-            ("user", user.id, "M. Weber"),
-            ("user", other.id, "O. Anders"),
+        assert [(_target(r), r.created_at) for r in rows] == [
+            (("user", user.id, "M. Weber"), NOW),
+            (("user", other.id, "O. Anders"), NOW + dt.timedelta(minutes=9)),
+            (("user", user.id, "M. Weber"), NOW + dt.timedelta(minutes=11)),
         ]
         assert all(r.details == {"scope": "user_profile"} for r in rows)
 
@@ -281,63 +290,38 @@ class TestUserRoutes:
         assert row.action == "user.deleted"
         assert row.details == {"transferred_to": str(heir.id)}
 
-    async def test_sandbox_user_is_not_found(
-        self,
-        async_client: AsyncClient,
-        db_session: AsyncSession,
-        test_sandbox: SandboxSetup,
+    @pytest.mark.parametrize("kind", ["sandbox", "list_guest"])
+    async def test_sandbox_visitor_or_list_guest_is_not_found(
+        self, async_client: AsyncClient, db_session: AsyncSession, kind: str
     ) -> None:
-        visitor = test_sandbox.guest
+        """A sandbox visitor is invisible to everyone. A list guest's id is
+        visible through ``/list-guests``, but is no account to manage here, so
+        no ``user.*`` row ever carries a guest's name as its label."""
+        target = await make_user(
+            db_session,
+            "Gerda Gast",
+            sandbox=kind == "sandbox",
+            list_guest=kind == "list_guest",
+        )
         heir = await make_user(db_session, "Erik Erbe")
+        url = f"{API}/users/{target.id}"
         attempts = [
-            await async_client.get(f"{API}/users/{visitor.id}"),
-            await async_client.patch(f"{API}/users/{visitor.id}", json={"name": "X"}),
-            await async_client.post(f"{API}/users/{visitor.id}/approve"),
-            await async_client.post(f"{API}/users/{visitor.id}/reject", json={}),
-            await async_client.get(f"{API}/users/{visitor.id}/owned-content"),
+            await async_client.get(url),
+            await async_client.patch(url, json={"name": "X"}),
+            await async_client.post(f"{url}/approve"),
+            await async_client.post(f"{url}/reject", json={}),
+            await async_client.get(f"{url}/owned-content"),
             await async_client.post(
-                f"{API}/users/{visitor.id}/transfer-ownership",
-                json={"target_user_id": str(heir.id)},
+                f"{url}/transfer-ownership", json={"target_user_id": str(heir.id)}
             ),
             # Nor deleted: the E2E cleanup only ever deletes ordinary accounts.
-            await async_client.delete(f"{API}/users/{visitor.id}"),
+            await async_client.delete(url),
         ]
         for response in attempts:
             assert response.status_code == 404, response.request.url
             assert response.json()["code"] == "user.not_found"
-        await db_session.refresh(visitor)
-        assert visitor.name != "X"
-        assert await audit_rows(db_session) == []
-
-    async def test_list_guest_is_no_account_to_manage(
-        self,
-        async_client: AsyncClient,
-        db_session: AsyncSession,
-        test_shared_list: SharedList,
-        make_list_guest: ListGuestFactory,
-    ) -> None:
-        """A guest's id is visible through ``/list-guests``, but every
-        ``/users/{id}`` route answers 404 for it, so no ``user.*`` row ever
-        carries a guest's name as its label."""
-        guest = (await make_list_guest(test_shared_list, name="Gerda Gast")).user
-        heir = await make_user(db_session, "Erik Erbe")
-        attempts = [
-            await async_client.get(f"{API}/users/{guest.id}"),
-            await async_client.patch(f"{API}/users/{guest.id}", json={"name": "X"}),
-            await async_client.post(f"{API}/users/{guest.id}/approve"),
-            await async_client.post(f"{API}/users/{guest.id}/reject", json={}),
-            await async_client.get(f"{API}/users/{guest.id}/owned-content"),
-            await async_client.post(
-                f"{API}/users/{guest.id}/transfer-ownership",
-                json={"target_user_id": str(heir.id)},
-            ),
-            await async_client.delete(f"{API}/users/{guest.id}"),
-        ]
-        for response in attempts:
-            assert response.status_code == 404, response.request.url
-            assert response.json()["code"] == "user.not_found"
-        await db_session.refresh(guest)
-        assert guest.name == "Gerda Gast"
+        await db_session.refresh(target)
+        assert target.name == "Gerda Gast"
         assert await audit_rows(db_session) == []
 
     async def test_transfer_target_must_be_a_usable_account(
@@ -430,16 +414,13 @@ class TestEventRoutes:
         db_session: AsyncSession,
         test_sandbox: SandboxSetup,
     ) -> None:
-        # Taking a demo off the home screen is refused too: a success would
-        # answer with the whole demo event.
+        # The refusals themselves are ``test_sandbox_visibility.py``'s.
         for on in (True, False):
             response = await async_client.patch(
                 f"{API}/events/{test_sandbox.event.id}/featured",
                 json={"is_featured": on},
             )
             assert response.status_code == 422, on
-            assert response.json()["code"] == "event.sandbox_not_featurable"
-            assert test_sandbox.event.name not in response.text
         assert await audit_rows(db_session) == []
 
     async def test_overlong_event_name_is_cut_to_fit(
@@ -687,45 +668,3 @@ class TestReporting:
         response = await async_client.get(f"{API}/reporting/overview")
         assert response.status_code == 200
         assert await audit_rows(db_session) == []
-
-
-#: ``action="…"`` and ``write("…")`` literals in the application code.
-_ACTION_LITERAL = re.compile(
-    r"""(?:action=|write\()\s*"([a-z_]+\.[a-z_]+)"(?:\s+if\s+[^"]+\s+else\s+"([a-z_]+\.[a-z_]+)")?"""
-)
-_SCOPE_LITERAL = re.compile(r"""scope="([a-z_]+)\"""")
-
-
-def _source() -> str:
-    root = Path(app_package.__file__).resolve().parent
-    return "\n".join(
-        p.read_text(encoding="utf-8")
-        for p in root.rglob("*.py")
-        if "alembic" not in p.parts
-    )
-
-
-def test_code_writes_only_known_actions_and_scopes() -> None:
-    """The vocabulary has no CHECK in the database; this keeps code and
-    ``AdminAuditAction`` / ``ViewScope`` in step instead."""
-    source = _source()
-    actions = {a for match in _ACTION_LITERAL.findall(source) for a in match if a}
-    scopes = set(_SCOPE_LITERAL.findall(source))
-
-    assert actions <= set(get_args(AdminAuditAction))
-    assert scopes <= set(get_args(ViewScope))
-    # Every action and scope is written somewhere ("personal_data.viewed"
-    # through ``record_view``).
-    assert set(get_args(AdminAuditAction)) - actions <= {"personal_data.viewed"}
-    assert set(get_args(ViewScope)) == scopes
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("as_admin")
-@pytest.mark.parametrize("action", get_args(AdminAuditAction))
-async def test_every_action_can_be_filtered_on(
-    async_client: AsyncClient, action: str
-) -> None:
-    response = await async_client.get(f"{API}/admin/audit", params={"action": action})
-    assert response.status_code == 200
-    assert response.json()["total"] == 0

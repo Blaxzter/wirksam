@@ -48,13 +48,17 @@ from app.schemas.admin import AdminEventFilter
 OWNER_CANDIDATE_LIMIT = 10
 
 
+def real_account() -> ColumnElement[bool]:
+    """The ``User`` row is a person's account: no sandbox visitor, no list guest."""
+    return and_(col(User.is_sandbox).is_(False), col(User.is_list_guest).is_(False))
+
+
 def active_account() -> ColumnElement[bool]:
     """The ``User`` row can act as an owner: active, approved, a real account."""
     return and_(
         col(User.is_active).is_(True),
         col(User.approval_status) == "approved",
-        col(User.is_list_guest).is_(False),
-        col(User.is_sandbox).is_(False),
+        real_account(),
     )
 
 
@@ -187,26 +191,12 @@ async def page(
 
 @dataclass(frozen=True, slots=True)
 class OwnerRow:
-    """One owner membership of an event, with what the table needs of the person."""
+    """One owner of an event, with what the table needs of the person."""
 
-    event_id: uuid.UUID
-    since: dt.datetime
     user_id: uuid.UUID
     name: str | None
-    is_active: bool
-    approval_status: str
-    is_list_guest: bool
-    is_sandbox: bool
-
-    @property
-    def active(self) -> bool:
-        """Whether this owner could act (the same test as ``active_account``)."""
-        return (
-            self.is_active
-            and self.approval_status == "approved"
-            and not self.is_list_guest
-            and not self.is_sandbox
-        )
+    #: Whether this owner could act (``active_account``).
+    active: bool
 
 
 async def owners(
@@ -218,13 +208,9 @@ async def owners(
     result = await db.execute(
         select(
             col(EventMembership.event_id),
-            col(EventMembership.created_at),
             col(User.id),
             col(User.name),
-            col(User.is_active),
-            col(User.approval_status),
-            col(User.is_list_guest),
-            col(User.is_sandbox),
+            active_account().label("active"),
         )
         .join(User, col(User.id) == col(EventMembership.user_id))
         .where(
@@ -234,19 +220,8 @@ async def owners(
         .order_by(col(EventMembership.created_at), col(User.id))
     )
     out: dict[uuid.UUID, list[OwnerRow]] = defaultdict(list)
-    for event_id, since, user_id, name, active, approval, guest, sandbox in result:
-        out[event_id].append(
-            OwnerRow(
-                event_id=event_id,
-                since=since,
-                user_id=user_id,
-                name=name,
-                is_active=active,
-                approval_status=approval,
-                is_list_guest=guest,
-                is_sandbox=sandbox,
-            )
-        )
+    for event_id, user_id, name, active in result:
+        out[event_id].append(OwnerRow(user_id=user_id, name=name, active=active))
     return out
 
 
@@ -378,8 +353,9 @@ class CandidateRow:
 
 async def owner_candidates(
     db: AsyncSession, *, event_id: uuid.UUID, q: str
-) -> list[CandidateRow]:
-    """Accounts that could own the event, by part of their name or address.
+) -> tuple[list[CandidateRow], int]:
+    """Accounts that could own the event, by part of their name or address,
+    and how many match in all. One query.
 
     Only real, active, approved accounts (no list guests, no sandbox
     visitors), with their role in this event if they have one.
@@ -391,6 +367,7 @@ async def owner_candidates(
             col(User.name),
             col(User.email),
             col(EventMembership.role),
+            func.count().over(),
         )
         .outerjoin(
             EventMembership,
@@ -406,10 +383,12 @@ async def owner_candidates(
         .order_by(col(User.name).asc().nulls_last(), col(User.id))
         .limit(OWNER_CANDIDATE_LIMIT)
     )
+    rows = result.all()
+    total = int(rows[0][4]) if rows else 0
     return [
         CandidateRow(user_id=user_id, name=name, email=email, event_role=role)
-        for user_id, name, email, role in result
-    ]
+        for user_id, name, email, role, _ in rows
+    ], total
 
 
 async def demote_other_owners(

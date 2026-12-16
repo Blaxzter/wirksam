@@ -20,6 +20,10 @@ from app.logic import clock
 from app.logic.admin import labels
 from app.schemas.admin import ActivityItem, ActivityKind, ActivityPage
 
+#: The most items a page shows of its last day. The rest of that day is
+#: skipped (``ActivityPage.truncated``): the next page starts the day before.
+DAY_CAP = 500
+
 
 def _local_day(ts: dt.datetime) -> dt.date:
     return clock.utc_to_wall_clock(ts, settings.EVENT_TIMEZONE).date()
@@ -72,25 +76,33 @@ async def feed(
     """A page of the feed, newest first, older than ``before``.
 
     With ``complete_days``, at least ``limit`` items (when there are that many)
-    and then the rest of the last item's local day, at most
-    ``crud_activity.PAGE_CAP``; ``next_before`` is that day's midnight, or
-    ``None`` when nothing older is left. Without it, the ``limit`` newest
-    items in one query and no ``next_before``.
+    and then the rest of the last item's local day, of which at most
+    ``DAY_CAP`` (``truncated`` says so); ``next_before`` is that day's
+    midnight, or ``None`` when nothing older is left. Without it, the
+    ``limit`` newest items and no ``next_before``. One query, and a second
+    only to ask whether a truncated day is the last.
     """
     cutoff = normalise_before(before)
     if not complete_days:
         rows = await crud_activity.newest(db, before=cutoff, limit=limit)
         return ActivityPage(items=[_item(r) for r in rows], next_before=None)
 
-    pivot = await crud_activity.pivot(db, before=cutoff, limit=limit)
-    if pivot is None:
-        rows = await crud_activity.newest(db, before=cutoff, limit=limit)
+    # The newer days hold fewer than ``limit`` items, so this is enough to see
+    # the last day whole up to its cap, and one item past it.
+    rows = await crud_activity.newest(db, before=cutoff, limit=limit + DAY_CAP)
+    if len(rows) < limit:
         return ActivityPage(items=[_item(r) for r in rows], next_before=None)
 
-    day_start = _day_start(pivot)
-    rows = await crud_activity.between(db, start=day_start, before=cutoff)
-    more = await crud_activity.any_before(db, before=day_start)
+    last_day = _local_day(rows[limit - 1].ts)
+    day_start = _day_start(rows[limit - 1].ts)
+    page = [r for r in rows if r.ts >= day_start]
+    newer = sum(1 for r in page if _local_day(r.ts) > last_day)
+    truncated = len(page) - newer > DAY_CAP
+    more = len(page) < len(rows) or (
+        truncated and await crud_activity.any_before(db, before=day_start)
+    )
     return ActivityPage(
-        items=[_item(r) for r in rows],
+        items=[_item(r) for r in page[: newer + DAY_CAP]],
         next_before=day_start if more else None,
+        truncated=truncated,
     )

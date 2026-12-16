@@ -22,10 +22,10 @@ class AuthSession(Base, table=True):
     would shadow the first in exactly the places that matter.
 
     Rotation revokes this row and inserts a successor that inherits the
-    device's ``created_at``, rather than swapping the hash in place. That costs
-    a row per refresh and buys the property this design exists for: after
-    rotation the spent digest still matches something, and what it matches is a
-    dead session. Revocation likewise stamps ``revoked_at`` and keeps the row,
+    device's ``created_at`` and ``family_id``, rather than swapping the hash in
+    place. That costs a row per refresh and buys the property this design
+    exists for: after rotation the spent digest still matches something, and
+    what it matches is a dead session. Revocation likewise stamps ``revoked_at`` and keeps the row,
     both so the Security settings list can still show the device and so that
     presenting an already-revoked token is distinguishable from presenting a
     token that never existed — the former is treated as theft and revokes every
@@ -78,15 +78,12 @@ class AuthSession(Base, table=True):
             "with the session (naive UTC)"
         ),
     )
-    # No foreign key: the link is only followed, never joined, and a missing
-    # successor simply ends the walk (``app/logic/admin/reauth.py``).
-    replaced_by_id: uuid.UUID | None = Field(
-        default=None,
-        sa_column=sa.Column(sa.Uuid, nullable=True),
+    family_id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        sa_column=sa.Column(sa.Uuid, nullable=False, index=True),
         description=(
-            "The successor row a refresh rotated this one into. Set only by "
-            "rotation, so a revoked row without it was ended for good (logout, "
-            "revocation, reuse detection, password change or reset)"
+            "The device: drawn at sign-in and copied by every rotation, so all "
+            "rows of one session share it and at most one of them is live"
         ),
     )
     user_agent: str | None = Field(

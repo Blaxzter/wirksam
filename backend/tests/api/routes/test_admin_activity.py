@@ -15,7 +15,8 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
-from app.logic.admin import audit
+from app.core.config import settings
+from app.logic.admin import activity, audit
 from app.models.booking import Booking
 from app.models.event import Event
 from app.models.event_membership import EventMembership
@@ -323,6 +324,52 @@ class TestFeed:
         aware = await _page(async_client, before="2026-11-22T01:00:00+01:00", limit=1)
         naive = await _page(async_client, before=BEFORE.isoformat(), limit=1)
         assert aware == naive
+
+    async def test_a_busy_last_day_is_cut_visibly(
+        self,
+        async_client: AsyncClient,
+        seeded: Seeded,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The cap counts the last day's items only, not the newer days'."""
+        monkeypatch.setattr(activity, "DAY_CAP", 2)
+        page = await _page(async_client, before=BEFORE.isoformat(), limit=3)
+        assert _kinds(page) == [
+            ("event.created", "2026-11-21T10:00:00"),
+            ("accounts.registered", "2026-11-21T09:00:00"),
+            ("shared_list.signups", "2026-11-20T15:00:00"),
+            ("help_request.created", "2026-11-20T12:00:00"),
+        ]
+        assert page["truncated"] is True
+        assert page["next_before"] == "2026-11-19T23:00:00"
+
+        whole = await _page(async_client, before=BEFORE.isoformat(), limit=1)
+        assert whole["truncated"] is False
+
+    async def test_hours_are_local_in_a_half_hour_zone(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """In Kolkata (UTC+5:30) local midnight is 18:30 UTC: an account made
+        just before it and two just after are two hours on two days."""
+        monkeypatch.setattr(settings, "EVENT_TIMEZONE", "Asia/Kolkata")
+        for minute in (10, 30, 50):
+            await make_user(
+                db_session, None, created_at=dt.datetime(2026, 9, 10, 18, minute)
+            )
+
+        first = await _page(async_client, before="2026-09-11T00:00:00", limit=1)
+        assert [(i["ts"], i["day"], i["count"]) for i in first["items"]] == [  # pyright: ignore[reportGeneralTypeIssues,reportUnknownVariableType]
+            ("2026-09-10T18:30:00", "2026-09-11", 2)
+        ]
+        assert first["next_before"] == "2026-09-10T18:30:00"
+
+        second = await _page(async_client, before="2026-09-10T18:30:00", limit=1)
+        assert [(i["ts"], i["day"], i["count"]) for i in second["items"]] == [  # pyright: ignore[reportGeneralTypeIssues,reportUnknownVariableType]
+            ("2026-09-10T17:30:00", "2026-09-10", 1)
+        ]
 
     async def test_sandbox_never_appears(
         self, async_client: AsyncClient, seeded: Seeded, test_sandbox: SandboxSetup

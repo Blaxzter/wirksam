@@ -27,7 +27,7 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
-from app.api.deps import AnyUser, CurrentUser, DBDep, current_session_id
+from app.api.deps import AnyUser, CurrentUser, DBDep, RequestSessionId
 from app.core.config import settings
 from app.core.errors import raise_problem
 from app.core.logger import get_logger
@@ -35,6 +35,7 @@ from app.core.rate_limit import (
     client_ip,
     forgot_password_limiter,
     login_limiter,
+    password_confirm_limiter,
     register_limiter,
     resend_verification_limiter,
     reset_password_limiter,
@@ -488,8 +489,8 @@ async def resend_verification(
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
     body: ChangePasswordRequest,
-    request: Request,
     current_user: CurrentUser,
+    session_id: RequestSessionId,
     session: DBDep,
 ) -> None:
     """Change the signed-in account's password and sign the other devices out.
@@ -507,11 +508,14 @@ async def change_password(
             code="sandbox.not_available",
             detail="Account settings are not part of the demo",
         )
+    # The same budget as a superadmin's re-authentication: both check the
+    # password behind an access token, so neither may be a guessing oracle.
+    await password_confirm_limiter.check(str(current_user.id))
     revoked = await service.change_password(
         session,
         user=current_user,
         data=body,
-        current_session_id=current_session_id(request),
+        current_session_id=session_id,
     )
     logger.info(
         f"Password changed for user {current_user.id}; "
@@ -521,8 +525,8 @@ async def change_password(
 
 @router.get("/sessions", response_model=list[AuthSessionRead])
 async def list_sessions(
-    request: Request,
     current_user: CurrentUser,
+    session_id: RequestSessionId,
     session: DBDep,
 ) -> list[AuthSessionRead]:
     """Every device currently signed in as this account, newest sign-in first.
@@ -531,9 +535,8 @@ async def list_sessions(
     it rather than inviting someone to sign themselves out and wonder why the
     page went blank.
     """
-    own_session_id = current_session_id(request)
     rows = await service.list_sessions(session, user=current_user)
-    return [_to_session_read(row, own_session_id) for row in rows]
+    return [_to_session_read(row, session_id) for row in rows]
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

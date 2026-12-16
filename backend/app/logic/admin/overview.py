@@ -11,6 +11,7 @@ import math
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.crud import admin_events as crud_admin_events
 from app.crud import admin_overview as crud_overview
 from app.crud.shift import wall_clocks
 from app.logic import clock
@@ -85,7 +86,7 @@ async def overview(db: AsyncSession, *, days: int) -> AdminOverview:
     accounts = await crud_overview.accounts(db, window)
     active_now, active_before = await crud_overview.active_accounts(db, window)
     bookings = await crud_overview.bookings(db, window)
-    events = await crud_overview.events(db, clocks)
+    events = await crud_admin_events.counts(db, clocks=clocks, q=None)
     sample = await crud_overview.events_without_owner_sample(db, clocks)
     mail_hits = await crud_overview.guest_mail_limit_hits(db, now=now)
     storage_count, storage_oldest = await crud_overview.storage_queue(db)
@@ -103,9 +104,9 @@ async def overview(db: AsyncSession, *, days: int) -> AdminOverview:
         needs_attention=accounts.pending > 0,
     )
     without_owner = EventsWithoutOwner(
-        count=events.without_owner,
+        count=events["no_owner"],
         sample=[EventRef(id=event_id, name=name) for event_id, name in sample],
-        needs_attention=events.without_owner > 0,
+        needs_attention=events["no_owner"] > 0,
     )
     limit = settings.GUEST_MAILS_PER_EVENT_PER_DAY
     mail_limit = [
@@ -149,8 +150,8 @@ async def overview(db: AsyncSession, *, days: int) -> AdminOverview:
                 current=accounts.new_current, previous=accounts.new_previous
             ),
             active_accounts=PeriodCount(current=active_now, previous=active_before),
-            events_running=events.running,
-            events_upcoming=events.upcoming,
+            events_running=events["running"],
+            events_upcoming=events["upcoming"],
             bookings=PeriodCount(current=bookings.current, previous=bookings.previous),
             list_signups=PeriodCount(
                 current=bookings.list_current, previous=bookings.list_previous

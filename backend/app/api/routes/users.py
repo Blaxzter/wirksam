@@ -189,7 +189,7 @@ async def list_users(
         details={
             "status_filter": status_filter,
             "has_query": bool(q),
-            "result_count": len(items),
+            "result_count": counts[status_filter],
         },
     )
     return UserListResponse(

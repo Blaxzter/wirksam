@@ -19,10 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import raise_problem
 from app.crud import admin_events as crud_admin_events
 from app.crud.event import event as crud_event
+from app.crud.event_join_request import event_join_request as crud_join_request
 from app.crud.event_membership import event_membership as crud_membership
-from app.crud.shift import wall_clocks
+from app.crud.shift import WallClocks, wall_clocks
 from app.crud.user import user as crud_user
-from app.logic import clock, event_deletion
+from app.logic import clock
 from app.logic.admin import audit, labels, reauth
 from app.models.event import Event
 from app.models.user import User
@@ -62,9 +63,14 @@ async def lock_event(db: AsyncSession, event_id: uuid.UUID) -> Event:
     return event
 
 
-def _time_status(event: Event) -> EventTimeStatus:
-    """Where the event stands on its own clock; the order of the table's rank."""
-    today = clock.wall_clock_now(event.timezone).date()
+def _time_status(event: Event, clocks: WallClocks | None) -> EventTimeStatus:
+    """Where the event stands on its own clock; the order of the table's rank.
+
+    ``clocks`` is the snapshot the list filtered and ordered by, so a row never
+    contradicts the chip it was found under.
+    """
+    now = clocks.get(event.timezone) if clocks is not None else None
+    today = (now or clock.wall_clock_now(event.timezone)).date()
     if event.start_date <= today <= event.end_date:
         return "running"
     if event.start_date > today:
@@ -99,7 +105,9 @@ def booked_percent(booked: int, total: int) -> int | None:
     return percent
 
 
-async def build_rows(db: AsyncSession, events: Sequence[Event]) -> list[AdminEventRow]:
+async def build_rows(
+    db: AsyncSession, events: Sequence[Event], *, clocks: WallClocks | None = None
+) -> list[AdminEventRow]:
     """The table rows for ``events``, in their order. Four queries for any number."""
     ids = [e.id for e in events]
     owners = await crud_admin_events.owners(db, ids)
@@ -118,7 +126,7 @@ async def build_rows(db: AsyncSession, events: Sequence[Event]) -> list[AdminEve
                 name=event.name,
                 is_featured=event.is_featured,
                 status=cast(EventStatus, event.status),
-                time_status=_time_status(event),
+                time_status=_time_status(event, clocks),
                 visibility=cast(EventVisibility, event.visibility),
                 start_date=event.start_date,
                 end_date=event.end_date,
@@ -158,7 +166,7 @@ async def list_events(
         db, clocks=clocks, event_filter=event_filter, q=q, skip=skip, limit=limit
     )
     return AdminEventListResponse(
-        items=await build_rows(db, events),
+        items=await build_rows(db, events, clocks=clocks),
         total=counts[event_filter],
         skip=skip,
         limit=limit,
@@ -180,7 +188,7 @@ async def owner_candidates(
     hits and never the search text.
     """
     event = await get_event(db, event_id)
-    rows = await crud_admin_events.owner_candidates(db, event_id=event.id, q=q)
+    rows, total = await crud_admin_events.owner_candidates(db, event_id=event.id, q=q)
     await audit.record_view(
         db,
         actor=admin,
@@ -189,7 +197,7 @@ async def owner_candidates(
         target_id=event.id,
         target_label=event.name,
         reason=reason,
-        details={"result_count": len(rows)},
+        details={"result_count": total},
     )
     return [
         OwnerCandidate(
@@ -261,6 +269,11 @@ async def assign_owner(
     await crud_admin_events.demote_other_owners(
         db, event_id=event.id, keep_user_id=target.id
     )
+    # As an accepted invitation does: a request left pending would still be
+    # listed for the event's admins to decide.
+    _ = await crud_join_request.delete_for_user(
+        db, user_id=target.id, event_id=event.id
+    )
     # Load-bearing: ``events.created_by_id`` is ON DELETE CASCADE. Left on the
     # old owner, deleting that account later would delete the event with it.
     event.created_by_id = target.id
@@ -311,8 +324,8 @@ async def delete_event_as_admin(
 ) -> None:
     """Delete an event, logged with a snapshot of what it was. Critical.
 
-    Flushes; the route commits right after, as the owner's delete does, so a
-    deferred constraint fails there and takes the audit row back with it.
+    The route commits right after, as the owner's delete does, so a deferred
+    constraint fails there and takes the audit row back with it.
     """
     event = await lock_event(db, event_id)
     # First, before any write: a wrong password commits its audit row.
@@ -336,7 +349,7 @@ async def delete_event_as_admin(
             "member_count": members.get(event.id, 0),
         },
     )
-    await event_deletion.delete_event(db, event)
+    await db.delete(event)
 
 
 async def set_featured(

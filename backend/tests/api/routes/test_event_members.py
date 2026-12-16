@@ -624,6 +624,46 @@ class TestJoinRequests:
             == "member"
         )
 
+    async def test_approving_keeps_the_role_of_someone_already_in(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_outsider_user: User,
+        as_event_admin: None,
+    ):
+        """A request left from before they got in must not demote an owner."""
+        from app.crud.event_join_request import (
+            event_join_request as crud_join_request,
+        )
+
+        request = await crud_join_request.upsert_pending(
+            db_session,
+            user_id=test_outsider_user.id,
+            event_id=test_event.id,
+            message=None,
+        )
+        _ = await crud_membership.upsert(
+            db_session,
+            user_id=test_outsider_user.id,
+            event_id=test_event.id,
+            role="owner",
+        )
+
+        r = await async_client.post(
+            f"/api/v1/events/{test_event.id}/join-requests/{request.id}/decide",
+            json={"approve": True, "role": "member"},
+        )
+
+        assert r.status_code == 200
+        assert r.json()["status"] == "approved"
+        assert (
+            await crud_membership.get_role(
+                db_session, user_id=test_outsider_user.id, event_id=test_event.id
+            )
+            == "owner"
+        )
+
     async def test_declining_grants_no_membership(
         self,
         async_client: AsyncClient,

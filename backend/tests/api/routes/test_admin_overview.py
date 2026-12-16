@@ -9,8 +9,8 @@ show up nowhere but in ``sandboxes_active``.
 
 import datetime as dt
 import json
-import math
 import uuid
+from typing import Any
 
 import pytest
 from httpx import AsyncClient
@@ -81,7 +81,6 @@ class TestOverview:
         test_task: Task,
         test_user: User,
         test_admin_user: User,
-        count_queries: CountQueries,
     ) -> None:
         sandbox: SandboxSetup = await make_sandbox(role="manager")
         # The fixture accounts (test_user, the admin, the event admin) are made
@@ -238,8 +237,7 @@ class TestOverview:
         db_session.add(stale)
         await db_session.flush()
 
-        with count_queries() as statements:
-            response = await async_client.get(f"{API}/overview", params={"days": 7})
+        response = await async_client.get(f"{API}/overview", params={"days": 7})
         assert response.status_code == 200, response.text
         body = response.json()
 
@@ -326,8 +324,56 @@ class TestOverview:
         assert str(sandbox.guest.id) not in raw
         assert "Gast Neu" not in raw
 
-        # A fixed number of statements, however much there is to count.
-        assert len(statements) == 14, statements
+    async def test_more_to_count_costs_no_more_statements(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+        count_queries: CountQueries,
+    ) -> None:
+        set_instant(monkeypatch, NOW)
+        monkeypatch.setattr(settings, "GUEST_MAILS_PER_EVENT_PER_DAY", 1)
+
+        async def seed(n: int) -> None:
+            """``n`` new accounts, each the suspended owner of an upcoming
+            event (so it has no usable owner) that is over its mail limit."""
+            for i in range(n):
+                owner = await make_user(
+                    db_session,
+                    f"Gesperrt {i}",
+                    active=False,
+                    created_at=NOW - dt.timedelta(days=1),
+                )
+                event = await make_event(
+                    db_session,
+                    f"Ohne Owner {uuid.uuid4().hex[:6]}",
+                    start=dt.date(2026, 12, 2),
+                    owner=owner,
+                )
+                db_session.add_all(
+                    _mail(event, kind="reminder", at=NOW - dt.timedelta(hours=1))
+                    for _ in range(2)
+                )
+            await db_session.flush()
+
+        async def attention() -> dict[str, Any]:
+            response = await async_client.get(f"{API}/overview")
+            assert response.status_code == 200, response.text
+            return response.json()["attention"]
+
+        await seed(1)
+        with count_queries() as few:
+            one = await attention()
+        await seed(2)
+        with count_queries() as many:
+            three = await attention()
+
+        assert len(one["events_without_owner"]["sample"]) == 1
+        assert len(one["guest_mail_limit"]) == 1
+        assert len(three["events_without_owner"]["sample"]) == 3
+        assert len(three["guest_mail_limit"]) == 3
+        assert few
+        assert len(many) == len(few)
 
     async def test_fresh_storage_queue_needs_no_attention(
         self,
@@ -361,7 +407,6 @@ class TestOverview:
     ) -> None:
         monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
         monkeypatch.setattr(settings, "SANDBOX_MAX_ACTIVE", 1)
-        assert math.ceil(0.8 * 1) == 1
 
         sandbox = (await async_client.get(f"{API}/overview")).json()["attention"][
             "sandbox"

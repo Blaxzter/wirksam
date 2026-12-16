@@ -17,6 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.crud.admin_events import OWNER_CANDIDATE_LIMIT
+from app.crud.event_join_request import event_join_request as crud_join_request
 from app.logic.notifications import triggers
 from app.models.booking import Booking
 from app.models.event import Event
@@ -401,7 +403,8 @@ class TestEventRow:
         with count_queries() as many:
             assert len((await _list(async_client))["items"]) == 25  # pyright: ignore[reportArgumentType]
 
-        assert len(few) == len(many) == 7
+        assert few
+        assert len(many) == len(few)
 
 
 @pytest.mark.asyncio
@@ -461,6 +464,22 @@ class TestOwnerCandidates:
         )
         assert again.status_code == 200
         assert len(await audit_rows(db_session, "personal_data.viewed")) == 1
+
+    async def test_result_count_is_every_match(
+        self, async_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        event = await make_event(db_session, "Viele")
+        for n in range(OWNER_CANDIDATE_LIMIT + 2):
+            await make_user(db_session, f"Viel Treffer{n:02d}")
+
+        response = await async_client.get(
+            f"{API}/events/{event.id}/owner-candidates", params={"q": "treffer"}
+        )
+
+        assert response.status_code == 200, response.text
+        assert len(response.json()) == OWNER_CANDIDATE_LIMIT
+        [view] = await audit_rows(db_session, "personal_data.viewed")
+        assert view.details["result_count"] == OWNER_CANDIDATE_LIMIT + 2
 
     async def test_query_too_short(
         self, async_client: AsyncClient, db_session: AsyncSession
@@ -646,6 +665,29 @@ class TestAssignOwner:
         assert await role_of(db_session, event, target) == "owner"
         [entry] = await audit_rows(db_session)
         assert entry.details["target_previous_role"] is None
+
+    async def test_pending_join_request_goes(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        two_owners: tuple[Event, User, User],
+    ) -> None:
+        """Left pending, an event admin could approve it and demote the owner."""
+        event, _first, _second = two_owners
+        target = await make_user(db_session, "Jana Anfrage")
+        _ = await crud_join_request.upsert_pending(
+            db_session, user_id=target.id, event_id=event.id, message=None
+        )
+
+        response = await _assign(async_client, event, target)
+
+        assert response.status_code == 200, response.text
+        assert (
+            await crud_join_request.get(
+                db_session, user_id=target.id, event_id=event.id
+            )
+            is None
+        )
 
     async def test_event_without_any_owner(
         self, async_client: AsyncClient, db_session: AsyncSession

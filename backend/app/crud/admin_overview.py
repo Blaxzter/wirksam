@@ -1,10 +1,11 @@
 """The aggregate reads behind the superadmin overview.
 
 A fixed number of queries, each one aggregate: accounts, active accounts,
-bookings and list sign-ups, events, the guest-mail ceiling, the storage queue
-and new accounts per week. Sandbox data and list guests are left out of every
-number (a sandbox's list guests are not ``is_sandbox``, so bookings are also
-filtered through their task).
+bookings and list sign-ups, events without an owner, the guest-mail ceiling,
+the storage queue and new accounts per week (the event counts are the events
+table's, ``crud.admin_events.counts``). Sandbox data and list guests are left
+out of every number (a sandbox's list guests are not ``is_sandbox``, so
+bookings are also filtered through their task).
 
 The windows: the current period is ``[now - d, now)``, the previous one
 ``[now - 2d, now - d)``.
@@ -20,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
 from app.core.config import settings
-from app.crud.admin_events import no_owner_cond, time_conditions
+from app.crud.admin_events import no_owner_cond, real_account, time_conditions
 from app.crud.shift import WallClocks
 from app.models.auth_session import AuthSession
 from app.models.booking import Booking
@@ -49,16 +50,12 @@ class Window:
         return cls(now=now, start=now - span, previous_start=now - 2 * span)
 
 
-def _real_accounts() -> list[sa.ColumnElement[bool]]:
-    return [col(User.is_sandbox).is_(False), col(User.is_list_guest).is_(False)]
-
-
 async def pending_registrations(db: AsyncSession) -> int:
     """Registrations waiting for approval: the admin badge. One query."""
     total = await db.scalar(
         select(func.count())
         .select_from(User)
-        .where(col(User.approval_status) == "pending", *_real_accounts())
+        .where(col(User.approval_status) == "pending", real_account())
     )
     return int(total or 0)
 
@@ -92,7 +89,7 @@ async def accounts(db: AsyncSession, window: Window) -> AccountStats:
                 func.min(created).filter(pending),
             )
             .select_from(User)
-            .where(*_real_accounts())
+            .where(real_account())
         )
     ).one()
     return AccountStats(
@@ -124,7 +121,7 @@ async def active_accounts(db: AsyncSession, window: Window) -> tuple[int, int]:
             .select_from(AuthSession)
             .join(
                 User,
-                and_(col(User.id) == user_id, *_real_accounts()),
+                and_(col(User.id) == user_id, real_account()),
             )
             .where(act >= window.previous_start)
         )
@@ -175,35 +172,6 @@ async def bookings(db: AsyncSession, window: Window) -> BookingStats:
         previous=int(row[1]),
         list_current=int(row[2]),
         list_previous=int(row[3]),
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class EventStats:
-    running: int
-    upcoming: int
-    without_owner: int
-
-
-async def events(db: AsyncSession, clocks: WallClocks) -> EventStats:
-    """Events running, coming, and not over without a usable owner. One query.
-
-    Every status counts; each event is judged on its own clock.
-    """
-    conds = time_conditions(clocks)
-    row = (
-        await db.execute(
-            select(
-                func.count().filter(conds.running),
-                func.count().filter(conds.upcoming),
-                func.count().filter(and_(no_owner_cond(), ~conds.past)),
-            )
-            .select_from(Event)
-            .where(col(Event.is_sandbox).is_(False))
-        )
-    ).one()
-    return EventStats(
-        running=int(row[0]), upcoming=int(row[1]), without_owner=int(row[2])
     )
 
 
@@ -277,9 +245,7 @@ async def weekly_signups(
     # Bucketed in a subquery, so the outer GROUP BY names a column rather than
     # repeating an expression with a bound zone in it.
     inner = (
-        select(week)
-        .where(col(User.created_at) >= start_utc, *_real_accounts())
-        .subquery()
+        select(week).where(col(User.created_at) >= start_utc, real_account()).subquery()
     )
     result = await db.execute(select(inner.c.wk, func.count()).group_by(inner.c.wk))
     return {wk: int(n) for wk, n in result}

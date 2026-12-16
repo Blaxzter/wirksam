@@ -9,7 +9,7 @@ import * as z from 'zod'
 export const zActivityItem = z
   .object({
     ts: z.iso.datetime().register(z.globalRegistry, {
-      description: 'Exact time, or the start of the hour for an aggregate',
+      description: 'Exact time, or the start of the local hour for an aggregate',
     }),
     day: z.iso.date().register(z.globalRegistry, {
       description: 'Local date in EVENT_TIMEZONE',
@@ -44,6 +44,14 @@ export const zActivityPage = z
   .object({
     items: z.array(zActivityItem),
     next_before: z.iso.datetime().nullish(),
+    truncated: z
+      .boolean()
+      .register(z.globalRegistry, {
+        description:
+          "The page's last day had more items than one page holds per day: its oldest are left out, and the next page starts the day before",
+      })
+      .optional()
+      .default(false),
   })
   .register(z.globalRegistry, {
     description: 'Whole days of the feed, newest first.',

@@ -29,7 +29,7 @@ from app.crud.task_manager import task_manager as crud_task_manager
 from app.crud.user import user as crud_user
 from app.crud.user_availability import user_availability as crud_availability
 from app.crud.venue_map import venue_map as crud_venue_map
-from app.logic import clock, event_deletion, vouchers
+from app.logic import clock, vouchers
 from app.logic.admin import audit, labels
 from app.logic.admin import events as admin_events
 from app.logic.availability import staffing_needs
@@ -1323,7 +1323,9 @@ async def delete_event(
                 "end_date": db_event.end_date.isoformat(),
             },
         )
-    await event_deletion.delete_event(session, db_event)
+    # Tasks stay with ``event_id`` NULL, voucher rows cascade away and files
+    # are queued by trigger (docs/ADMIN.md, "Deleting an event").
+    await session.delete(db_event)
     # Committed in the route, so a deferred constraint (``tasks.location_id``)
     # fails right here.
     await session.commit()
@@ -2074,7 +2076,11 @@ async def decide_join_request(
         approve=body.approve,
         decided_by_id=current_user.id,
     )
-    if body.approve:
+    # Someone who got in another way meanwhile keeps their role: a stale
+    # request must not demote an owner the superadmin assigned.
+    if body.approve and not await crud_membership.get_role(
+        session, user_id=decided.user_id, event_id=event_id
+    ):
         await crud_membership.upsert(
             session,
             user_id=decided.user_id,

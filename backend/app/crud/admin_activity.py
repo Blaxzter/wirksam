@@ -2,7 +2,8 @@
 # Labelled column-level selects in a UNION produce types basedpyright cannot resolve.
 """The platform feed: what happened lately, rebuilt from the tables themselves.
 
-One ``UNION ALL`` over five sources, each shaped to the same columns:
+One ``UNION ALL`` over five sources, each shaped to the same columns
+(``_COLUMNS``; a branch names only those it has):
 
 * ``event.created``: one row per event (the actor is its *current* owner,
   ``events.created_by_id``, which moves with ownership);
@@ -15,15 +16,18 @@ One ``UNION ALL`` over five sources, each shaped to the same columns:
   membership made together with the event (its creator's), by time rather
   than by today's role, so a later change of owner rewrites no past item.
 
-Sandbox data appears nowhere (excluded through the event, since a sandbox's
-list guests are not ``is_sandbox``), and list guests only as numbers.
-What cannot be rebuilt (publishing, cloning, sandbox starts, deletions,
-approvals) is not here; see docs/ADMIN.md.
+An hour is a local one (``EVENT_TIMEZONE``), so in a zone a half hour off UTC
+no hour straddles the local midnight the feed pages by. Sandbox data appears
+nowhere (excluded through the event, since a sandbox's list guests are not
+``is_sandbox``), and list guests only as numbers. What cannot be rebuilt
+(publishing, cloning, sandbox starts, deletions, approvals) is not here; see
+docs/ADMIN.md.
 """
 
 import datetime as dt
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import (
@@ -41,6 +45,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped
 from sqlmodel import col
 
+from app.core.config import settings
+from app.crud.admin_events import real_account
 from app.models.booking import Booking
 from app.models.event import Event
 from app.models.event_membership import EventMembership
@@ -48,9 +54,6 @@ from app.models.help_request import HelpRequest, HelpRequestRecipient
 from app.models.shared_list import SharedList
 from app.models.task import Task
 from app.models.user import User
-
-#: The most rows one page returns, however busy its days were.
-PAGE_CAP = 500
 
 #: A membership made this close to its event's creation is the creator's,
 #: made in the same request, and no join. Told apart by time because the role
@@ -76,42 +79,66 @@ class FeedRow:
     guest_n: int | None
 
 
+#: The feed's columns in ``UNION`` order, each with the type its NULL takes in
+#: a branch that lacks it. The names are ``FeedRow``'s.
+_COLUMNS: dict[str, sa.types.TypeEngine[Any]] = {
+    "ts": sa.DateTime(),
+    "kind": sa.String(),
+    "event_id": sa.Uuid(),
+    "event_name": sa.String(),
+    "shared_list_id": sa.Uuid(),
+    "list_title": sa.String(),
+    "task_name": sa.String(),
+    "actor_id": sa.Uuid(),
+    "actor_name": sa.String(),
+    "n": sa.Integer(),
+    "pending_n": sa.Integer(),
+    "guest_n": sa.Integer(),
+}
+
+
+def _branch(kind: str, **given: ColumnElement[Any] | Mapped[Any]) -> sa.Select[Any]:
+    """One source of the feed: ``given`` by name, a typed NULL for the rest."""
+    unknown = given.keys() - _COLUMNS.keys()
+    if unknown:
+        raise ValueError(f"not a feed column: {sorted(unknown)}")
+    given["kind"] = literal(kind, sa.String)
+    return select(
+        *(
+            given[name].label(name)
+            if name in given
+            else sa.cast(sa.null(), type_).label(name)
+            for name, type_ in _COLUMNS.items()
+        )
+    )
+
+
 def _hour(
     column: ColumnElement[dt.datetime] | Mapped[dt.datetime],
 ) -> ColumnElement[dt.datetime]:
-    # A literal, not a bound parameter: the same expression goes into GROUP BY,
-    # and two placeholders would not count as the same expression there.
-    return func.date_trunc(literal_column("'hour'"), column)
-
-
-def _null_uuid() -> ColumnElement[uuid.UUID]:
-    return sa.cast(sa.null(), sa.Uuid)
-
-
-def _null_str() -> ColumnElement[str]:
-    return sa.cast(sa.null(), sa.String)
-
-
-def _null_int() -> ColumnElement[int]:
-    return sa.cast(sa.null(), sa.Integer)
+    """The start of the local hour (``EVENT_TIMEZONE``) a naive UTC time falls
+    in, as naive UTC."""
+    # Literals, not bound parameters: the same expression goes into GROUP BY,
+    # and two placeholders would not count as the same expression there. The
+    # zone is a validated IANA name (``config.parse_timezone``).
+    utc = literal_column("'UTC'")
+    zone = literal_column(f"'{settings.EVENT_TIMEZONE}'")
+    local = func.timezone(zone, func.timezone(utc, column))
+    return func.timezone(
+        utc, func.timezone(zone, func.date_trunc(literal_column("'hour'"), local))
+    )
 
 
 def feed_subquery() -> Subquery:
     """Every feed item, sandbox and personal data left out, as one subquery."""
     events_created = (
-        select(
-            col(Event.created_at).label("ts"),
-            literal("event.created", sa.String).label("kind"),
-            col(Event.id).label("event_id"),
-            col(Event.name).label("event_name"),
-            _null_uuid().label("shared_list_id"),
-            _null_str().label("list_title"),
-            _null_str().label("task_name"),
-            col(Event.created_by_id).label("actor_id"),
-            col(User.name).label("actor_name"),
-            _null_int().label("n"),
-            _null_int().label("pending_n"),
-            _null_int().label("guest_n"),
+        _branch(
+            "event.created",
+            ts=col(Event.created_at),
+            event_id=col(Event.id),
+            event_name=col(Event.name),
+            actor_id=col(Event.created_by_id),
+            actor_name=col(User.name),
         )
         .select_from(Event)
         .outerjoin(User, col(User.id) == col(Event.created_by_id))
@@ -120,44 +147,31 @@ def feed_subquery() -> Subquery:
 
     account_hour = _hour(col(User.created_at))
     accounts = (
-        select(
-            account_hour.label("ts"),
-            literal("accounts.registered", sa.String).label("kind"),
-            _null_uuid().label("event_id"),
-            _null_str().label("event_name"),
-            _null_uuid().label("shared_list_id"),
-            _null_str().label("list_title"),
-            _null_str().label("task_name"),
-            _null_uuid().label("actor_id"),
-            _null_str().label("actor_name"),
-            sa.cast(func.count(), sa.Integer).label("n"),
-            sa.cast(
+        _branch(
+            "accounts.registered",
+            ts=account_hour,
+            n=sa.cast(func.count(), sa.Integer),
+            pending_n=sa.cast(
                 func.count().filter(col(User.approval_status) == "pending"),
                 sa.Integer,
-            ).label("pending_n"),
-            _null_int().label("guest_n"),
+            ),
         )
-        .where(col(User.is_sandbox).is_(False), col(User.is_list_guest).is_(False))
+        .select_from(User)
+        .where(real_account())
         .group_by(account_hour)
     )
 
     signup_hour = _hour(col(Booking.created_at))
     signups = (
-        select(
-            signup_hour.label("ts"),
-            literal("shared_list.signups", sa.String).label("kind"),
-            col(Event.id).label("event_id"),
-            col(Event.name).label("event_name"),
-            col(SharedList.id).label("shared_list_id"),
-            col(SharedList.title).label("list_title"),
-            _null_str().label("task_name"),
-            _null_uuid().label("actor_id"),
-            _null_str().label("actor_name"),
-            sa.cast(func.count(), sa.Integer).label("n"),
-            _null_int().label("pending_n"),
-            sa.cast(func.count().filter(col(User.is_list_guest)), sa.Integer).label(
-                "guest_n"
-            ),
+        _branch(
+            "shared_list.signups",
+            ts=signup_hour,
+            event_id=col(Event.id),
+            event_name=col(Event.name),
+            shared_list_id=col(SharedList.id),
+            list_title=col(SharedList.title),
+            n=sa.cast(func.count(), sa.Integer),
+            guest_n=sa.cast(func.count().filter(col(User.is_list_guest)), sa.Integer),
         )
         .select_from(Booking)
         .join(SharedList, col(SharedList.id) == col(Booking.shared_list_id))
@@ -186,19 +200,13 @@ def feed_subquery() -> Subquery:
         .scalar_subquery()
     )
     help_calls = (
-        select(
-            col(HelpRequest.created_at).label("ts"),
-            literal("help_request.created", sa.String).label("kind"),
-            col(Event.id).label("event_id"),
-            col(Event.name).label("event_name"),
-            _null_uuid().label("shared_list_id"),
-            _null_str().label("list_title"),
-            col(Task.name).label("task_name"),
-            _null_uuid().label("actor_id"),
-            _null_str().label("actor_name"),
-            sa.cast(recipients, sa.Integer).label("n"),
-            _null_int().label("pending_n"),
-            _null_int().label("guest_n"),
+        _branch(
+            "help_request.created",
+            ts=col(HelpRequest.created_at),
+            event_id=col(Event.id),
+            event_name=col(Event.name),
+            task_name=col(Task.name),
+            n=sa.cast(recipients, sa.Integer),
         )
         .select_from(HelpRequest)
         .join(
@@ -213,19 +221,12 @@ def feed_subquery() -> Subquery:
 
     join_hour = _hour(col(EventMembership.created_at))
     members = (
-        select(
-            join_hour.label("ts"),
-            literal("event.members_joined", sa.String).label("kind"),
-            col(Event.id).label("event_id"),
-            col(Event.name).label("event_name"),
-            _null_uuid().label("shared_list_id"),
-            _null_str().label("list_title"),
-            _null_str().label("task_name"),
-            _null_uuid().label("actor_id"),
-            _null_str().label("actor_name"),
-            sa.cast(func.count(), sa.Integer).label("n"),
-            _null_int().label("pending_n"),
-            _null_int().label("guest_n"),
+        _branch(
+            "event.members_joined",
+            ts=join_hour,
+            event_id=col(Event.id),
+            event_name=col(Event.name),
+            n=sa.cast(func.count(), sa.Integer),
         )
         .select_from(EventMembership)
         .join(
@@ -237,11 +238,7 @@ def feed_subquery() -> Subquery:
         )
         .join(
             User,
-            and_(
-                col(User.id) == col(EventMembership.user_id),
-                col(User.is_list_guest).is_(False),
-                col(User.is_sandbox).is_(False),
-            ),
+            and_(col(User.id) == col(EventMembership.user_id), real_account()),
         )
         .where(
             sa.not_(
@@ -259,59 +256,25 @@ def feed_subquery() -> Subquery:
     )
 
 
-def _rows(result: sa.Result[tuple[object, ...]]) -> list[FeedRow]:
-    return [FeedRow(*row) for row in result.all()]  # pyright: ignore[reportArgumentType]
-
-
-def _newest_first(feed: Subquery) -> tuple[ColumnElement[object], ...]:
-    # The kind and ids break ties, so a page boundary is the same on every call.
-    return (
-        feed.c.ts.desc(),
-        feed.c.kind,
-        feed.c.event_id.asc().nulls_last(),
-        feed.c.shared_list_id.asc().nulls_last(),
-    )
-
-
 async def newest(db: AsyncSession, *, before: dt.datetime, limit: int) -> list[FeedRow]:
-    """The ``limit`` newest items before ``before``. One query."""
+    """The ``limit`` newest items before ``before``, newest first. One query.
+
+    The kind and ids break ties, so a cut through items of one time is the
+    same on every call.
+    """
     feed = feed_subquery()
     result = await db.execute(
         select(feed)
         .where(feed.c.ts < before)
-        .order_by(*_newest_first(feed))
+        .order_by(
+            feed.c.ts.desc(),
+            feed.c.kind,
+            feed.c.event_id.asc().nulls_last(),
+            feed.c.shared_list_id.asc().nulls_last(),
+        )
         .limit(limit)
     )
-    return _rows(result)
-
-
-async def pivot(
-    db: AsyncSession, *, before: dt.datetime, limit: int
-) -> dt.datetime | None:
-    """The time of the ``limit``-th newest item before ``before``, if there are
-    that many. One query."""
-    feed = feed_subquery()
-    return await db.scalar(
-        select(feed.c.ts)
-        .where(feed.c.ts < before)
-        .order_by(feed.c.ts.desc())
-        .offset(limit - 1)
-        .limit(1)
-    )
-
-
-async def between(
-    db: AsyncSession, *, start: dt.datetime, before: dt.datetime
-) -> list[FeedRow]:
-    """Every item in ``[start, before)``, newest first, at most ``PAGE_CAP``."""
-    feed = feed_subquery()
-    result = await db.execute(
-        select(feed)
-        .where(feed.c.ts >= start, feed.c.ts < before)
-        .order_by(*_newest_first(feed))
-        .limit(PAGE_CAP)
-    )
-    return _rows(result)
+    return [FeedRow(**row) for row in result.mappings()]
 
 
 async def any_before(db: AsyncSession, *, before: dt.datetime) -> bool:

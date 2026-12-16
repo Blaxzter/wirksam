@@ -16,7 +16,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.rate_limit import admin_reauth_limiter
+from app.core.rate_limit import password_confirm_limiter
 from app.logic.auth import tokens
 from app.models.auth_session import AuthSession
 from app.models.event import Event
@@ -97,15 +97,28 @@ class TestReauth:
         self,
         unauthenticated_client: AsyncClient,
         db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
         auth_headers: AuthHeadersFactory,
         test_admin_user: User,
     ) -> None:
         issued = await _open_session(db_session, test_admin_user)
         headers = auth_headers(test_admin_user, session_id=issued.session.id)
+        # In production the 403 rolls the request back, and only the commit
+        # in ``reauthenticate`` keeps the row; the test ``get_db`` override
+        # never rolls back, so the commit itself is what is checked.
+        committed: list[list[str]] = []
+        real_commit = db_session.commit
+
+        async def commit() -> None:
+            committed.append([r.action for r in await audit_rows(db_session)])
+            await real_commit()
+
+        monkeypatch.setattr(db_session, "commit", commit)
 
         response = await _reauth(unauthenticated_client, headers, password="falsch")
 
         assert response.status_code == 403
+        assert committed == [["reauth.failed"]]
         assert response.json()["code"] == "admin.password_incorrect"
         await db_session.refresh(issued.session)
         assert issued.session.reauthenticated_at is None
@@ -246,6 +259,63 @@ class TestReauth:
             )
         ).status_code == 204
 
+    async def test_grace_survives_many_rotations(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        auth_headers: AuthHeadersFactory,
+        test_admin_user: User,
+    ) -> None:
+        """Every new tab and reload rotates the cookie; an older tab's token
+        still names the row it was minted with, however many came after."""
+        issued = await _open_session(db_session, test_admin_user)
+        old_headers = auth_headers(test_admin_user, session_id=issued.session.id)
+        assert (await _reauth(unauthenticated_client, old_headers)).status_code == 200
+
+        latest = issued
+        for _ in range(8):
+            latest = await tokens.rotate_refresh_session(
+                db_session, raw_token=latest.raw_token
+            )
+
+        until = (NOW + dt.timedelta(minutes=10)).isoformat()
+        for headers in (
+            old_headers,
+            auth_headers(test_admin_user, session_id=latest.session.id),
+        ):
+            status = await unauthenticated_client.get(f"{API}/reauth", headers=headers)
+            assert status.json() == {"valid_until": until}
+            event = await make_event(db_session, "Viele Tabs")
+            response = await _delete(unauthenticated_client, event, headers)
+            assert response.status_code == 204, response.text
+
+    async def test_confirming_through_a_rotated_away_row_stamps_the_live_one(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        auth_headers: AuthHeadersFactory,
+        test_admin_user: User,
+    ) -> None:
+        """A refresh that lands just before the confirmation must not lose it:
+        the stamp goes on the row that is live now, which the next rotation
+        carries on, not on the spent row the token names."""
+        issued = await _open_session(db_session, test_admin_user)
+        old_headers = auth_headers(test_admin_user, session_id=issued.session.id)
+        rotated = await tokens.rotate_refresh_session(
+            db_session, raw_token=issued.raw_token
+        )
+
+        assert (await _reauth(unauthenticated_client, old_headers)).status_code == 200
+
+        await db_session.refresh(issued.session)
+        await db_session.refresh(rotated.session)
+        assert issued.session.reauthenticated_at is None
+        assert rotated.session.reauthenticated_at == NOW
+        again = await tokens.rotate_refresh_session(
+            db_session, raw_token=rotated.raw_token
+        )
+        assert again.session.reauthenticated_at == NOW
+
     async def test_signing_out_ends_the_grace(
         self,
         unauthenticated_client: AsyncClient,
@@ -365,9 +435,9 @@ class TestReauth:
 def rate_limited(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """The limiter counting for real, from an empty bucket, and emptied after."""
     monkeypatch.setattr(settings, "TESTING", False)
-    admin_reauth_limiter.reset()
+    password_confirm_limiter.reset()
     yield
-    admin_reauth_limiter.reset()
+    password_confirm_limiter.reset()
 
 
 @pytest.mark.asyncio

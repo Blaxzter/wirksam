@@ -97,8 +97,8 @@ old digest still matches something, and what it matches is a dead session.
 4. **Live** → revoke, mint, hand back. The successor inherits the original
    `created_at` so the Security settings list keeps showing when the device
    actually signed in, and `reauthenticated_at`, so a superadmin's password
-   confirmation outlives the refresh (see [Re-authentication](#re-authentication)).
-   The spent row records its successor in `replaced_by_id`.
+   confirmation outlives the refresh (see [Re-authentication](#re-authentication)),
+   and `family_id`, which names the device across all its rows.
 
 The expiry window slides: each rotation gets the full 30 days again, so a weekly
 user stays signed in indefinitely while an abandoned session dies thirty days
@@ -167,7 +167,9 @@ Flow notes:
   add a session after the takeover had listed the ones to revoke. A refresh
   also refuses a session minted at or before `users.sessions_revoked_at`.
 - `POST /auth/change-password` revokes every session **except the caller's own**
-  — being signed out of the tab you just used reads as a bug.
+  — being signed out of the tab you just used reads as a bug. Its password
+  check is rate-limited per account (`password_confirm`), so a stolen access
+  token is no password oracle.
 - `POST /auth/verify-email` is unauthenticated on purpose: the link is routinely
   opened in a different browser from the one that registered.
 
@@ -250,9 +252,9 @@ carries no code at all.
   `user_agent` / `ip_address` as display labels for the Security settings card.
   Those two are self-reported and are **never** an authentication signal.
   `reauthenticated_at` (naive UTC, nullable) is when a superadmin last
-  confirmed their password on this device, and `replaced_by_id` (no foreign
-  key) is the row a refresh rotated this one into. Only rotation sets it; see
-  [Re-authentication](#re-authentication).
+  confirmed their password on this device, and `family_id` (indexed) is the
+  device: drawn at sign-in and copied by every rotation, so at most one row of
+  a family is live; see [Re-authentication](#re-authentication).
 - **`user_tokens`** — one row per outstanding verification or reset link:
   `purpose`, `token_hash`, `expires_at`, `consumed_at`.
 
@@ -301,7 +303,7 @@ to make online guessing and inbox flooding pointless, not to be exact.
 | `forgot_password` | 5 / hour | `<ip>\|<email>` |
 | `reset_password` | 10 / hour | `<ip>` |
 | `resend_verification` | 3 / hour | `<user id>` |
-| `admin_reauth` | 5 / 15 min | `<user id>` |
+| `password_confirm` | 5 / 15 min | `<user id>` |
 
 Login is keyed on IP *and* address together on purpose: keying on the IP alone
 would let one household's shared connection lock out everybody behind it, and
@@ -597,17 +599,17 @@ A superadmin confirms their password again before a critical action on
   It holds for 10 minutes, on that device only, and ends with the session. An
   access token of another session gets no grace.
 - `rotate_refresh_session` copies it to the successor row, or the grace would
-  end at the next refresh, and links the spent row to it (`replaced_by_id`).
-  The grace is read from the device's live row, found by following that link
-  from the row the token names. A row revoked any other way has no link, so
-  logout, ending a session, a password change or reset and reuse detection end
-  the grace even for an access token that is still good.
+  end at the next refresh. The grace is read from the device's live row, the
+  unrevoked one sharing `family_id` with the row the token names. Logout,
+  ending a session, a password change or reset and reuse detection revoke it,
+  so they end the grace even for an access token that is still good.
 - A wrong password is `403 admin.password_incorrect`, not
   `auth.invalid_credentials`, which is worded for sign-in. The failed attempt
   is written to the audit log and committed before the error is raised.
   No confirmation yet is `403 admin.reauth_required`. Neither is a 401, so the
   client does not try to refresh its token.
-- Every attempt counts against `admin_reauth` in the table above.
+- Every attempt counts against `password_confirm` in the table above, shared
+  with `POST /auth/change-password`.
 - Under the E2E bypass there is no session, so nothing is stamped and every
   critical call has to carry the password.
 

@@ -82,7 +82,8 @@ class ActivityItem(BaseModel):
     """One line of the platform feed: a single thing, or a count per hour."""
 
     ts: dt.datetime = Field(
-        ..., description="Exact time, or the start of the hour for an aggregate"
+        ...,
+        description="Exact time, or the start of the local hour for an aggregate",
     )
     day: dt.date = Field(..., description="Local date in EVENT_TIMEZONE")
     kind: ActivityKind
@@ -118,6 +119,13 @@ class ActivityPage(BaseModel):
     next_before: dt.datetime | None = Field(
         default=None,
         description="Pass as ``before`` for the next page; null on the last",
+    )
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "The page's last day had more items than one page holds per day: "
+            "its oldest are left out, and the next page starts the day before"
+        ),
     )
 
 

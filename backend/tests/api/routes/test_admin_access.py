@@ -2,8 +2,8 @@
 
 The list of routes is read from the app itself, so a route added later is
 covered without touching this file: it must refuse an anonymous caller (401),
-an ordinary account (403) and a suspended one (403), with real tokens and the
-real dependency chain (``unauthenticated_client``), and it must carry the
+an ordinary account (403) and an admin-role account that is suspended or still
+pending (403 for that reason), with real tokens and the real dependency chain (``unauthenticated_client``), and it must carry the
 router-level ``require_superuser`` that the test overrides key on.
 """
 
@@ -13,11 +13,13 @@ import uuid
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import deps
 from app.core.config import settings
 from app.main import app as fastapi_app
 from app.models.user import User
+from tests.fixtures.admin import make_user
 from tests.fixtures.auth import AuthHeadersFactory
 
 ADMIN_PREFIX = f"{settings.API_V1_STR}/admin"
@@ -42,7 +44,6 @@ def _fill(path: str) -> str:
 
 
 def test_admin_routes_are_collected() -> None:
-    assert ADMIN_ROUTES
     # The eleven endpoints of the spec, so a route lost in a refactor shows up.
     assert len(ADMIN_ROUTES) >= 11
 
@@ -76,15 +77,29 @@ class TestAdminAccess:
         )
         assert response.status_code == 403
 
-    async def test_suspended_account_is_refused(
+    async def test_unusable_admin_is_refused(
         self,
         unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
         auth_headers: AuthHeadersFactory,
-        test_inactive_user: User,
         method: str,
         path: str,
     ) -> None:
-        response = await unauthenticated_client.request(
-            method, _fill(path), json={}, headers=auth_headers(test_inactive_user)
+        """The role alone is not enough: the gate checks the account as well."""
+        suspended = await make_user(
+            db_session, "Sus Pended", roles=["admin"], active=False
         )
-        assert response.status_code == 403
+        pending = await make_user(
+            db_session, "Pen Ding", roles=["admin"], approval="pending"
+        )
+
+        refused = [
+            await unauthenticated_client.request(
+                method, _fill(path), json={}, headers=auth_headers(user)
+            )
+            for user in (suspended, pending)
+        ]
+
+        assert [r.status_code for r in refused] == [403, 403]
+        assert refused[0].json()["detail"] == "Inactive user"
+        assert refused[1].json()["code"] == "auth.account_pending"

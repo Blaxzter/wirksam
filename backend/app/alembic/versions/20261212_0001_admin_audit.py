@@ -9,10 +9,11 @@ superuser: the application's role owns the table and could disable it.
 
 ``auth_sessions.reauthenticated_at`` (naive UTC): when a superadmin last
 confirmed their password on that device. Critical admin actions accept it for
-ten minutes instead of asking again. ``auth_sessions.replaced_by_id``: the
-successor a refresh rotated a row into, so the grace is honoured only while
-the device's session is still alive (a revoked row without it was ended for
-good). No foreign key: the link is only followed. Nothing to backfill.
+ten minutes instead of asking again. ``auth_sessions.family_id``: the device,
+shared by every row a refresh rotates it into, so an access token naming a
+spent row still finds the device's live one, and the grace ends with the
+session. Each existing row becomes its own device (backfilled from ``id``):
+nobody has confirmed a password yet, so no grace is lost.
 
 Revision ID: 20261212_0001
 Revises: 20261211_0001
@@ -35,10 +36,10 @@ def upgrade():
         "auth_sessions",
         sa.Column("reauthenticated_at", sa.DateTime(), nullable=True),
     )
-    op.add_column(
-        "auth_sessions",
-        sa.Column("replaced_by_id", sa.Uuid(), nullable=True),
-    )
+    op.add_column("auth_sessions", sa.Column("family_id", sa.Uuid(), nullable=True))
+    op.execute("UPDATE auth_sessions SET family_id = id")
+    op.alter_column("auth_sessions", "family_id", nullable=False)
+    op.create_index("ix_auth_sessions_family_id", "auth_sessions", ["family_id"])
 
     op.create_table(
         "admin_audit",
@@ -114,5 +115,6 @@ def downgrade():
     op.drop_index("ix_admin_audit_actor_created", table_name="admin_audit")
     op.drop_index("ix_admin_audit_created_at", table_name="admin_audit")
     op.drop_table("admin_audit")
-    op.drop_column("auth_sessions", "replaced_by_id")
+    op.drop_index("ix_auth_sessions_family_id", table_name="auth_sessions")
+    op.drop_column("auth_sessions", "family_id")
     op.drop_column("auth_sessions", "reauthenticated_at")

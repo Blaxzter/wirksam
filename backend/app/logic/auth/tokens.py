@@ -250,14 +250,11 @@ async def rotate_refresh_session(
     # this the ten-minute re-auth grace (``app/logic/admin/reauth.py``) would
     # vanish at the next refresh, roughly every fifteen minutes.
     issued.session.reauthenticated_at = presented.reauthenticated_at
+    # Still the same device, so an access token naming a row rotated away
+    # (another tab's, good for up to 15 minutes) finds the live one through it.
+    issued.session.family_id = presented.family_id
     issued.session.last_used_at = _now()
     db.add(issued.session)
-    # Which row took over, so an access token still naming this one (another
-    # tab's, good for up to 15 minutes) can find the live session behind it.
-    # Only rotation sets it: a row revoked any other way stays a dead end, and
-    # a re-auth grace read through it ends there (``app/logic/admin/reauth.py``).
-    presented.replaced_by_id = issued.session.id
-    db.add(presented)
     await db.flush()
 
     return issued

@@ -15,7 +15,6 @@ Who becomes superadmin is in [`AUTH.md`](AUTH.md#bootstrapping-the-first-adminis
 | Queries | `backend/app/crud/admin_audit.py`, `admin_events.py`, `admin_activity.py`, `admin_overview.py` |
 | Schemas | `backend/app/schemas/admin.py` |
 | Audit table | `backend/app/models/admin_audit.py`, migration `20261212_0001_admin_audit.py` |
-| Shared event delete | `backend/app/logic/event_deletion.py` |
 
 ## Who gets in
 
@@ -125,12 +124,15 @@ How the grace works:
   the grace would end at the next token refresh, about every 15 minutes.
 - The grace is read from the device's *live* row. Another tab may hold an
   access token (good for up to 15 minutes) that names a row a refresh has
-  since replaced, so a revoked row is followed along
-  `auth_sessions.replaced_by_id` to its successor. Only rotation sets that
-  link, so a row ended any other way is a dead end: sign-out, ending the
-  session from the Security settings, a password change or reset and reuse
-  detection all end the grace together with the session, even for an access
-  token that is still good.
+  since replaced, so the live row is found in one query through
+  `auth_sessions.family_id`, which sign-in draws and every rotation copies.
+  Sign-out, ending the session from the Security settings, a password change
+  or reset and reuse detection revoke that live row, so they end the grace
+  together with the session, even for an access token that is still good.
+- `reauthenticate` locks the account (`crud_user.lock`) before it checks the
+  password and stamps the row, in the order sign-in and refresh use, so a
+  refresh at the same moment cannot drop the stamp and a password a mailed
+  link has just replaced no longer passes.
 - Someone who copied the refresh cookie and redeems it inherits the grace with
   the session, as they inherit the session itself, but only until the real
   device's next refresh presents the spent token, reuse detection revokes
@@ -144,11 +146,11 @@ How the grace works:
 which would also remove the `reauth.failed` row. So `reauthenticate` commits
 before it raises the 403. That is why the gate must come first: anything the
 route wrote before it would be committed too. The test `get_db` does not roll
-back, so no test can show that this commit matters.
+back, so `test_wrong_password_is_refused_and_logged` spies on the commit itself.
 
-Every password attempt counts against `admin_reauth_limiter` (5 per 15
+Every password attempt counts against `password_confirm_limiter` (5 per 15
 minutes, keyed by user id, `429 auth.rate_limited`), whether it comes through
-`/admin/reauth` or inline with an action. Like every limiter, it counts per
+`/admin/reauth`, inline with an action or `POST /auth/change-password`. Like every limiter, it counts per
 worker and does nothing under `TESTING` ([`AUTH.md`](AUTH.md#rate-limiting)).
 
 The audit row of a critical action has `confirmed_by_password = true` and
@@ -191,6 +193,12 @@ change that rolls back takes its audit row with it. The one exception is the
 
 What a row must never hold: a search text, an email, a phone number, a list
 guest's name, a changed value, or anything else that was on screen.
+
+**Indexes**: `created_at` for the log page, `(action, created_at)` for the
+page filtered by action, `(actor_id, created_at)` for the view dedupe, and
+`(target_type, target_id, created_at)` for the planned history of one event or
+account (`WHERE target_type = … AND target_id = … ORDER BY created_at DESC`),
+which no query reads yet.
 
 **No foreign keys**, in or out. Deleting a user or an event, the sandbox purge
 and `/testing/reset` never touch an audit row. That is also why the row keeps
@@ -277,6 +285,7 @@ look.
 | `reporting_export` | `GET /reporting/export` by a superadmin | `report` | `date_from`, `date_to` |
 
 The search text (`q`) is never stored, only whether there was one.
+`result_count` is every match, not the length of the page shown.
 
 ## The overview
 
@@ -350,7 +359,9 @@ so the new owner need not be a member yet. In one transaction:
    admin.owner_target_unapproved`.
 4. Already the only owner: `422 event.already_owner`.
 5. Make the target owner, and every other owner an admin. That also repairs an
-   event with two owners, which the old superadmin transfer could leave.
+   event with two owners, which the old superadmin transfer could leave. The
+   target's join request goes, as on an accepted invitation, and approving a
+   request never changes the role of someone already in the event.
 6. Move `events.created_by_id` to the target. **This is load-bearing**: that
    foreign key is `ON DELETE CASCADE`, so left on the old owner, deleting that
    account later would delete the event too.
@@ -369,10 +380,11 @@ owner's `DELETE /events/{id}` does, so a deferred constraint
 (`tasks.location_id`) fails in this request and takes the audit row back with
 the delete.
 
-Both routes delete through `app/logic/event_deletion.py::delete_event`. Tasks,
-shifts and bookings stay, with `event_id` NULL. Voucher rows go with the event,
-so nothing needs settling ([`VOUCHERS.md`](VOUCHERS.md)). Files are queued for
-deletion by triggers ([`STORAGE.md`](STORAGE.md)).
+Both routes delete with a plain `session.delete`. Tasks, shifts and bookings
+stay, with `event_id` NULL (`tasks.is_sandbox` keeps an orphaned sandbox task
+out of every list). Voucher rows go with the event, so nothing needs settling
+([`VOUCHERS.md`](VOUCHERS.md)). Files are queued for deletion by triggers
+([`STORAGE.md`](STORAGE.md)).
 
 ## The platform feed
 
@@ -393,10 +405,12 @@ A page always ends at a local midnight in `EVENT_TIMEZONE`, so the screen
 never splits a day across two pages. The feed takes the `limit` newest items
 older than `before`, then the rest of the day the last of them fell on.
 `next_before` is that day's midnight (naive UTC), or `null` when nothing older
-is left. `before` is naive UTC; a value with a zone is converted. One page
-returns at most 500 items. A single day with more than that is cut at 500, and
-the next page starts at that day's midnight, so the rest of that day is
-skipped.
+is left. `before` is naive UTC; a value with a zone is converted. A page shows
+at most 500 items of its last day: the rest of a busier day is skipped,
+`truncated` is `true`, and the next page starts the day before. One query per
+page, plus an `EXISTS` only when a truncated day might be the last. Hours are
+local hours in `EVENT_TIMEZONE`, so in a zone a half hour off UTC no hourly
+item straddles midnight.
 
 What the feed leaves out, because the tables cannot tell it:
 

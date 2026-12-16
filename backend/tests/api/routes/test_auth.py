@@ -44,6 +44,7 @@ from app.core.config import settings
 from app.core.rate_limit import (
     forgot_password_limiter,
     login_limiter,
+    password_confirm_limiter,
     register_limiter,
     resend_verification_limiter,
     reset_password_limiter,
@@ -153,6 +154,7 @@ def fresh_rate_limit_windows() -> None:
         forgot_password_limiter,
         reset_password_limiter,
         resend_verification_limiter,
+        password_confirm_limiter,
     ):
         limiter.reset()
 
@@ -2260,6 +2262,44 @@ class TestChangePassword:
 
         assert response.status_code == 422
         assert "new_password" in _error_locations(response.json())
+
+    async def test_guessing_the_current_password_is_rate_limited(
+        self,
+        unauthenticated_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+        test_user: User,
+    ) -> None:
+        """Test that a stolen access token is no unlimited password oracle.
+
+        Every attempt counts, so once the budget is spent even the right
+        password is refused before it is looked at.
+        """
+        assert test_user.email is not None
+        signed_in = await _sign_in(unauthenticated_client, email=test_user.email)
+        monkeypatch.setattr(settings, "TESTING", False)
+
+        async def attempt(current_password: str) -> Response:
+            return await unauthenticated_client.post(
+                f"{AUTH}/change-password",
+                headers=signed_in.headers,
+                json={
+                    "current_password": current_password,
+                    "new_password": NEW_PASSWORD,
+                },
+            )
+
+        for _ in range(password_confirm_limiter.limit):
+            guess = await attempt("not-the-current-password")
+            assert guess.status_code == 401
+        refused = await attempt(TEST_USER_PASSWORD)
+
+        assert refused.status_code == 429
+        assert refused.json()["code"] == "auth.rate_limited"
+        unchanged = await unauthenticated_client.post(
+            f"{AUTH}/login",
+            json={"email": test_user.email, "password": TEST_USER_PASSWORD},
+        )
+        assert unchanged.status_code == 200, "the old password must still work"
 
     async def test_requires_authentication(
         self, unauthenticated_client: AsyncClient
