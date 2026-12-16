@@ -10,6 +10,7 @@
         "invalid_token": "This link is not valid any more. Please request a new one.",
         "invitation_required": "You need an invitation to sign up here. Use the link in your invitation, or sign up with the address it was sent to.",
         "no_password_set": "This account has no password yet. Use “Forgot your password?” to choose one.",
+        "password_required": "Choose a password to finish setting up this account.",
         "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
         "session_not_found": "That session no longer exists.",
         "session_revoked": "This session was ended for security reasons. Please sign in again.",

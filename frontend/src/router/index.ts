@@ -108,6 +108,15 @@ const SELECTED_EVENT_EXEMPT_ROUTES = new Set<string>([
 const SIGNED_IN_REDIRECT_ROUTES = new Set<string>(['login', 'register'])
 
 /**
+ * The screens that redeem a one-shot token from a mail, which an account that
+ * may not use the app still has to reach. Sending them to the waiting screen
+ * would drop the token, and for a pending account the link is often the way
+ * out: an address in `SUPERADMIN_EMAILS` waits until its own verification link
+ * approves it, usually opened in the very browser that registered.
+ */
+const MAIL_LINK_ROUTES = new Set<string>(['verify-email', 'reset-password'])
+
+/**
  * Whether this browser is carrying "your demo just ended".
  *
  * Peeked at, never consumed — `SandboxExpiredDialog` on the landing page is
@@ -154,13 +163,19 @@ router.beforeEach(async (to) => {
     // than left on a page where every request comes back 403: suspended by a
     // moderator, or waiting in (or rejected from) the approval queue. A guest
     // page opened from a group chat is the exception: it never uses the
-    // account, so it opens whatever state the account is in.
+    // account, so it opens whatever state the account is in. So is a link
+    // from a mail, whose token would be lost on the way.
     const blockedRoute = !authStore.isActive
       ? 'account-suspended'
       : !authStore.isApproved
         ? 'account-pending'
         : null
-    if (blockedRoute && routeName !== blockedRoute && !isGuestRoute(routeName)) {
+    if (
+      blockedRoute &&
+      routeName !== blockedRoute &&
+      !isGuestRoute(routeName) &&
+      !MAIL_LINK_ROUTES.has(routeName)
+    ) {
       return { name: blockedRoute }
     }
     if (!blockedRoute && (routeName === 'account-suspended' || routeName === 'account-pending')) {

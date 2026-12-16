@@ -64,9 +64,13 @@ Ohne `SUPERADMIN_EMAILS` hat eine frische Installation keinen Admin. Die Einstel
 SUPERADMIN_EMAILS=["du@example.org"]
 ```
 
-Wer sich mit einer dieser Adressen registriert oder anmeldet, bekommt die Rolle Plattform-Admin. Diese Rolle verwaltet Konten unter „Benutzerverwaltung“ und darf in jede Veranstaltung außer in Demos. Streichst du später eine Adresse, behält das Konto seine Rolle.
+Registrier dich mit einer dieser Adressen, öffne den Link in der Bestätigungs-E-Mail und wähl auf der Seite, die er öffnet, dein Passwort. Erst die bestätigte Adresse macht das Konto zum Plattform-Admin. Wer nur deine Adresse ins Formular tippt, bekommt die Rolle also nicht. Danach meldest du dich mit diesem Passwort an. Ohne SMTP steht der Link im Log des Backends (`docker compose logs backend`, such nach „Continue the flow with this link“).
 
-> Die Adressen aus `SUPERADMIN_EMAILS` kommen in jedem Registrierungsmodus rein und sind sofort freigegeben. Setz sie also, bevor du die Registrierung einschränkst.
+Die Anmeldung allein gibt die Rolle nie, auch nicht einem Konto mit schon bestätigter Adresse: Das sagt nichts darüber, wer sein Passwort gewählt hat. Gab es das Konto schon, bevor du seine Adresse eingetragen hast, nimm „Passwort vergessen“ und öffne den Link. Diese Rolle verwaltet Konten unter „Benutzerverwaltung“ und darf in jede Veranstaltung außer in Demos. Streichst du später eine Adresse, behält das Konto seine Rolle.
+
+> Die Adressen aus `SUPERADMIN_EMAILS` können sich in jedem Registrierungsmodus registrieren. Wo der Modus sie abweisen oder warten lassen würde, wartet das Konto, bis sein Bestätigungslink geöffnet wird, und ist dann freigegeben. Setz sie also, bevor du die Registrierung einschränkst.
+
+Heißt es bei der Registrierung, die Adresse sei schon vergeben, und du hast das Konto nicht angelegt, dann nimm „Passwort vergessen“ oder öffne die Bestätigungs-E-Mail, die dadurch kam, falls du das noch nicht getan hast. In beiden Fällen wählst du ein neues Passwort. Das sperrt die andere Person aus und macht das Konto zu deinem, mit der Admin-Rolle. Telegram, Push-Benachrichtigungen und den Kalender-Link, die sie vielleicht eingerichtet hat, entfernt das gleich mit.
 
 ## Wer sich registrieren darf
 
@@ -93,7 +97,7 @@ Mit dem Beispielschlüssel startet das Backend nicht. Für den echten Betrieb er
 
 Für E-Mails setzt du `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` und `EMAILS_FROM_EMAIL`. Bei Bedarf kommen `SMTP_PORT` (Standard 587) und `SMTP_TLS` dazu.
 
-Ohne SMTP landen Links zur Bestätigung, zum Zurücksetzen des Passworts und aus Einladungen nur im Log des Backends. Benachrichtigungen per E-Mail fallen dann weg. Anmelden geht auch ohne bestätigte Adresse.
+Ohne SMTP landen Links zur Bestätigung, zum Zurücksetzen des Passworts und aus Einladungen nur im Log des Backends. Benachrichtigungen per E-Mail fallen dann weg. Anmelden geht auch ohne bestätigte Adresse, aber um der erste Admin zu werden, brauchst du den Bestätigungslink aus diesem Log.
 
 Erinnerungen verschickt das Backend selbst, einen Cron-Job brauchst du dafür nicht. Browser-Push braucht die `VAPID_*`-Schlüssel, Telegram einen Bot mit `TELEGRAM_BOT_TOKEN` und `TELEGRAM_BOT_USERNAME`. Beides ist freiwillig.
 

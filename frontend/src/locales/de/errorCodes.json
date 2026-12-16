@@ -10,6 +10,7 @@
         "invalid_token": "Dieser Link ist nicht mehr gültig. Bitte einen neuen anfordern.",
         "invitation_required": "Hier kannst du dich nur mit einer Einladung registrieren. Nutze den Link aus deiner Einladung oder die Adresse, an die sie geschickt wurde.",
         "no_password_set": "Für dieses Konto ist noch kein Passwort gesetzt. Über „Passwort vergessen?“ lässt sich eines wählen.",
+        "password_required": "Wähle ein Passwort, um die Einrichtung dieses Kontos abzuschließen.",
         "rate_limited": "Zu viele Versuche. Bitte in ein paar Minuten erneut versuchen.",
         "session_not_found": "Diese Sitzung gibt es nicht mehr.",
         "session_revoked": "Diese Sitzung wurde aus Sicherheitsgründen beendet. Bitte erneut anmelden.",

@@ -153,6 +153,30 @@ def _normalize_required_roles(
     return list(required_roles)
 
 
+def _refuse_superseded_token(user: User, claims: AccessClaims) -> None:
+    """Refuse an access token minted before the account was taken over.
+
+    Revoking sessions stops refreshes, not the access tokens already out there,
+    which live another 15 minutes and are never looked up. A password reset and
+    the verification link that makes a ``SUPERADMIN_EMAILS`` address the
+    administrator stamp ``sessions_revoked_at`` so that whoever held the account
+    before loses it now: otherwise somebody who registered a listed address they
+    do not own would hold a superadmin token the moment its owner confirmed it.
+
+    The claim carries milliseconds (``create_access_token``), so a sign-in
+    straight after the takeover gets a token that is accepted, while one
+    minted in the same second just before it is not.
+    """
+    revoked_at = user.sessions_revoked_at
+    if revoked_at is not None and claims.issued_at <= revoked_at:
+        raise_problem(
+            status.HTTP_401_UNAUTHORIZED,
+            code="auth.session_revoked",
+            detail="This session was ended for security reasons. Please sign in again.",
+            headers=_WWW_AUTHENTICATE,
+        )
+
+
 def _refuse_list_guest(user: User) -> None:
     """Turn away a guest of a shared list, whichever dependency loaded it.
 
@@ -269,6 +293,7 @@ def current_user(
                 headers=_WWW_AUTHENTICATE,
             )
 
+        _refuse_superseded_token(user, claims)
         _refuse_list_guest(user)
         if require_active:
             _refuse_unusable(user)
@@ -327,6 +352,7 @@ async def _get_user_from_query_token(
                 detail="This account no longer exists. Please sign in again.",
                 headers=_WWW_AUTHENTICATE,
             )
+        _refuse_superseded_token(user, claims)
         _refuse_list_guest(user)
         return user
 

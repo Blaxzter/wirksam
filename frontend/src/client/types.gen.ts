@@ -8748,6 +8748,12 @@ export type VerifyEmailRequest = {
    * Secret from the verification link
    */
   token: string
+  /**
+   * Password
+   *
+   * New password. Required (409 auth.password_required otherwise) only when confirming the address makes the account the platform administrator, because that link also takes the account over; ignored in every other case
+   */
+  password?: string | null
 }
 
 /**

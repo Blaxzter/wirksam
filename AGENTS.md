@@ -90,8 +90,11 @@ Auth-related backend variables (root `.env`) — all have defaults, so a copied
 
 - `SECRET_KEY` — signs the HS256 access tokens. Ships as `changethis`, which
   warns locally and **refuses to boot** in any other environment.
-- `SUPERADMIN_EMAILS` — addresses that receive the platform `admin` role on
-  register or sign-in. This is the only way the first administrator exists.
+- `SUPERADMIN_EMAILS` — addresses that receive the platform `admin` role once
+  the address is verified, on redeeming the verification or reset link (an
+  account that existed before its address was listed uses "Forgot password";
+  sign-in never grants it). This is the only way the first administrator
+  exists.
 - `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`,
   `PASSWORD_MIN_LENGTH`, `REFRESH_COOKIE_*`, `EMAIL_*_TOKEN_EXPIRE_HOURS` —
   optional overrides, documented in `docs/AUTH.md`.

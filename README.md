@@ -86,7 +86,9 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 Set `SUPERADMIN_EMAILS` to your address, or the deployment has no
-administrator. Who may sign up is controlled by `REGISTRATION_MODE`; see
+administrator. Register with that address, open the confirmation link (with no
+SMTP configured, the backend log prints it) and choose your password on the page
+it opens: confirming the address is what makes you admin. Who may sign up is controlled by `REGISTRATION_MODE`; see
 [`docs/AUTH.md`](docs/AUTH.md#who-may-register).
 
 ### Local development

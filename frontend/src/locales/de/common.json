@@ -8,6 +8,11 @@
         "rejected": {
             "description": "Eine Administratorin oder ein Administrator dieser Seite hat entschieden, dieses Konto nicht freizugeben. Wenn das ein Versehen ist, melde dich bei ihnen.",
             "title": "Deine Registrierung wurde nicht freigegeben"
+        },
+        "unverified": {
+            "description": "Du hast {email} noch nicht bestätigt. Öffne bitte den Link aus der E-Mail, die wir dir geschickt haben.",
+            "resend": "Link erneut senden",
+            "sent": "Wir haben einen neuen Bestätigungslink an {email} geschickt."
         }
     },
     "accountSuspended": {

@@ -202,7 +202,8 @@ class TestCreateAccessToken:
         payload: dict[str, Any] = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[ALGORITHM]
         )
-        assert payload["exp"] - payload["iat"] == expires_in
+        # ``iat`` carries milliseconds, ``exp`` whole seconds.
+        assert payload["exp"] == int(payload["iat"]) + expires_in
 
 
 class TestDecodeAccessToken:

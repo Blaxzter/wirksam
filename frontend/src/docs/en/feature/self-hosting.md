@@ -64,9 +64,13 @@ Without `SUPERADMIN_EMAILS`, a fresh install has no administrator. The setting i
 SUPERADMIN_EMAILS=["you@example.org"]
 ```
 
-Anyone who registers or signs in with one of these addresses gets the platform admin role. That role manages accounts under "User Management" and can open any event except demos. If you remove an address later, the account keeps its role.
+Register with one of these addresses, open the link in the confirmation email and choose your password on the page it opens. Confirming the address is what gives the account the platform admin role, so nobody gets it just by typing your address into the form. Then sign in with that password. Without SMTP the link is in the backend log (`docker compose logs backend`; look for "Continue the flow with this link").
 
-> The addresses in `SUPERADMIN_EMAILS` get in under every registration mode and are approved straight away. So set them before you restrict signup.
+Signing in never gives the role, not even to an account whose address is already confirmed: that says nothing about who chose its password. If the account existed before you listed its address, use "Forgot password" and redeem the link. The role manages accounts under "User Management" and can open any event except demos. If you remove an address later, the account keeps its role.
+
+> The addresses in `SUPERADMIN_EMAILS` can sign up under every registration mode. Where the mode would turn them away or make them wait, the account waits until its confirmation link is opened, and is then approved. Set them before you restrict signup.
+
+If registering says the address is already taken and you didn't create that account, use "Forgot password", or open the confirmation email it caused if you haven't yet. Either way you choose a new password, which locks the other person out and makes the account yours, with the admin role. Telegram, push notifications and the calendar feed link they may have set up are removed with it.
 
 ## Who may register
 
@@ -93,7 +97,7 @@ The backend won't start on the example key, so generate your own keys for a real
 
 For email, set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `EMAILS_FROM_EMAIL`. Add `SMTP_PORT` (default 587) and `SMTP_TLS` if you need them.
 
-Without SMTP, links for verifying an address, resetting a password and invitations only go to the backend's log. Notifications by email are dropped. Signing in still works without a verified address.
+Without SMTP, links for verifying an address, resetting a password and invitations only go to the backend's log. Notifications by email are dropped. Signing in still works without a verified address, but to become the first admin you need the confirmation link from that log.
 
 The backend sends reminders itself, so you don't need a cron job for them. Browser push needs the `VAPID_*` keys, and Telegram a bot with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`. Both are optional.
 

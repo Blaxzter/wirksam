@@ -96,6 +96,7 @@ export interface AuthSession {
   logout: () => Promise<void>
   refresh: () => Promise<string | null>
   getAccessToken: () => Promise<string | null>
+  discardAccessToken: (token: string) => void
   setSession: (payload: SessionPayload) => void
   clear: (options?: ClearOptions) => void
 }
@@ -277,6 +278,22 @@ async function getAccessToken(): Promise<string | null> {
 }
 
 /**
+ * Forget an access token the API has just refused, so the next call refreshes.
+ *
+ * The backend refuses tokens issued before the account was taken over by a
+ * mailed link (a password reset, or the confirmation that makes an address the
+ * administrator), even though they have not expired. Keeping the token until
+ * its expiry would leave this device signed in with every request failing.
+ * Only the token that was refused is dropped: when several requests fail at
+ * once, the first one's refresh has already replaced it for the rest.
+ */
+function discardAccessToken(token: string): void {
+  if (accessToken.value !== token) return
+  accessToken.value = null
+  expiresAt.value = null
+}
+
+/**
  * Sign in with a password.
  *
  * Errors propagate: `main.ts` sets `throwOnError`, so wrong credentials arrive
@@ -339,6 +356,7 @@ export const authSession: AuthSession = {
   logout,
   refresh,
   getAccessToken,
+  discardAccessToken,
   setSession,
   clear,
 }
