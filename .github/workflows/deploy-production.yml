@@ -51,6 +51,8 @@ jobs:
                   tags: |
                       ${{ steps.images.outputs.backend }}:${{ steps.meta.outputs.tag }}
                       ${{ steps.images.outputs.backend }}:latest
+                  build-args: |
+                      APP_VERSION=${{ steps.meta.outputs.tag }}
                   cache-from: type=registry,ref=${{ steps.images.outputs.backend }}:buildcache
                   cache-to: type=registry,ref=${{ steps.images.outputs.backend }}:buildcache,mode=max
 

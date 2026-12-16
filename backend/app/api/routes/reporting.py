@@ -15,6 +15,7 @@ from sqlmodel import col
 from app.api.deps import CurrentUser, DBDep
 from app.core.errors import raise_problem
 from app.crud.booking import person_name_sql
+from app.logic.admin import audit
 from app.logic.event_scope import get_manageable_event_ids
 from app.logic.work_hours import shift_minutes
 from app.models.booking import Booking
@@ -37,6 +38,16 @@ from app.schemas.reporting import (
 router = APIRouter(prefix="/reporting", tags=["reporting"])
 
 
+def _report_filters(
+    date_from: dt.date | None, date_to: dt.date | None
+) -> dict[str, Any]:
+    """The report's filters for its audit row: dates, nothing personal."""
+    return {
+        "date_from": date_from.isoformat() if date_from else None,
+        "date_to": date_to.isoformat() if date_to else None,
+    }
+
+
 @router.get("/overview", response_model=ReportingResponse)
 async def reporting_overview(
     session: DBDep,
@@ -51,6 +62,15 @@ async def reporting_overview(
     """
     event_ids_filter = await _get_managed_event_ids(current_user, session)
     task_ids_filter = await _tasks_of_events(session, event_ids_filter)
+    if current_user.is_admin:
+        # Platform-wide, with every top volunteer's name and address.
+        await audit.record_view(
+            session,
+            actor=current_user,
+            scope="reporting_overview",
+            target_type="report",
+            details=_report_filters(date_from, date_to),
+        )
     overview = await _overview_stats(
         session, date_from, date_to, task_ids_filter, event_ids_filter
     )
@@ -93,6 +113,15 @@ async def reporting_export(
     task_ids_filter = await _tasks_of_events(
         session, await _get_managed_event_ids(current_user, session)
     )
+    if current_user.is_admin:
+        # Platform-wide: the name and address behind every booking.
+        await audit.record_view(
+            session,
+            actor=current_user,
+            scope="reporting_export",
+            target_type="report",
+            details=_report_filters(date_from, date_to),
+        )
     query = (
         select(
             col(Booking.id).label("booking_id"),

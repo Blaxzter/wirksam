@@ -17,6 +17,7 @@ place that knows how a credential becomes a ``User``.
 It also holds the shared lists' kill switch, which three routers share.
 """
 
+import uuid
 from collections.abc import AsyncGenerator, Callable, Coroutine, Iterable
 from contextlib import AsyncExitStack
 from typing import Annotated, Any, Final
@@ -306,8 +307,43 @@ def current_user(
 
 
 CurrentUser = Annotated[User, Depends(current_user())]
-CurrentSuperuser = Annotated[User, Depends(current_user("admin"))]
+
+# The platform-superadmin gate as one named object. ``current_user`` builds a
+# fresh closure on every call, and FastAPI (and the test fixtures' dependency
+# overrides) key on that object. The ``/admin`` router puts this very object in
+# its router-level ``dependencies=[...]``, so the override that ``as_admin``
+# installs for ``CurrentSuperuser`` applies there too; a second
+# ``current_user("admin")`` would silently run real auth in every test.
+require_superuser = current_user("admin")
+CurrentSuperuser = Annotated[User, Depends(require_superuser)]
 AnyUser = Annotated[User, Depends(current_user(require_active=False))]
+
+
+def current_session_id(request: Request) -> uuid.UUID | None:
+    """Which ``auth_sessions`` row this request's access token belongs to.
+
+    Used to label "this device" in the session list, to spare the caller's own
+    session when a password change signs the others out, and to find the
+    session an admin re-authentication is stamped on. This returns ``None``
+    instead of raising: every caller sits behind an identity dependency that
+    has already validated the token, and under the E2E header bypass there is
+    no bearer token to read at all.
+
+    The decode is repeated rather than taken from ``AccessClaimsDep`` precisely
+    because of that bypass: as a dependency it would turn the Security settings
+    screen into a 401 for the entire Playwright suite.
+    """
+    header = request.headers.get("authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    try:
+        return decode_access_token(token).session_id
+    except AuthTokenError:
+        return None
+
+
+RequestSessionId = Annotated[uuid.UUID | None, Depends(current_session_id)]
 
 
 async def _get_user_from_query_token(

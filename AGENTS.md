@@ -123,7 +123,12 @@ Auth pattern (per routes README):
     - User validation (exists in database, is active)
     - Role-based access control
     - Database user object access
-- Use `CurrentSuperuser` for admin-only endpoints (e.g., delete, create users)
+- Use `CurrentSuperuser` for admin-only endpoints (e.g., delete, create users).
+  Its dependency is the one object `require_superuser`; a router-level gate uses
+  that (`dependencies=[Depends(require_superuser)]`), never a second
+  `current_user("admin")`, which the test overrides would not replace
+- Use `RequestSessionId` when a route needs the `auth_sessions` id the bearer
+  token names (`None` under the E2E header bypass)
 - Use `AnyUser` when a suspended account must still be served (`GET`/`DELETE /users/me`)
 - Use `QueryTokenUser` for SSE endpoints only — `EventSource` cannot send headers
 - There is no separate claims object: `CurrentUser` is the full `User` row, because
@@ -132,6 +137,23 @@ Auth pattern (per routes README):
 Authentication endpoints (register, login, refresh, logout, password reset, email
 verification, session management) live in `backend/app/api/routes/auth.py` over
 `backend/app/logic/auth/`. Read `docs/AUTH.md` before touching any of it.
+
+The platform superadmin's own API is `/admin` (`backend/app/api/routes/admin.py`
+over `backend/app/logic/admin/`), gated once at the router with
+`require_superuser`. Rules:
+
+- Sandbox rows do not exist there (`404 event.not_found` before any other
+  check); list guests appear only as counts; people only as a short label
+  ("M. Weber", `labels.person_label`).
+- Every superadmin change and every superadmin view of personal data writes
+  `admin_audit` through `app/logic/admin/audit.py` (`record` / `record_view`);
+  grep for them to find every hook. Never store a search text, an address, a
+  phone number, a list guest's name or a changed value there.
+- A critical action (assigning an event owner, deleting an event) takes
+  `reason` + `password` and calls `reauth.require_recent_reauth` first, before
+  any write, because a wrong password commits its `reauth.failed` row.
+
+Read `docs/ADMIN.md` before touching any of it.
 
 Database migrations:
 
@@ -196,5 +218,6 @@ pnpm format
 - `backend/README.md`
 - `frontend/README.md`
 - `docs/AUTH.md` (authentication: tokens, cookie, rotation, email flows, settings)
+- `docs/ADMIN.md` (the superadmin API, audit log and re-authentication)
 - `development.md`
 - `deployment.md`

@@ -245,6 +245,14 @@ async def rotate_refresh_session(
     # put the newest sign-in first. Both statements stay true only if the
     # timestamp survives rotation.
     issued.session.created_at = presented.created_at
+    # The same goes for a superadmin's password confirmation: it is per device
+    # and ends with the session, and the session outlives its rows. Without
+    # this the ten-minute re-auth grace (``app/logic/admin/reauth.py``) would
+    # vanish at the next refresh, roughly every fifteen minutes.
+    issued.session.reauthenticated_at = presented.reauthenticated_at
+    # Still the same device, so an access token naming a row rotated away
+    # (another tab's, good for up to 15 minutes) finds the live one through it.
+    issued.session.family_id = presented.family_id
     issued.session.last_used_at = _now()
     db.add(issued.session)
     await db.flush()

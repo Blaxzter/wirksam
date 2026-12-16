@@ -50,15 +50,72 @@ Take identity through the aliases in `app/api/deps.py` and nowhere else:
   requires `is_active` and `approval_status == "approved"` (the latter only ever
   differs under `REGISTRATION_MODE=approval`).
 - **`CurrentSuperuser`** — additionally requires the platform `admin` role. For
-  user management and other install-wide operations only.
+  user management and other install-wide operations only. The dependency
+  inside it is the one object `require_superuser` (see below).
 - **`AnyUser`** — same as `CurrentUser` but does *not* require `is_active` or an
   approved registration, so a suspended or still-pending account can still read
   or delete its own profile.
 - **`QueryTokenUser`** — for SSE endpoints only. `EventSource` cannot send
   headers, so the token arrives as `?token=…`.
 - **`AccessClaimsDep`** — claims without a database hit, for the rare case where
-  the *session* matters and the user row does not (e.g. sparing the caller's own
-  session when signing the others out).
+  the *session* matters and the user row does not. It answers 401 without a
+  bearer token, so it fails under the E2E header bypass.
+- **`RequestSessionId`** — the `auth_sessions` id (`jti`) of the request's
+  bearer token, or `None` when there is none (the E2E header bypass) or it does
+  not decode. It never raises, so put it next to an identity alias that has
+  already checked the token. Used to mark "this device" in the session list, to
+  spare the caller's own session when a password change signs the others out,
+  and to find the session a superadmin's password confirmation is stamped on.
+
+### A router behind one gate
+
+When every route of a router needs the same identity, gate the router itself.
+The superadmin's `/admin` router does:
+
+```python
+from app.api.deps import CurrentSuperuser, require_superuser
+
+router = APIRouter(
+    prefix="/admin",
+    tags=["admin"],
+    dependencies=[Depends(require_superuser)],
+)
+
+
+@router.get("/badge", response_model=AdminBadge)
+async def get_badge(session: DBDep) -> AdminBadge:
+    ...
+
+
+@router.post("/events/{event_id}/owner", response_model=AdminEventRow)
+async def assign_event_owner(..., admin: CurrentSuperuser) -> AdminEventRow:
+    ...
+```
+
+Use `require_superuser`, the object `CurrentSuperuser` wraps, and never a new
+`current_user("admin")`. `current_user` builds a new closure on every call, and
+FastAPI and the test fixtures' overrides key on that object, so a second one
+would run real authentication in every test that uses `as_admin`. A handler
+that needs the user still declares `admin: CurrentSuperuser`; FastAPI resolves
+the dependency once per request.
+
+### Critical superadmin actions
+
+An `/admin` action that cannot be undone (assigning an event's owner, deleting
+an event) takes the body `AdminCriticalConfirm` from `app/schemas/admin.py`, or
+a subclass of it:
+
+- `reason`: 3 to 500 characters after stripping; stored in the audit log.
+- `password`: needed unless this device confirmed the password in the last ten
+  minutes.
+
+The handler takes `session_id: RequestSessionId` and calls
+`app/logic/admin/reauth.py::require_recent_reauth` **first**, before any write:
+a wrong password commits its `reauth.failed` audit row before the 403, and
+would commit whatever the route had written by then too. Then it writes its
+audit row through `app/logic/admin/audit.py::record` with
+`confirmed_by_password=True`. Every superadmin change and every superadmin view
+of personal data goes through `record` / `record_view`; see `docs/ADMIN.md`.
 
 Per-event authorisation is **not** done here. It goes through
 `app/logic/permissions.py`:

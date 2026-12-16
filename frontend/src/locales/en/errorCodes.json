@@ -1,4 +1,9 @@
 {
+    "admin": {
+        "owner_target_unapproved": "This account has not been approved yet.",
+        "password_incorrect": "That password is not correct.",
+        "reauth_required": "Please confirm your password to continue."
+    },
     "auth": {
         "account_pending": "Your account is still waiting for approval.",
         "account_rejected": "Your registration was not approved.",
@@ -34,7 +39,9 @@
     "event": {
         "already_invited": "That address already has an open invitation.",
         "already_member": "That person is already taking part in this event.",
+        "already_owner": "That person already owns this event.",
         "duplicate_task": "The same task was picked twice. Each task can only be copied once.",
+        "feature_requires_public": "Only public events can be featured on the home screen.",
         "forbidden": "You do not have permission to do this in this event.",
         "invalid_logo": "That file cannot be used as a logo. Use a PNG, JPG, WebP or GIF image under 20 MB.",
         "invitation_not_found": "That invitation could not be found.",

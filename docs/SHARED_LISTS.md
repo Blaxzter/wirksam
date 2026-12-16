@@ -383,8 +383,8 @@ transaction holds, and judges the rows it locked again, since a confirmation
 or a sign-up may have committed a later shift since its first look. Without
 that, a sweep beside a merge would anonymise the account and leave the merged
 chain's future booking under it, named and without a manage link. An operator
-deleting a guest user by hand (`DELETE /users/{id}`) updates guest rows without
-ordering; a collision with a confirmation is left to Postgres's deadlock
+deleting a guest user by hand in the database updates guest rows without
+ordering (`DELETE /users/{id}` answers 404 for a guest); a collision with a confirmation is left to Postgres's deadlock
 detection.
 
 `tests/logic/test_shared_list_signup_concurrency.py`,
@@ -811,6 +811,8 @@ does with `is_sandbox`. These are the places today:
 |---|---|
 | `api/deps.py::_refuse_list_guest` | `403 auth.guest_account` on every dependency that loads a user: `CurrentUser`, `CurrentSuperuser`, `AnyUser`, `QueryTokenUser` and the `X-Test-User-Email` path. Unconditional, unlike `_refuse_unusable`. A guest has no password and no session, so this is the second wall. `AccessClaimsDep` loads no row and cannot check |
 | `crud/user.py::search` | left out of the admin user list and its counts. The operator finds guests through `/list-guests` |
+| `api/routes/users.py::_managed_user`, `_get_valid_transfer_target` | every `/users/{id}` route answers `404 user.not_found` for a guest's account, and a guest cannot take over another account's events and tasks, so no superadmin audit row is ever labelled with a guest's name |
+| `api/routes/admin.py` (`crud/admin_*.py`) | numbers only: left out of the account counts, the active accounts, the member counts and the owner candidates; in the feed only as `guest_count` of a list's sign-ups. Their bookings count among bookings and list sign-ups ([`ADMIN.md`](ADMIN.md#privacy-rules)) |
 | `logic/notifications/service.py` | notices become guest mail or nothing ([above](#guest-mail)) |
 | `logic/notifications/channels/base.py` | `listguest\|` is undeliverable on every channel |
 | `logic/vouchers.py` | earn like everyone ([`VOUCHERS.md`](VOUCHERS.md#guests-of-shared-lists)). Listed in `balances` with `is_guest` and their contact address; redeemed by code only (`_holder_or_404`), never offered in the picker (`available_for_members`) |
@@ -956,6 +958,19 @@ Guests are absent from the admin user search, and their address is not in
 There is no UI for these routes. They stay up while the kill switch is off. They
 live under `/list-guests` because the catch-all `GET /users/{user_id}` would
 shadow a path under `/users`.
+
+Each call writes the superadmin audit log ([`ADMIN.md`](ADMIN.md#the-audit-log)),
+and no guest data goes into it:
+
+| Route | Audit row |
+|---|---|
+| `GET /list-guests` | `personal_data.viewed`, scope `list_guest_search`, with the number of hits. Never the search text |
+| `GET /list-guests/{id}` | `personal_data.viewed`, scope `list_guest_export`, with the guest's id and no label |
+| `POST /list-guests/{id}/erase` | `list_guest.erased`, with the guest's id and no label |
+| `POST /list-guests/mail-suppressions/lift` | `list_guest.mail_suppression_lifted`, with no target and no address |
+
+The two views write at most one row per superadmin, scope and guest in ten
+minutes.
 
 ```bash
 API=https://api.example.org/api/v1

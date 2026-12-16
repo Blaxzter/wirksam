@@ -1,4 +1,9 @@
 {
+    "admin": {
+        "owner_target_unapproved": "Dieses Konto ist noch nicht freigegeben.",
+        "password_incorrect": "Das Passwort stimmt nicht.",
+        "reauth_required": "Bitte bestätige dein Passwort, um fortzufahren."
+    },
     "auth": {
         "account_pending": "Dein Konto wartet noch auf Freigabe.",
         "account_rejected": "Deine Registrierung wurde nicht freigegeben.",
@@ -34,7 +39,9 @@
     "event": {
         "already_invited": "An diese Adresse ging schon eine Einladung, die noch offen ist.",
         "already_member": "Diese Person ist schon bei dieser Veranstaltung dabei.",
+        "already_owner": "Diese Person ist schon Eigentümer:in dieser Veranstaltung.",
         "duplicate_task": "Dieselbe Aufgabe wurde zweimal ausgewählt. Jede Aufgabe kann nur einmal kopiert werden.",
+        "feature_requires_public": "Nur öffentliche Veranstaltungen können auf der Startseite hervorgehoben werden.",
         "forbidden": "Dafür hast du in dieser Veranstaltung keine Berechtigung.",
         "invalid_logo": "Diese Datei lässt sich nicht als Logo verwenden. Nimm ein PNG-, JPG-, WebP- oder GIF-Bild unter 20 MB.",
         "invitation_not_found": "Diese Einladung wurde nicht gefunden.",

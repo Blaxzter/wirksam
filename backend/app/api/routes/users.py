@@ -1,3 +1,4 @@
+import copy
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ from app.crud.task import task as crud_task
 from app.crud.task_manager import task_manager as crud_task_manager
 from app.crud.user import user as crud_user
 from app.logic import clock, vouchers
+from app.logic.admin import audit, labels
 from app.logic.auth.service import build_user_profile, forget_verification_if_moved
 from app.models.booking import Booking
 from app.models.help_request import HelpRequestRecipient
@@ -154,10 +156,22 @@ async def update_selected_event(
     return await build_user_profile(session, current_user)
 
 
+async def _managed_user(session: AsyncSession, user_id: uuid.UUID) -> User:
+    """The account a superadmin route acts on; ``404 user.not_found`` for a
+    sandbox visitor, which is invisible to everyone, the superadmin included,
+    and for a shared-list guest, who is no account to manage here: guests have
+    their own routes (``/list-guests``), and the audit log must never hold a
+    guest's name, which every ``/users/{id}`` hook would write as its label."""
+    user = await crud_user.get(session, id=user_id)
+    if user is None or user.is_sandbox or user.is_list_guest:
+        raise_problem(404, code="user.not_found", detail="User not found")
+    return user
+
+
 @router.get("/", response_model=UserListResponse)
 async def list_users(
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
     q: str | None = None,
     status_filter: Literal["all", "active", "pending", "rejected", "suspended"] = "all",
     skip: int = 0,
@@ -165,6 +179,18 @@ async def list_users(
 ) -> UserListResponse:
     items, counts = await crud_user.search(
         session, q=q, status=status_filter, skip=skip, limit=limit
+    )
+    # Filter names and counts only, never the search text.
+    await audit.record_view(
+        session,
+        actor=admin,
+        scope="user_list",
+        target_type="user_list",
+        details={
+            "status_filter": status_filter,
+            "has_query": bool(q),
+            "result_count": counts[status_filter],
+        },
     )
     return UserListResponse(
         items=[UserRead.model_validate(u) for u in items],
@@ -178,18 +204,92 @@ async def list_users(
 async def get_user(
     user_id: uuid.UUID,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
 ) -> User:
-    return await crud_user.get(session, id=user_id, raise_404_error=True)
+    user = await _managed_user(session, user_id)
+    await audit.record_view(
+        session,
+        actor=admin,
+        scope="user_profile",
+        target_type="user",
+        target_id=user.id,
+        target_label=labels.person_label(user.name, user.id),
+    )
+    return user
 
 
 @router.post("/", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 async def create_user(
     user_in: UserCreate,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
 ) -> User:
-    return await crud_user.create(session, obj_in=user_in)
+    user = await crud_user.create(session, obj_in=user_in)
+    _ = await audit.record(
+        session,
+        actor=admin,
+        action="user.created",
+        target_type="user",
+        target_id=user.id,
+        target_label=labels.person_label(user.name, user.id),
+        details={"admin": "admin" in user_in.roles},
+    )
+    return user
+
+
+async def _audit_user_update(
+    session: AsyncSession,
+    *,
+    admin: User,
+    user: User,
+    before: dict[str, Any],
+    was_admin: bool,
+    was_active: bool,
+) -> None:
+    """The audit rows of ``PATCH /users/{id}``: one per kind of change.
+
+    Granting or revoking the platform role and suspending or reinstating each
+    get their own action; any other changed field goes into one
+    ``user.updated`` row, by name only, never with its value.
+    """
+    label = labels.person_label(user.name, user.id)
+    # Fields a dedicated row below already stands for.
+    covered: set[str] = set()
+
+    async def write(
+        action: audit.AdminAuditAction,
+        *,
+        reason: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        _ = await audit.record(
+            session,
+            actor=admin,
+            action=action,
+            target_type="user",
+            target_id=user.id,
+            target_label=label,
+            reason=reason,
+            details=details,
+        )
+
+    if was_admin != user.is_admin:
+        await write("user.admin_granted" if user.is_admin else "user.admin_revoked")
+        covered.add("roles")
+    if was_active != user.is_active:
+        # The suspension's reason is the row's reason, not a changed field.
+        if user.is_active:
+            await write("user.reinstated")
+        else:
+            await write("user.suspended", reason=user.rejection_reason)
+        covered.update(("is_active", "rejection_reason"))
+    fields = sorted(
+        name
+        for name, old in before.items()
+        if name not in covered and getattr(user, name) != old
+    )
+    if fields:
+        await write("user.updated", details={"fields": fields})
 
 
 @router.patch("/{user_id}", response_model=UserRead)
@@ -197,13 +297,19 @@ async def update_user(
     user_id: uuid.UUID,
     user_in: UserUpdate,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
     background_tasks: BackgroundTasks,
 ) -> User:
-    user = await crud_user.get(session, id=user_id, raise_404_error=True)
+    user = await _managed_user(session, user_id)
     was_active = user.is_active
+    was_admin = user.is_admin
     old_rejection = user.rejection_reason
     old_email = user.email
+    # Every field the body sets, as it was; copied, so the roles list is not
+    # changed under this snapshot by the update.
+    before: dict[str, Any] = {}
+    for name in user_in.model_dump(exclude_unset=True):
+        before[name] = copy.copy(getattr(user, name))
     updated = await crud_user.update(session, db_obj=user, obj_in=user_in)
     # A new address is an unproven one: its mailbox has not been opened.
     if await forget_verification_if_moved(
@@ -227,6 +333,14 @@ async def update_user(
             reason=updated.rejection_reason,
         )
 
+    await _audit_user_update(
+        session,
+        admin=admin,
+        user=updated,
+        before=before,
+        was_admin=was_admin,
+        was_active=was_active,
+    )
     return updated
 
 
@@ -234,7 +348,7 @@ async def update_user(
 async def approve_user(
     user_id: uuid.UUID,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
     background_tasks: BackgroundTasks,
 ) -> User:
     """Let a registration out of the approval queue.
@@ -245,7 +359,7 @@ async def approve_user(
     """
     from app.logic.notifications.triggers import dispatch_user_approved
 
-    user = await crud_user.get(session, id=user_id, raise_404_error=True)
+    user = await _managed_user(session, user_id)
     if user.approval_status == "approved":
         return user
     user.approval_status = "approved"
@@ -255,6 +369,14 @@ async def approve_user(
     # and the notification task scheduled below runs after that.
     await session.flush()
     await session.refresh(user)
+    _ = await audit.record(
+        session,
+        actor=admin,
+        action="user.approved",
+        target_type="user",
+        target_id=user.id,
+        target_label=labels.person_label(user.name, user.id),
+    )
     background_tasks.add_task(dispatch_user_approved, user_id=user.id)
     return user
 
@@ -264,7 +386,7 @@ async def reject_user(
     user_id: uuid.UUID,
     body: RejectRegistrationRequest,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
     background_tasks: BackgroundTasks,
 ) -> User:
     """Turn a registration away, optionally saying why.
@@ -276,7 +398,7 @@ async def reject_user(
     """
     from app.logic.notifications.triggers import dispatch_user_rejected
 
-    user = await crud_user.get(session, id=user_id, raise_404_error=True)
+    user = await _managed_user(session, user_id)
     if user.approval_status != "pending":
         raise_problem(
             status.HTTP_409_CONFLICT,
@@ -291,6 +413,15 @@ async def reject_user(
     # and the notification task scheduled below runs after that.
     await session.flush()
     await session.refresh(user)
+    _ = await audit.record(
+        session,
+        actor=admin,
+        action="user.rejected",
+        target_type="user",
+        target_id=user.id,
+        target_label=labels.person_label(user.name, user.id),
+        reason=reason,
+    )
     background_tasks.add_task(dispatch_user_rejected, user_id=user.id, reason=reason)
     return user
 
@@ -479,13 +610,18 @@ async def _get_valid_transfer_target(
             detail="Ownership cannot be transferred to the same user",
         )
     target = await crud_user.get(session, id=target_user_id)
-    if not target:
+    # A sandbox visitor is invisible here, and its TTL purge would take every
+    # event handed to it along (``events.created_by_id`` cascades). A list
+    # guest is no account that can run an event, and its name must not reach
+    # the audit row's ``to_label``.
+    if not target or target.is_sandbox or target.is_list_guest:
         raise_problem(
             404,
             code="user.transfer_target_not_found",
             detail="Transfer target user not found",
         )
-    if not target.is_active:
+    # A pending or rejected account cannot sign in to use what it would own.
+    if not target.is_active or target.approval_status != "approved":
         raise_problem(
             400,
             code="user.transfer_target_inactive",
@@ -505,7 +641,7 @@ async def get_user_owned_content(
     Used before deleting a user to decide whether ownership must be
     transferred first.
     """
-    await crud_user.get(session, id=user_id, raise_404_error=True)
+    _ = await _managed_user(session, user_id)
     owned_events = await crud_event.count_owned_by(session, user_id=user_id)
     owned_tasks = await crud_task.count_owned_by(session, user_id=user_id)
     return UserOwnedContent(
@@ -520,14 +656,14 @@ async def transfer_user_ownership(
     user_id: uuid.UUID,
     body: OwnershipTransferRequest,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
 ) -> OwnershipTransferResult:
     """Admin-only: reassign all events and tasks created by one user to another.
 
     The target user must exist, be active, and differ from the source user.
     """
-    await crud_user.get(session, id=user_id, raise_404_error=True)
-    await _get_valid_transfer_target(
+    source = await _managed_user(session, user_id)
+    target = await _get_valid_transfer_target(
         session, source_user_id=user_id, target_user_id=body.target_user_id
     )
     events_transferred, owned_event_ids = await crud_event.reassign_owner(
@@ -563,6 +699,20 @@ async def transfer_user_ownership(
         events_transferred,
         tasks_transferred,
     )
+    _ = await audit.record(
+        session,
+        actor=admin,
+        action="user.content_transferred",
+        target_type="user",
+        target_id=source.id,
+        target_label=labels.person_label(source.name, source.id),
+        details={
+            "to_user_id": str(target.id),
+            "to_label": labels.person_label(target.name, target.id),
+            "events": events_transferred,
+            "tasks": tasks_transferred,
+        },
+    )
     return OwnershipTransferResult(
         events_transferred=events_transferred,
         tasks_transferred=tasks_transferred,
@@ -573,7 +723,7 @@ async def transfer_user_ownership(
 async def delete_user(
     user_id: uuid.UUID,
     session: DBDep,
-    _: CurrentSuperuser,
+    admin: CurrentSuperuser,
     transfer_to_user_id: uuid.UUID | None = None,
 ) -> User:
     """Admin-only: delete a user by ID from the database.
@@ -583,7 +733,9 @@ async def delete_user(
     When a transfer target is given, all owned events and tasks are reassigned
     to that user in the same transaction before the account is deleted.
     """
-    user = await crud_user.get(session, id=user_id, raise_404_error=True)
+    # The E2E cleanup deletes only ordinary accounts, so a sandbox visitor or a
+    # list guest can answer 404 here like on every other ``/users/{id}`` route.
+    user = await _managed_user(session, user_id)
 
     owned_events = await crud_event.count_owned_by(session, user_id=user_id)
     owned_tasks = await crud_task.count_owned_by(session, user_id=user_id)
@@ -620,6 +772,23 @@ async def delete_user(
     # the delete was refused. It stays so that earned vouchers survive if
     # that refusal ever goes.
     await _settle_created_tasks(session, user_id)
+    # Before the delete, while the name is still there to snapshot; the
+    # commit below carries the row, and no foreign key ties it to the user.
+    _ = await audit.record(
+        session,
+        actor=admin,
+        action="user.deleted",
+        target_type="user",
+        target_id=user.id,
+        target_label=labels.person_label(user.name, user.id),
+        details={
+            "transferred_to": (
+                str(transfer_to_user_id)
+                if transfer_to_user_id is not None and (owned_events or owned_tasks)
+                else None
+            )
+        },
+    )
     await session.delete(user)
     await session.commit()
     return user

@@ -301,6 +301,25 @@ There are GitHub Action workflows in the `.github/workflows` directory already c
 
 If you need to add extra environments you could use those as a starting point.
 
+### App version
+
+The production workflow (`.github/workflows/deploy-production.yml`) passes the
+release tag to the backend image build as `APP_VERSION`:
+
+```yaml
+build-args: |
+    APP_VERSION=${{ steps.meta.outputs.tag }}
+```
+
+`backend/Dockerfile` turns it into the `APP_VERSION` environment variable
+(default `dev`), which the superadmin's system block shows
+([`ADMIN.md`](ADMIN.md#the-system-block)). With `dev` the backend reports no
+version, and the frontend can fall back to its own build version
+(`__APP_VERSION__`). An image built
+by hand gets the tag with `docker build --build-arg APP_VERSION=v1.2.3 ./backend`.
+Leave `APP_VERSION` out of `.env`: the backend service reads that file
+(`env_file`), so a value there would replace the tag baked into the image.
+
 ## Behind Cloudflare
 
 With the Cloudflare proxy on, every request reaches Traefik from a Cloudflare
