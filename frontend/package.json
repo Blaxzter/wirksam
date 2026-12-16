@@ -86,13 +86,13 @@
     "typescript": "~6.0.3",
     "vite": "^8.3.5",
     "vite-plugin-vue-devtools": "^8.2.1",
-    "vite-svg-loader": "^5.1.1",
     "vitest": "^4.1.12",
     "vue-tsc": "^3.3.9"
   },
   "packageManager": "pnpm@10.30.3",
   "pnpm": {
     "overrides": {
+      "cross-spawn@7": "^7.1.1",
       "glob@13": "^14.0.9",
       "js-yaml@4": "^4.3.2",
       "minimatch@9": "^11.0.12",
