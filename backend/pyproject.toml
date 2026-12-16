@@ -139,6 +139,13 @@ omit = [
     "app/scripts/backend_pre_start.py",
     "app/scripts/tests_pre_start.py",
     "app/scripts/initial_data.py",
+    # Migrations run as `alembic upgrade head` in a subprocess (the test DB
+    # fixture) and are diffed against the models by `alembic check` in CI, so
+    # their bodies are never measured. They only enter the report when
+    # something imports them in-process: the admin system panel reads the
+    # migration heads through ScriptDirectory, which would add ~950 "missed"
+    # statements of upgrade()/downgrade() bodies that no unit test should run.
+    "app/alembic/versions/*",
 ]
 # NOTE: `app/scripts/check_upcoming_shifts.py` is deliberately NOT omitted. It is
 # also a cron entry point, but unlike the three above it contains real selection

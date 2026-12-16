@@ -30,6 +30,7 @@ here (login and registration are rare, and the process runs with
 from __future__ import annotations
 
 import hashlib
+import math
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -205,7 +206,11 @@ def create_access_token(
         "sub": str(user_id),
         "jti": str(session_id),
         "typ": ACCESS_TOKEN_TYPE,
-        "iat": int(now.timestamp()),
+        # Milliseconds, rounded down: ``deps`` compares it with the moment a
+        # takeover revoked the account's tokens, and whole seconds could not
+        # tell a token minted just before that moment from one just after.
+        # RFC 7519 allows a fractional NumericDate, and PyJWT reads one.
+        "iat": math.floor(now.timestamp() * 1000) / 1000,
         "exp": int(expires_at.timestamp()),
     }
     token = jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)

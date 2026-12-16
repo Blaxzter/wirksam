@@ -25,8 +25,12 @@ Sessions are split across two credentials with deliberately opposite properties.
 | Sent with | `Authorization: Bearer …` on every API call | the cookie, on `/api/v1/auth/*` only |
 
 The access token is stateless, so every request validates locally with no
-database round-trip — and it therefore cannot be withdrawn. Fifteen minutes is
-the entire mitigation for a stolen one. Everything long-lived is the refresh
+database round-trip beyond the user row it names. Fifteen minutes is the
+entire mitigation for a stolen one, with one exception: when a mailed link takes
+an account over (a password reset, or the verification link of a
+`SUPERADMIN_EMAILS` address), `users.sessions_revoked_at` is stamped and `deps`
+refuses every access token issued at or before it (`401 auth.session_revoked`).
+It is a column on the row every request loads anyway, so it costs nothing. Everything long-lived is the refresh
 token, which is a row: revoking a session is an `UPDATE`, and a signed-out
 device stops working immediately rather than when its JWT happens to lapse.
 
@@ -92,7 +96,9 @@ old digest still matches something, and what it matches is a dead session.
    so a later replay lands in the theft branch rather than the expiry branch.
 4. **Live** → revoke, mint, hand back. The successor inherits the original
    `created_at` so the Security settings list keeps showing when the device
-   actually signed in.
+   actually signed in, and `reauthenticated_at`, so a superadmin's password
+   confirmation outlives the refresh (see [Re-authentication](#re-authentication)),
+   and `family_id`, which names the device across all its rows.
 
 The expiry window slides: each rotation gets the full 30 days again, so a weekly
 user stays signed in indefinitely while an abandoned session dies thirty days
@@ -122,7 +128,18 @@ that escapes an inbox cannot be replayed as a password reset.
 The lifetimes differ by more than an order of magnitude on purpose. A reset link
 is a live password sitting in an inbox. A verification link grants nothing on
 its own — **sign-in is not blocked on an unverified address**; verification is a
-soft nudge in the UI — and is routinely opened the next day on a phone.
+soft nudge in the UI — and is routinely opened the next day on a phone. The one
+exception is an address listed in `SUPERADMIN_EMAILS`, for which verification is
+what makes the account the platform admin (see
+[Bootstrapping](#bootstrapping-the-first-administrator)).
+
+A verified address stays verified only while it is the address on the account.
+When a superadmin changes someone's address (`PATCH /users/{id}`), the account
+is unverified again and every verification and reset link still waiting in the
+old inbox is spent (`service.forget_verification_if_moved`): a token is bound to
+the user, not to the address it was mailed to. Nobody can change their own
+address. Redeeming a reset link confirms the address too, since it proves the
+mailbox just as well.
 
 Flow notes:
 
@@ -131,12 +148,28 @@ Flow notes:
   so the response latency cannot leak the answer either. For a
   volunteer-scheduling app, "does this person have an account here?" is a real
   disclosure.
-- `POST /auth/reset-password` revokes **all** of that account's sessions.
+- `POST /auth/reset-password` revokes **all** of that account's sessions, and
+  cuts off the access tokens already handed out (`users.sessions_revoked_at`).
   Someone reaching for a reset is usually telling us they think the account is
   in somebody else's hands; leaving that somebody's cookie alive would make the
   reset decorative.
+- `POST /auth/verify-email` only confirms the address, except for a
+  `SUPERADMIN_EMAILS` address that is not an active admin yet or whose address
+  was never confirmed (`service.mailbox_takeover_due`). There it answers
+  `409 auth.password_required` (leaving the link unspent) until a `password`
+  comes with it, and then takes the account over exactly like a reset: new
+  password, every session and access token gone, the Telegram, push and
+  calendar-feed channels dropped, then the admin role. See
+  [Bootstrapping](#bootstrapping-the-first-administrator).
+- Sign-in, refresh and a takeover by a mailed link all lock the `users` row
+  (`crud_user.lock`) before they touch sessions. Without that, a sign-in that
+  checked the old password, or a refresh that read its session as live, could
+  add a session after the takeover had listed the ones to revoke. A refresh
+  also refuses a session minted at or before `users.sessions_revoked_at`.
 - `POST /auth/change-password` revokes every session **except the caller's own**
-  — being signed out of the tab you just used reads as a bug.
+  — being signed out of the tab you just used reads as a bug. Its password
+  check is rate-limited per account (`password_confirm`), so a stolen access
+  token is no password oracle.
 - `POST /auth/verify-email` is unauthenticated on purpose: the link is routinely
   opened in a different browser from the one that registered.
 
@@ -173,8 +206,8 @@ is `authLogin()`. Renaming a function here renames a method in the frontend.
 | POST | `/auth/logout` | cookie | 204, revokes session, clears cookie |
 | POST | `/auth/forgot-password` | — | 202 always |
 | POST | `/auth/reset-password` | — | 204, revokes **all** sessions |
-| POST | `/auth/verify-email` | — | 204 |
-| POST | `/auth/resend-verification` | `CurrentUser` | 202 always |
+| POST | `/auth/verify-email` | — | 204; 409 `auth.password_required` for a listed address without `password` |
+| POST | `/auth/resend-verification` | `AnyUser` | 202 always |
 | POST | `/auth/change-password` | `CurrentUser` | 204, revokes all *other* sessions |
 | POST | `/auth/sandbox` | — | 201 `SandboxSessionResponse`, sets cookie, seeds a demo |
 | DELETE | `/auth/sandbox` | `CurrentUser` | 204, purges the demo, clears cookie |
@@ -189,7 +222,9 @@ Failures are RFC 7807 problems (`raise_problem`) carrying an `auth.*` code the
 frontend translates through its `errorCodes` i18n namespace: `auth.invalid_credentials`,
 `auth.email_taken`, `auth.invalid_token`, `auth.token_expired`, `auth.rate_limited`,
 `auth.weak_password`, `auth.no_password_set`, `auth.session_revoked`,
-`auth.session_not_found` — plus, from the two demo endpoints,
+`auth.session_not_found` — plus, from the superadmin's password check
+([Re-authentication](#re-authentication)), `admin.reauth_required` and
+`admin.password_incorrect`, and, from the two demo endpoints,
 `sandbox.disabled`, `sandbox.capacity_reached`, `sandbox.forbidden` and
 `sandbox.not_available`. A code with
 no i18n entry renders as the raw string on screen, and a bare `HTTPException`
@@ -216,6 +251,10 @@ carries no code at all.
   (sha256 hex, unique), `expires_at`, `revoked_at`, `last_used_at`, plus
   `user_agent` / `ip_address` as display labels for the Security settings card.
   Those two are self-reported and are **never** an authentication signal.
+  `reauthenticated_at` (naive UTC, nullable) is when a superadmin last
+  confirmed their password on this device, and `family_id` (indexed) is the
+  device: drawn at sign-in and copied by every rotation, so at most one row of
+  a family is live; see [Re-authentication](#re-authentication).
 - **`user_tokens`** — one row per outstanding verification or reset link:
   `purpose`, `token_hash`, `expires_at`, `consumed_at`.
 
@@ -264,6 +303,7 @@ to make online guessing and inbox flooding pointless, not to be exact.
 | `forgot_password` | 5 / hour | `<ip>\|<email>` |
 | `reset_password` | 10 / hour | `<ip>` |
 | `resend_verification` | 3 / hour | `<user id>` |
+| `password_confirm` | 5 / 15 min | `<user id>` |
 
 Login is keyed on IP *and* address together on purpose: keying on the IP alone
 would let one household's shared connection lock out everybody behind it, and
@@ -431,9 +471,38 @@ outside the list with `auth.email_domain_not_allowed`. With
 the domain list and the approval queue: an event admin who invited someone by
 name has already made the decision the queue exists for.
 
-Two exemptions keep a deployment from locking itself out: an address in
-`SUPERADMIN_EMAILS` always gets in, approved, and `sync_superadmin_role`
-approves a listed account on sign-in if it was waiting.
+Two exemptions keep a deployment from locking itself out. A valid invitation
+lets its holder past the queue and the domain list (above). And an address in
+`SUPERADMIN_EMAILS` is **never turned away**, in any mode, so the first
+administrator can always be created. It is not let *in* on that basis, though,
+because at signup nobody has shown they own the address: where the rules would
+refuse it (no invitation, a domain outside the list) or queue it, the account
+starts `pending` instead. Its own verification link then approves it and makes
+it admin, once the person who opened it has chosen the account's password (see
+[Bootstrapping](#bootstrapping-the-first-administrator)). Where the rules would
+let anyone in (open mode, an allowed domain, a valid invitation), it is approved
+like anyone, with no role until it is verified.
+
+So on a restricted deployment, a stranger who registers a listed address without
+access to its mailbox gets an account that can only read and delete itself, and
+any existing superadmin is told (`user.registered`) that it is waiting. On an
+open one they get what anybody gets, an account with no role. Either way the
+role only ever comes with a link from the mailbox and a password chosen on the
+page it opens (the confirmation link, or "forgot password"), which takes the
+account away from them. Neither registering nor signing in grants it, so a
+stranger also gains nothing if the owner confirmed the address before it was
+listed. A blocked account (pending, rejected or suspended) can ask for
+a new verification mail (`POST /auth/resend-verification` is `AnyUser`, and the
+blocked screen offers it whenever the address is unconfirmed), and the router
+guard lets `verify-email` and `reset-password` through for a blocked account,
+so the link works in the tab that registered. A stranger can use that to send
+the owner more confirmation mails (3 an hour), but opening one only hands the
+owner the account.
+
+On an "invite" or domain-restricted deployment this tells whoever tries which
+addresses are listed: a listed address gets a pending account where any other
+gets `403`. That was already so before addresses had to be confirmed, and it is
+the price of never locking the first administrator out.
 
 **The queue.** Approval is tracked in `users.approval_status` (`approved`,
 `pending`, `rejected`), separate from `is_active`, which stays the moderation
@@ -452,21 +521,97 @@ approves new accounts" before anyone types.
 
 ## Bootstrapping the first administrator
 
-`app/logic/auth/service.py::sync_superadmin_role` is the **only** mechanism that
-grants the platform `admin` role. It runs on both registration and sign-in — on
-sign-in too because of bootstrapping order: an operator typically adds their
-address to `SUPERADMIN_EMAILS` *after* discovering they cannot reach the admin
-screens, by which time their account already exists.
+`app/logic/auth/service.py::sync_superadmin_role` is the only *automatic*
+mechanism that grants the platform `admin` role, and it grants it only to an
+account whose address is **verified** (`users.email_verified`). The other way is
+by hand: an existing superadmin can give the role through `POST /users/` or
+`PATCH /users/{id}` with `roles`, and each grant or removal is written to the
+audit log (`user.admin_granted`, `user.admin_revoked`; see
+[`ADMIN.md`](ADMIN.md#the-audit-log)). For the first administrator, this
+function is the only way. The list names a mailbox, and
+typing an address into the registration form proves nothing about owning it:
+without the check, whoever registered a listed address first would be the
+administrator. It runs where the account proves the mailbox, or has proved it:
+
+- `verify_email`, when the verification link is redeemed. This is the ordinary
+  path: set `SUPERADMIN_EMAILS`, register with that address, open the link,
+  choose the password on the page it opens. The account is made admin, approved
+  and reactivated in that moment, in every registration mode. Without SMTP the
+  mail is not sent and the link is written to the backend log instead
+  (`logic/auth/emails.py`); locally, the mailcatcher inbox at
+  `http://localhost:1080` has it.
+
+  The password step is the point. Opening the link proves the mailbox, not who
+  chose the account's password: somebody without the mailbox may have
+  registered the address first and still be signed in. So a link that would
+  promote the account also takes it over, like a reset: it sets the password
+  typed on that page, revokes every session and cuts off every access token
+  already handed out (`users.sessions_revoked_at`), and only then grants the
+  role. Whoever opened the mail ends up holding the account; the squatter is
+  signed out of an account they can no longer enter, and the Telegram chat,
+  push subscriptions and calendar feed link they may have set up are dropped,
+  or they would keep reading the administrator's notifications. The operator
+  is signed out too and signs in again with the password they just chose.
+- `reset_password`, which confirms the address as well (see below).
+
+Neither registration nor sign-in grants it. A new account is unverified, and a
+confirmed address proves nothing about who holds the password: the owner may
+have opened the confirmation mail of an account somebody else registered,
+before the address was listed. So an operator who adds their address to
+`SUPERADMIN_EMAILS` *after* their account exists (the usual bootstrapping
+order: they find no admin screens, then edit the env file) uses "forgot
+password" and redeems that link.
+
+**If the address is already taken.** If registering a listed address answers
+`auth.email_taken` and you did not create that account, someone else did. Use
+"forgot password", or open the confirmation mail they caused if you have not
+yet: either asks you for a new password, signs everybody else out, confirms the
+address and promotes the account, so it becomes yours. Register the listed address before you open signup
+to anyone else and the question never comes up.
+
+Admins created before this check existed keep their role (removal is not
+mirrored, below). After upgrading, list the administrators whose address was
+never verified and demote any you do not recognise:
+`SELECT email FROM users WHERE roles ? 'admin' AND NOT email_verified;`
 
 Matching is case-insensitive. Activation rides along, so a listed address is
 reactivated if it was suspended — locking the only administrator out of their own
-installation has no recovery path through the UI. Removal is deliberately not
+installation has no recovery path through the UI. That happens where the role is
+granted: by a password reset, or by the verification link of a listed account
+whose address is unconfirmed, which the suspended and rejected screens offer to
+send again. Removal is deliberately not
 mirrored: taking an address off the list does not strip the role, because roles
 are also granted by hand in the admin screens and a startup reconciliation would
 silently undo those.
 
 Delete this function and a fresh deployment has no way to reach the admin screens
 at all.
+
+## Re-authentication
+
+A superadmin confirms their password again before a critical action on
+`/api/v1/admin` (assigning an event's owner, deleting an event). The gate is
+`app/logic/admin/reauth.py::require_recent_reauth`; the whole flow is in
+[`ADMIN.md`](ADMIN.md#re-authentication). The parts that touch authentication:
+
+- The confirmation is stamped on `auth_sessions.reauthenticated_at` of the
+  session the access token names (`jti`, read by `deps.current_session_id`).
+  It holds for 10 minutes, on that device only, and ends with the session. An
+  access token of another session gets no grace.
+- `rotate_refresh_session` copies it to the successor row, or the grace would
+  end at the next refresh. The grace is read from the device's live row, the
+  unrevoked one sharing `family_id` with the row the token names. Logout,
+  ending a session, a password change or reset and reuse detection revoke it,
+  so they end the grace even for an access token that is still good.
+- A wrong password is `403 admin.password_incorrect`, not
+  `auth.invalid_credentials`, which is worded for sign-in. The failed attempt
+  is written to the audit log and committed before the error is raised.
+  No confirmation yet is `403 admin.reauth_required`. Neither is a 401, so the
+  client does not try to refresh its token.
+- Every attempt counts against `password_confirm` in the table above, shared
+  with `POST /auth/change-password`.
+- Under the E2E bypass there is no session, so nothing is stamped and every
+  critical call has to carry the password.
 
 ## The E2E bypass
 

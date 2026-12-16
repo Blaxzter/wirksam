@@ -8,12 +8,20 @@
  * home page where every request comes back 403, and each can still sign out or
  * delete the account. The router guard picks the route; the text comes from
  * the store, so both routes render whatever is actually true.
+ *
+ * An account whose address is not confirmed yet can ask for the link again
+ * here, in every one of the three states, since the profile page that otherwise
+ * offers it is out of reach. For an address in `SUPERADMIN_EMAILS` that link is
+ * the way back in: confirming it (and choosing the password on the page it
+ * opens) approves and reactivates the account and makes it the administrator.
+ * Signing in no longer does that for an unconfirmed address.
  */
 import { computed, ref } from 'vue'
 
-import { Ban, Hourglass, LogOut, RefreshCw } from '@lucide/vue'
+import { Ban, Hourglass, LoaderIcon, LogOut, MailIcon, RefreshCw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -32,10 +40,12 @@ import {
 
 import LanguageSwitch from '@/components/utils/LanguageSwitch.vue'
 
+import { toastApiError } from '@/lib/api-errors'
+
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
-const { delete: del } = useAuthenticatedClient()
+const { delete: del, post } = useAuthenticatedClient()
 
 type BlockedState = 'suspended' | 'pending' | 'rejected'
 
@@ -58,6 +68,28 @@ const description = computed(() =>
     ? t('common.accountSuspended.description')
     : t(`common.accountApproval.${state.value}.description`),
 )
+
+const unverifiedEmail = computed(() => {
+  const profile = authStore.profile
+  return profile?.email && !profile.email_verified ? profile.email : null
+})
+
+const resending = ref(false)
+
+/** Answered 202 whatever happens; only a rate limit comes back as an error. */
+const resendVerification = async () => {
+  resending.value = true
+  try {
+    await post<void>({ url: '/auth/resend-verification' })
+    toast.success(
+      t('common.accountApproval.unverified.sent', { email: unverifiedEmail.value ?? '' }),
+    )
+  } catch (error) {
+    toastApiError(error)
+  } finally {
+    resending.value = false
+  }
+}
 
 const checking = ref(false)
 
@@ -122,6 +154,28 @@ const handleDeleteAccount = async () => {
           {{ t('common.accountSuspended.reasonLabel') }}
         </p>
         <p class="text-sm text-destructive-foreground">{{ reason }}</p>
+      </div>
+
+      <div
+        v-if="unverifiedEmail"
+        class="mt-4 rounded-lg border bg-muted/40 p-4 text-left"
+        data-testid="blocked-unverified"
+      >
+        <p class="text-sm text-muted-foreground">
+          {{ t('common.accountApproval.unverified.description', { email: unverifiedEmail }) }}
+        </p>
+        <Button
+          class="mt-3"
+          size="sm"
+          variant="outline"
+          data-testid="btn-resend-verification"
+          :disabled="resending"
+          @click="resendVerification"
+        >
+          <LoaderIcon v-if="resending" class="mr-2 h-4 w-4 animate-spin" />
+          <MailIcon v-else class="mr-2 h-4 w-4" />
+          {{ t('common.accountApproval.unverified.resend') }}
+        </Button>
       </div>
 
       <div class="mt-8 flex flex-wrap items-center justify-center gap-3">

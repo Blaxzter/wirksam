@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
@@ -140,6 +141,21 @@ class User(Base, table=True):
         default=None,
         sa_column=sa.Column(sa.String, nullable=True),
         description="Reason for account rejection",
+    )
+    # Access tokens are stateless and live 15 minutes, so revoking every session
+    # leaves the ones already handed out working until they expire. Where that
+    # is not good enough (a mailed link took the account over, perhaps from
+    # somebody who registered an address they do not own) this cuts them off:
+    # ``deps`` refuses a token issued at or before it. One more column on a row
+    # every request loads anyway, rather than a session lookup per request.
+    sessions_revoked_at: datetime | None = Field(
+        default=None,
+        sa_column=sa.Column(sa.DateTime, nullable=True),
+        description=(
+            "Naive UTC: access tokens issued at or before this moment are refused. "
+            "Set when a reset link, or the verification link of a "
+            "SUPERADMIN_EMAILS address, takes the account over"
+        ),
     )
 
     phone_number: str | None = Field(

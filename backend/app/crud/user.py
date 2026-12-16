@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Sequence
 from typing import Literal
 
@@ -36,6 +37,27 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         """
         result = await db.execute(
             select(User).where(func.lower(col(User.email)) == email.strip().lower())
+        )
+        return result.scalar_one_or_none()
+
+    async def lock(self, db: AsyncSession, *, user_id: uuid.UUID) -> User | None:
+        """Load an account and hold its row (``FOR UPDATE``) until the transaction ends.
+
+        The account's credentials change under this lock: sign-in and refresh
+        take it before they open or renew a session, and a mailed link that
+        takes the account over takes it before it revokes them. Without it a
+        sign-in that checked the old password, or a refresh that read its
+        session as live, could add a session after the takeover had already
+        listed the ones to revoke. Always lock the user before its sessions.
+
+        ``populate_existing`` because the row is often loaded already in this
+        request, and the point is to read it as it is now, not as it was.
+        """
+        result = await db.execute(
+            select(User)
+            .where(col(User.id) == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         return result.scalar_one_or_none()
 

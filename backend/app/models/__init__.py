@@ -6,6 +6,7 @@ This module provides the base SQLModel class and imports for database models.
 
 from sqlmodel import SQLModel
 
+from .admin_audit import AdminAudit
 from .auth_session import AuthSession
 from .base import Base  # Import the Base model for common fields and functionality
 from .booking import Booking
@@ -60,6 +61,7 @@ from .work_log import WorkLog
 __all__ = [
     "SQLModel",
     "Base",
+    "AdminAudit",
     "AuthSession",
     "Booking",
     "BookingReminder",

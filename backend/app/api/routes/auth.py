@@ -27,7 +27,7 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
-from app.api.deps import CurrentUser, DBDep
+from app.api.deps import AnyUser, CurrentUser, DBDep, RequestSessionId
 from app.core.config import settings
 from app.core.errors import raise_problem
 from app.core.logger import get_logger
@@ -35,12 +35,12 @@ from app.core.rate_limit import (
     client_ip,
     forgot_password_limiter,
     login_limiter,
+    password_confirm_limiter,
     register_limiter,
     resend_verification_limiter,
     reset_password_limiter,
     sandbox_limiter,
 )
-from app.core.security import AuthTokenError, decode_access_token
 from app.core.turnstile import verify_turnstile
 from app.logic.auth import service
 from app.logic.auth.emails import send_password_reset_email, send_verify_email
@@ -129,30 +129,6 @@ def _client_labels(request: Request) -> tuple[str | None, str | None]:
     the login it arrived with.
     """
     return request.headers.get("user-agent"), client_ip(request)
-
-
-def _requesting_session_id(request: Request) -> uuid.UUID | None:
-    """Which ``auth_sessions`` row this request's access token belongs to.
-
-    Used to label "this device" in the session list and to spare the caller's
-    own session when a password change signs the others out. Both are cosmetic
-    or fail-safe, which is why this returns ``None`` instead of raising: the
-    routes that call it are already behind ``CurrentUser``, so the token has
-    been validated by the time we get here, and under the E2E header bypass
-    there is no bearer token to read at all.
-
-    The decode is repeated rather than taken from ``deps.AccessClaimsDep``
-    precisely because of that bypass — as a dependency it would turn the
-    Security settings screen into a 401 for the entire Playwright suite.
-    """
-    header = request.headers.get("authorization", "")
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        return None
-    try:
-        return decode_access_token(token).session_id
-    except AuthTokenError:
-        return None
 
 
 def _to_session_read(
@@ -454,13 +430,20 @@ async def verify_email(
     browser from the one that registered — a phone, or a mail client's
     in-app view — and requiring a session there would strand people who did
     exactly what the mail told them to.
+
+    One case asks for more: an address in ``SUPERADMIN_EMAILS`` that this link
+    would make the administrator answers ``409 auth.password_required`` until a
+    ``password`` comes with it, and is then taken over like a reset (new
+    password, every device signed out). See ``service.verify_email``.
     """
-    _ = await service.verify_email(session, token=body.token)
+    _ = await service.verify_email(
+        session, token=body.token, new_password=body.password
+    )
 
 
 @router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
 async def resend_verification(
-    current_user: CurrentUser,
+    current_user: AnyUser,
     background_tasks: BackgroundTasks,
     session: DBDep,
 ) -> None:
@@ -469,6 +452,15 @@ async def resend_verification(
     Flat 202 in every case, including the two where nothing is sent (the
     address is already confirmed, or the account has none). There is nothing
     for the caller to do differently and nothing worth a different screen.
+
+    ``AnyUser`` rather than ``CurrentUser``, so a pending account can ask too.
+    A ``SUPERADMIN_EMAILS`` address registered on an "approval" or "invite"
+    deployment waits in the queue until its link is redeemed, and on a fresh
+    deployment there is nobody else to let it out: refusing it here would leave
+    the operator with an expired link and no way to get another. Someone who
+    registered such an address without owning it can use this to mail its owner
+    (three times an hour), but the link only hands the owner the account: it
+    asks for a new password and signs the registrant out (``verify_email``).
     """
     if current_user.is_sandbox:
         raise_problem(
@@ -497,8 +489,8 @@ async def resend_verification(
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
     body: ChangePasswordRequest,
-    request: Request,
     current_user: CurrentUser,
+    session_id: RequestSessionId,
     session: DBDep,
 ) -> None:
     """Change the signed-in account's password and sign the other devices out.
@@ -516,11 +508,14 @@ async def change_password(
             code="sandbox.not_available",
             detail="Account settings are not part of the demo",
         )
+    # The same budget as a superadmin's re-authentication: both check the
+    # password behind an access token, so neither may be a guessing oracle.
+    await password_confirm_limiter.check(str(current_user.id))
     revoked = await service.change_password(
         session,
         user=current_user,
         data=body,
-        current_session_id=_requesting_session_id(request),
+        current_session_id=session_id,
     )
     logger.info(
         f"Password changed for user {current_user.id}; "
@@ -530,8 +525,8 @@ async def change_password(
 
 @router.get("/sessions", response_model=list[AuthSessionRead])
 async def list_sessions(
-    request: Request,
     current_user: CurrentUser,
+    session_id: RequestSessionId,
     session: DBDep,
 ) -> list[AuthSessionRead]:
     """Every device currently signed in as this account, newest sign-in first.
@@ -540,9 +535,8 @@ async def list_sessions(
     it rather than inviting someone to sign themselves out and wonder why the
     page went blank.
     """
-    current_session_id = _requesting_session_id(request)
     rows = await service.list_sessions(session, user=current_user)
-    return [_to_session_read(row, current_session_id) for row in rows]
+    return [_to_session_read(row, session_id) for row in rows]
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

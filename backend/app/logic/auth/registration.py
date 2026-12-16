@@ -24,9 +24,17 @@ side by side.
 Two exemptions apply in every mode, and both exist so a deployment cannot lock
 itself out:
 
-* An address in ``SUPERADMIN_EMAILS`` always gets in, approved. On a fresh
+* An address in ``SUPERADMIN_EMAILS`` is never turned away. On a fresh
   "approval" or "invite" deployment the first superadmin is the only person who
-  could approve or invite anyone else.
+  could approve or invite anyone else. It is not *let in* on that basis,
+  though: at this point nobody has shown that they own the address. Where the
+  ordinary rules would refuse it (no invitation, a domain outside the list) or
+  queue it, it starts "pending", and its own verification link approves it and
+  makes it the administrator (``service.verify_email``), after whoever opened
+  the link has chosen the account's password. There, a stranger who typed the
+  address in gets an account that can only read and delete itself, until the
+  owner opens the link and takes it from them; the existing superadmins, if
+  any, are told it is waiting.
 * A valid invitation addressed to the person signing up (or a link invitation
   they arrived through) counts as the decision the queue would have made, when
   ``REGISTRATION_INVITE_BYPASS`` is on. In "invite" mode it is required anyway.
@@ -145,10 +153,12 @@ async def admit_registration(
     * ``auth.invitation_required``: "invite" mode and no usable invitation.
     * ``auth.email_domain_not_allowed``: the address is outside
       the allowed domains and no invitation lets it past.
-    """
-    if is_superadmin_email(email):
-        return "approved"
 
+    Neither is raised for a ``SUPERADMIN_EMAILS`` address, which starts
+    "pending" instead (see the module docstring). Where the rules would approve
+    anyone, they approve it too: approval grants nothing on its own.
+    """
+    listed = is_superadmin_email(email)
     mode = policy.mode
     # Only looked up when it can change the answer: in "open" mode with no
     # domain list there is nothing for an invitation to bypass.
@@ -161,6 +171,8 @@ async def admit_registration(
         )
 
     if mode == "invite" and not invited:
+        if listed:
+            return "pending"
         raise_problem(
             403,
             code="auth.invitation_required",
@@ -169,6 +181,8 @@ async def admit_registration(
 
     bypass = invited and policy.invite_bypass
     if not email_domain_allowed(email, policy.allowed_domains) and not bypass:
+        if listed:
+            return "pending"
         raise_problem(
             403,
             code="auth.email_domain_not_allowed",

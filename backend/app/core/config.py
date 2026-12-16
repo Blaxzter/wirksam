@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     FRONTEND_HOST: str = "http://localhost:5555"
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
     TESTING: bool | None = None
+    # The release tag, baked into the backend image by the ``APP_VERSION``
+    # build arg (``backend/Dockerfile``, ``deploy-production.yml``). "dev"
+    # means unknown: the admin system block then reports no version.
+    APP_VERSION: str = "dev"
 
     BACKEND_CORS_ORIGINS: Annotated[
         list[AnyUrl] | str, BeforeValidator(parse_cors)
@@ -186,9 +190,10 @@ class Settings(BaseSettings):
     # Email-borne auth tokens
     #
     # A reset link is a password sitting in an inbox, so it expires within the
-    # hour. A verification link grants nothing on its own — login is not
-    # blocked on an unverified address — and is often opened a day later on
-    # another device, so it gets the generous window.
+    # hour. A verification link grants nothing on its own (login is not
+    # blocked on an unverified address; only a SUPERADMIN_EMAILS address gains
+    # anything from it) and is often opened a day later on another device, so
+    # it gets the generous window.
     EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 1
     EMAIL_VERIFY_TOKEN_EXPIRE_HOURS: int = 48
 
@@ -239,9 +244,12 @@ class Settings(BaseSettings):
     #   required anyway, so there it only decides whether the domain list
     #   still applies to invited addresses.
     #
-    # SUPERADMIN_EMAILS always get in, whatever the mode. Without that, an
-    # "invite" or "approval" deployment would have no way to create the very
-    # first administrator, who is the only one who could approve anyone.
+    # SUPERADMIN_EMAILS are never turned away, whatever the mode. Without that,
+    # an "invite" or "approval" deployment would have no way to create the very
+    # first administrator, who is the only one who could approve anyone. Where
+    # the rules would refuse or queue such a signup it starts "pending", and its
+    # own verification link approves it, together with a new password
+    # (app/logic/auth/registration.py, service.verify_email).
     REGISTRATION_MODE: Literal["open", "approval", "invite"] = "open"
     # Typed ``list | str`` for the same reason as BACKEND_CORS_ORIGINS: a plain
     # ``list`` makes pydantic-settings JSON-decode the variable, and the

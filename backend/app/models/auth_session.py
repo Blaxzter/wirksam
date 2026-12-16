@@ -22,10 +22,10 @@ class AuthSession(Base, table=True):
     would shadow the first in exactly the places that matter.
 
     Rotation revokes this row and inserts a successor that inherits the
-    device's ``created_at``, rather than swapping the hash in place. That costs
-    a row per refresh and buys the property this design exists for: after
-    rotation the spent digest still matches something, and what it matches is a
-    dead session. Revocation likewise stamps ``revoked_at`` and keeps the row,
+    device's ``created_at`` and ``family_id``, rather than swapping the hash in
+    place. That costs a row per refresh and buys the property this design
+    exists for: after rotation the spent digest still matches something, and
+    what it matches is a dead session. Revocation likewise stamps ``revoked_at`` and keeps the row,
     both so the Security settings list can still show the device and so that
     presenting an already-revoked token is distinguishable from presenting a
     token that never existed — the former is treated as theft and revokes every
@@ -68,6 +68,23 @@ class AuthSession(Base, table=True):
         default=None,
         sa_column=sa.Column(sa.DateTime, nullable=True),
         description="Last successful refresh through this session (naive UTC)",
+    )
+    reauthenticated_at: datetime | None = Field(
+        default=None,
+        sa_column=sa.Column(sa.DateTime, nullable=True),
+        description=(
+            "When a superadmin last confirmed their password on this device "
+            "(app/logic/admin/reauth.py); carried across rotation, so it ends "
+            "with the session (naive UTC)"
+        ),
+    )
+    family_id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        sa_column=sa.Column(sa.Uuid, nullable=False, index=True),
+        description=(
+            "The device: drawn at sign-in and copied by every rotation, so all "
+            "rows of one session share it and at most one of them is live"
+        ),
     )
     user_agent: str | None = Field(
         default=None,

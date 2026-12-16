@@ -2,6 +2,258 @@
 import * as z from 'zod'
 
 /**
+ * ActivityItem
+ *
+ * One line of the platform feed: a single thing, or a count per hour.
+ */
+export const zActivityItem = z
+  .object({
+    ts: z.iso.datetime().register(z.globalRegistry, {
+      description: 'Exact time, or the start of the local hour for an aggregate',
+    }),
+    day: z.iso.date().register(z.globalRegistry, {
+      description: 'Local date in EVENT_TIMEZONE',
+    }),
+    kind: z.enum([
+      'event.created',
+      'accounts.registered',
+      'shared_list.signups',
+      'help_request.created',
+      'event.members_joined',
+    ]),
+    event_id: z.uuid().nullish(),
+    event_name: z.string().nullish(),
+    shared_list_id: z.uuid().nullish(),
+    list_title: z.string().nullish(),
+    task_name: z.string().nullish(),
+    actor_label: z.string().nullish(),
+    count: z.int().nullish(),
+    pending_count: z.int().nullish(),
+    guest_count: z.int().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: 'One line of the platform feed: a single thing, or a count per hour.',
+  })
+
+/**
+ * ActivityPage
+ *
+ * Whole days of the feed, newest first.
+ */
+export const zActivityPage = z
+  .object({
+    items: z.array(zActivityItem),
+    next_before: z.iso.datetime().nullish(),
+    truncated: z
+      .boolean()
+      .register(z.globalRegistry, {
+        description:
+          "The page's last day had more items than one page holds per day: its oldest are left out, and the next page starts the day before",
+      })
+      .optional()
+      .default(false),
+  })
+  .register(z.globalRegistry, {
+    description: 'Whole days of the feed, newest first.',
+  })
+
+/**
+ * AdminAssignOwner
+ *
+ * Make someone the sole owner of an event; every other owner becomes admin.
+ */
+export const zAdminAssignOwner = z
+  .object({
+    reason: z.string().min(3).max(500).register(z.globalRegistry, {
+      description: 'Why the action is taken; stored in the audit log',
+    }),
+    password: z.string().nullish(),
+    user_id: z.uuid(),
+    notify: z
+      .boolean()
+      .register(z.globalRegistry, {
+        description: 'Tell the new owner',
+      })
+      .optional()
+      .default(true),
+  })
+  .register(z.globalRegistry, {
+    description: 'Make someone the sole owner of an event; every other owner becomes admin.',
+  })
+
+/**
+ * AdminAuditRead
+ */
+export const zAdminAuditRead = z.object({
+  id: z.int(),
+  created_at: z.iso.datetime(),
+  actor_id: z.uuid(),
+  actor_label: z.string(),
+  action: z.string(),
+  target_type: z.string().nullable(),
+  target_id: z.uuid().nullable(),
+  target_label: z.string().nullable(),
+  reason: z.string().nullable(),
+  confirmed_by_password: z.boolean(),
+  details: z.record(z.string(), z.unknown()),
+})
+
+/**
+ * AdminAuditPage
+ */
+export const zAdminAuditPage = z.object({
+  items: z.array(zAdminAuditRead),
+  total: z.int(),
+  skip: z.int(),
+  limit: z.int(),
+})
+
+/**
+ * AdminBadge
+ *
+ * The count behind the admin navigation badge.
+ */
+export const zAdminBadge = z
+  .object({
+    pending_registrations: z.int(),
+  })
+  .register(z.globalRegistry, {
+    description: 'The count behind the admin navigation badge.',
+  })
+
+/**
+ * AdminCriticalConfirm
+ *
+ * The body of every critical admin action: why, and (unless recent) the password.
+ */
+export const zAdminCriticalConfirm = z
+  .object({
+    reason: z.string().min(3).max(500).register(z.globalRegistry, {
+      description: 'Why the action is taken; stored in the audit log',
+    }),
+    password: z.string().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: 'The body of every critical admin action: why, and (unless recent) the password.',
+  })
+
+/**
+ * AdminEventCounts
+ */
+export const zAdminEventCounts = z.object({
+  all: z.int(),
+  running: z.int(),
+  upcoming: z.int(),
+  past: z.int(),
+  no_owner: z.int(),
+})
+
+/**
+ * AdminEventOwner
+ */
+export const zAdminEventOwner = z.object({
+  user_id: z.uuid(),
+  label: z.string(),
+  active: z.boolean().register(z.globalRegistry, {
+    description: 'Active and approved',
+  }),
+})
+
+/**
+ * AdminEventRow
+ */
+export const zAdminEventRow = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  is_featured: z.boolean(),
+  status: z.enum(['draft', 'published', 'archived']),
+  time_status: z.enum(['running', 'upcoming', 'past']).register(z.globalRegistry, {
+    description: "On the event's own clock",
+  }),
+  visibility: z.enum(['public', 'private']),
+  start_date: z.iso.date(),
+  end_date: z.iso.date(),
+  timezone: z.string(),
+  owner: zAdminEventOwner.nullable(),
+  has_active_owner: z.boolean(),
+  member_count: z.int().register(z.globalRegistry, {
+    description: 'Members, list guests not counted',
+  }),
+  slots_total: z.int(),
+  slots_booked: z.int().register(z.globalRegistry, {
+    description: 'Confirmed, capped per shift',
+  }),
+  booked_percent: z.int().nullable(),
+  last_activity_at: z.iso.datetime(),
+})
+
+/**
+ * AdminEventListResponse
+ */
+export const zAdminEventListResponse = z.object({
+  items: z.array(zAdminEventRow),
+  total: z.int(),
+  skip: z.int(),
+  limit: z.int(),
+  counts: zAdminEventCounts,
+})
+
+/**
+ * AdminReauthRequest
+ *
+ * Confirm the password, so critical actions from this device skip asking for a while.
+ */
+export const zAdminReauthRequest = z
+  .object({
+    password: z.string().register(z.globalRegistry, {
+      description: 'Password as typed; never stored or logged',
+    }),
+  })
+  .register(z.globalRegistry, {
+    description:
+      'Confirm the password, so critical actions from this device skip asking for a while.',
+  })
+
+/**
+ * AdminReauthStatus
+ *
+ * Until when this device's password confirmation holds.
+ */
+export const zAdminReauthStatus = z
+  .object({
+    valid_until: z.iso.datetime().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: "Until when this device's password confirmation holds.",
+  })
+
+/**
+ * AdminSetFeatured
+ */
+export const zAdminSetFeatured = z.object({
+  is_featured: z.boolean(),
+})
+
+/**
+ * AdminSystem
+ */
+export const zAdminSystem = z.object({
+  sentry_enabled: z.boolean(),
+  app_version: z.string().nullable(),
+  migrations_current: z.boolean().nullable(),
+  db_revision: z.string().nullable(),
+  code_heads: z.array(z.string()),
+  registration_mode: z.string(),
+  turnstile_enabled: z.boolean(),
+  emails_configured: z.boolean(),
+  sandbox_enabled: z.boolean(),
+  sandbox_ttl_minutes: z.int(),
+  sandbox_max_active: z.int(),
+  shared_lists_enabled: z.boolean(),
+  storage_backend: z.string(),
+})
+
+/**
  * AffectedBookingInfo
  */
 export const zAffectedBookingInfo = z.object({
@@ -657,6 +909,14 @@ export const zEventListResponse = z.object({
 })
 
 /**
+ * EventRef
+ */
+export const zEventRef = z.object({
+  id: z.uuid(),
+  name: z.string(),
+})
+
+/**
  * EventTeamJoin
  */
 export const zEventTeamJoin = z.object({
@@ -707,6 +967,23 @@ export const zEventUpdate = z.object({
     .nullish(),
   logo_dark_tile: z.boolean().nullish(),
 })
+
+/**
+ * EventsWithoutOwner
+ *
+ * Events that are not over and have no active, approved owner.
+ */
+export const zEventsWithoutOwner = z
+  .object({
+    count: z.int(),
+    sample: z.array(zEventRef).register(z.globalRegistry, {
+      description: 'At most three, soonest first',
+    }),
+    needs_attention: z.boolean(),
+  })
+  .register(z.globalRegistry, {
+    description: 'Events that are not over and have no active, approved owner.',
+  })
 
 /**
  * ExcludedShift
@@ -789,6 +1066,22 @@ export const zGuestCancelRequest = z.object({
   token: z.string().max(128),
   booking_id: z.uuid(),
 })
+
+/**
+ * GuestMailLimitHit
+ *
+ * An event whose guest mail reached the daily ceiling (rolling 24 hours).
+ */
+export const zGuestMailLimitHit = z
+  .object({
+    event_id: z.uuid(),
+    event_name: z.string(),
+    mails_24h: z.int(),
+    limit: z.int(),
+  })
+  .register(z.globalRegistry, {
+    description: 'An event whose guest mail reached the daily ceiling (rolling 24 hours).',
+  })
 
 /**
  * GuestPassRequest
@@ -1380,6 +1673,24 @@ export const zOnSiteUpdate = z.object({
 })
 
 /**
+ * OwnerCandidate
+ *
+ * Someone who could take over an event.
+ */
+export const zOwnerCandidate = z
+  .object({
+    user_id: z.uuid(),
+    label: z.string(),
+    email: z.string().register(z.globalRegistry, {
+      description: 'The only full contact detail /admin returns, to tell namesakes apart',
+    }),
+    event_role: z.enum(['owner', 'admin', 'member']).nullable(),
+  })
+  .register(z.globalRegistry, {
+    description: 'Someone who could take over an event.',
+  })
+
+/**
  * OwnershipTransferRequest
  *
  * Request body for transferring a user's owned content to another user.
@@ -1411,6 +1722,46 @@ export const zOwnershipTransferResult = z
   .register(z.globalRegistry, {
     description: 'Summary of a completed ownership transfer.',
   })
+
+/**
+ * PendingRegistrations
+ */
+export const zPendingRegistrations = z.object({
+  count: z.int(),
+  oldest_at: z.iso.datetime().nullable(),
+  registration_mode: z.enum(['open', 'approval', 'invite']),
+  needs_attention: z.boolean(),
+})
+
+/**
+ * PeriodCount
+ *
+ * A count in the chosen period and in the one before it.
+ */
+export const zPeriodCount = z
+  .object({
+    current: z.int(),
+    previous: z.int(),
+  })
+  .register(z.globalRegistry, {
+    description: 'A count in the chosen period and in the one before it.',
+  })
+
+/**
+ * AdminKpis
+ */
+export const zAdminKpis = z.object({
+  accounts_total: z.int(),
+  accounts_new: zPeriodCount,
+  active_accounts: zPeriodCount,
+  events_running: z.int(),
+  events_upcoming: z.int(),
+  bookings: zPeriodCount,
+  list_signups: zPeriodCount,
+  sandboxes_active: z.int(),
+  sandboxes_max: z.int(),
+  sandbox_enabled: z.boolean(),
+})
 
 /**
  * PointPersonVouchers
@@ -1804,6 +2155,15 @@ export const zSandboxCreate = z
     description:
       'Ask for a demo session.\n\nDeliberately tiny and entirely anonymous: no address, no password, nothing\nto verify. The language is carried so the seeded event reads in the same\nlanguage as the page the visitor clicked from — a German landing page that\nopens an English demo is a jarring first impression.',
   })
+
+/**
+ * SandboxLoad
+ */
+export const zSandboxLoad = z.object({
+  active: z.int(),
+  max: z.int(),
+  needs_attention: z.boolean(),
+})
 
 /**
  * ScheduleOverride
@@ -2613,6 +2973,30 @@ export const zStaffingHour = z
   .register(z.globalRegistry, {
     description: 'One hour of the event that still needs people, next to who has time.',
   })
+
+/**
+ * StorageQueue
+ */
+export const zStorageQueue = z.object({
+  count: z.int(),
+  oldest_at: z.iso.datetime().nullable(),
+  backend: z.enum(['postgres', 's3']),
+  needs_attention: z.boolean(),
+})
+
+/**
+ * AdminAttention
+ */
+export const zAdminAttention = z.object({
+  open_items: z.int().register(z.globalRegistry, {
+    description: 'Blocks that need attention; the mail-limit list counts as one',
+  }),
+  pending_registrations: zPendingRegistrations,
+  events_without_owner: zEventsWithoutOwner,
+  guest_mail_limit: z.array(zGuestMailLimitHit),
+  storage_deletions: zStorageQueue,
+  sandbox: zSandboxLoad,
+})
 
 /**
  * TaskBookingEntry
@@ -4395,6 +4779,7 @@ export const zVerifyEmailRequest = z
     token: z.string().min(1).max(255).register(z.globalRegistry, {
       description: 'Secret from the verification link',
     }),
+    password: z.string().nullish(),
   })
   .register(z.globalRegistry, {
     description: 'Redeem a verification link.',
@@ -4734,6 +5119,35 @@ export const zListGuestExport = z
     description:
       "Everything stored about one guest, for a request under Art. 15 GDPR.\n\nThe manage link's nonce and the aliases of merged chains are left out:\nthey are credentials, not data about the person. ``name`` and ``phone``\nare the guest user's; each booking carries the name, phone and first-name\nconsent of its own sign-up.",
   })
+
+/**
+ * WeeklySignups
+ */
+export const zWeeklySignups = z.object({
+  week_start: z.iso.date().register(z.globalRegistry, {
+    description: 'Monday, local to EVENT_TIMEZONE',
+  }),
+  iso_year: z.int(),
+  iso_week: z.int(),
+  count: z.int(),
+})
+
+/**
+ * AdminOverview
+ */
+export const zAdminOverview = z.object({
+  days: z.int(),
+  generated_at: z.iso.datetime(),
+  kpis: zAdminKpis,
+  attention: zAdminAttention,
+  weekly_signups: z.array(zWeeklySignups).register(z.globalRegistry, {
+    description: 'Twelve ISO weeks, oldest first',
+  }),
+  recent_activity: z.array(zActivityItem).register(z.globalRegistry, {
+    description: 'The newest feed items',
+  }),
+  system: zAdminSystem,
+})
 
 /**
  * WorkLogCreate
@@ -5302,6 +5716,150 @@ export const zUsersTransferUserOwnershipPath = z.object({
  * Successful Response
  */
 export const zUsersTransferUserOwnershipResponse = zOwnershipTransferResult
+
+/**
+ * Successful Response
+ */
+export const zAdminGetBadgeResponse = zAdminBadge
+
+export const zAdminGetOverviewQuery = z.object({
+  days: z
+    .int()
+    .gte(1)
+    .lte(365)
+    .register(z.globalRegistry, {
+      description: 'Length of the period',
+    })
+    .optional()
+    .default(7),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminGetOverviewResponse = zAdminOverview
+
+export const zAdminListEventsQuery = z.object({
+  filter: z.enum(['all', 'running', 'upcoming', 'past', 'no_owner']).optional().default('all'),
+  q: z.string().max(100).nullish(),
+  skip: z.int().gte(0).optional().default(0),
+  limit: z.int().gte(1).lte(100).optional().default(25),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminListEventsResponse = zAdminEventListResponse
+
+export const zAdminListOwnerCandidatesPath = z.object({
+  event_id: z.uuid(),
+})
+
+export const zAdminListOwnerCandidatesQuery = z.object({
+  q: z.string().min(3).max(100),
+  reason: z.string().max(500).nullish(),
+})
+
+/**
+ * Response Admin-List Owner Candidates
+ *
+ * Successful Response
+ */
+export const zAdminListOwnerCandidatesResponse = z
+  .array(zOwnerCandidate)
+  .register(z.globalRegistry, {
+    description: 'Successful Response',
+  })
+
+export const zAdminAssignEventOwnerBody = zAdminAssignOwner
+
+export const zAdminAssignEventOwnerPath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminAssignEventOwnerResponse = zAdminEventRow
+
+export const zAdminDeleteEventBody = zAdminCriticalConfirm
+
+export const zAdminDeleteEventPath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminDeleteEventResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
+export const zAdminSetEventFeaturedBody = zAdminSetFeatured
+
+export const zAdminSetEventFeaturedPath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminSetEventFeaturedResponse = zAdminEventRow
+
+export const zAdminListActivityQuery = z.object({
+  before: z.iso.datetime().nullish(),
+  limit: z.int().gte(1).lte(100).optional().default(30),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminListActivityResponse = zActivityPage
+
+export const zAdminListAuditQuery = z.object({
+  skip: z.int().gte(0).optional().default(0),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  action: z
+    .enum([
+      'reauth.confirmed',
+      'reauth.failed',
+      'event.owner_assigned',
+      'event.deleted',
+      'event.featured',
+      'event.unfeatured',
+      'user.created',
+      'user.updated',
+      'user.approved',
+      'user.rejected',
+      'user.suspended',
+      'user.reinstated',
+      'user.admin_granted',
+      'user.admin_revoked',
+      'user.content_transferred',
+      'user.deleted',
+      'list_guest.erased',
+      'list_guest.mail_suppression_lifted',
+      'personal_data.viewed',
+    ])
+    .nullish(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminListAuditResponse = zAdminAuditPage
+
+/**
+ * Successful Response
+ */
+export const zAdminGetReauthStatusResponse = zAdminReauthStatus
+
+export const zAdminConfirmPasswordBody = zAdminReauthRequest
+
+/**
+ * Successful Response
+ */
+export const zAdminConfirmPasswordResponse = zAdminReauthStatus
 
 /**
  * Successful Response

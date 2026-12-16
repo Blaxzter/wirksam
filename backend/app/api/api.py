@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    admin,
     auth,
     avatars,
     booking_reminders,
@@ -38,6 +39,8 @@ api_router.include_router(health.router)
 # route would be shadowed by it, silently.
 api_router.include_router(auth.router)
 api_router.include_router(users.router)
+# The platform superadmin's screens; every route behind ``require_superuser``.
+api_router.include_router(admin.router)
 api_router.include_router(avatars.router)
 api_router.include_router(tasks.router)
 api_router.include_router(shifts.router)

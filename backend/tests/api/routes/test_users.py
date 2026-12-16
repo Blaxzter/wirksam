@@ -3,7 +3,12 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.users import get_current_user_profile, update_user_profile
+from app.core.config import settings
+from app.core.security import hash_token
 from app.crud.user import user as crud_user
+from app.crud.user_token import user_token as crud_user_token
+from app.logic.auth.service import sync_superadmin_role
+from app.logic.auth.tokens import issue_user_token
 from app.models.shared_list import SharedList
 from app.models.user import User
 from app.schemas.users import UserProfileUpdate
@@ -166,6 +171,75 @@ class TestUserRoutes:
         assert data["id"] == str(test_user.id)
         assert data["name"] == "Updated User"
         assert data["email"] == "updated@example.com"
+
+    async def test_moving_an_account_to_another_address_unverifies_it(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        as_admin: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """A confirmed mailbox says nothing about the next one.
+
+        Were the flag kept, an account moved onto a ``SUPERADMIN_EMAILS``
+        address would be made the administrator at its next sign-in without
+        anybody opening that mailbox. Links still waiting in the old inbox are
+        spent too: a token is bound to the account, not the address, so a
+        verification link there would confirm the new address.
+        """
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["boss@example.com"])
+        assert test_user.email_verified is True
+        tokens = [
+            await issue_user_token(db_session, user_id=test_user.id, purpose=purpose)
+            for purpose in ("verify_email", "reset_password")
+        ]
+
+        response = await async_client.patch(
+            f"/api/v1/users/{test_user.id}", json={"email": "boss@example.com"}
+        )
+
+        assert response.status_code == 200, response.text
+        await db_session.refresh(test_user)
+        assert test_user.email == "boss@example.com"
+        assert test_user.email_verified is False
+        assert sync_superadmin_role(test_user) is False
+        for token in tokens:
+            row = await crud_user_token.get_by_token_hash(
+                db_session, token_hash=hash_token(token)
+            )
+            assert row is not None and row.consumed_at is not None
+
+    async def test_recasing_an_address_keeps_it_verified(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        as_admin: None,
+    ):
+        """Addresses are compared case-insensitively everywhere, here too."""
+        response = await async_client.patch(
+            f"/api/v1/users/{test_user.id}", json={"email": "Test@Example.com"}
+        )
+
+        assert response.status_code == 200, response.text
+        await db_session.refresh(test_user)
+        assert test_user.email_verified is True
+
+    async def test_an_edit_that_leaves_the_address_alone_keeps_it_verified(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        as_admin: None,
+    ):
+        response = await async_client.patch(
+            f"/api/v1/users/{test_user.id}", json={"name": "Renamed"}
+        )
+
+        assert response.status_code == 200, response.text
+        await db_session.refresh(test_user)
+        assert test_user.email_verified is True
 
     async def test_delete_user(
         self,

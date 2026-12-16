@@ -23,6 +23,32 @@ function affectsSidebar(url: string): boolean {
   return SIDEBAR_AFFECTING_PATH.test(url) && !SIDEBAR_IGNORED_PATH.test(url)
 }
 
+// The 401s that say "this access token is no good any more" rather than
+// "you may not": a token issued before the account was taken over (a password
+// reset or an administrator's confirmation on another device), or one the
+// server saw as expired before this browser did.
+const RENEWABLE_REFUSALS = new Set(['auth.session_revoked', 'auth.token_expired'])
+
+function refusedToken(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const response = (error as { response?: { status?: number; data?: unknown } }).response
+  if (response?.status !== 401) return false
+  const code = (response.data as { code?: unknown } | null | undefined)?.code
+  return typeof code === 'string' && RENEWABLE_REFUSALS.has(code)
+}
+
+/**
+ * After the session turned out to be over: back to the sign-in screen, if the
+ * page needs one. Imported lazily because the router imports the auth store,
+ * which builds this composable.
+ */
+async function leaveForSignIn(): Promise<void> {
+  const { default: router } = await import('@/router')
+  const current = router.currentRoute.value
+  if (!current.matched.some((record) => record.beforeEnter)) return
+  await router.push({ name: 'login', query: { redirect: current.fullPath } })
+}
+
 /**
  * Composable for making authenticated API calls
  * Uses the built-in security mechanism of the generated client
@@ -72,12 +98,32 @@ export function useAuthenticatedClient() {
     type ClientMethodOptions = Parameters<(typeof client)[M]>[0]
     const clientMethod = client[method] as (opts: ClientMethodOptions) => Promise<T>
 
-    const requestOptions: ClientMethodOptions =
-      typeof options === 'string'
-        ? ({ url: options, security: [bearerAuth], auth: authCallback } as ClientMethodOptions)
-        : ({ ...options, security: [bearerAuth], auth: authCallback } as ClientMethodOptions)
+    const send = (auth: () => Promise<string>): Promise<T> =>
+      clientMethod(
+        typeof options === 'string'
+          ? ({ url: options, security: [bearerAuth], auth } as ClientMethodOptions)
+          : ({ ...options, security: [bearerAuth], auth } as ClientMethodOptions),
+      )
 
-    const result = await clientMethod(requestOptions)
+    // A refused token is renewed once and the request sent again: the server
+    // refuses it before the request does anything, so a retry repeats nothing.
+    // When the renewal fails the session is gone (`refresh()` has cleared it).
+    let sentToken: string | undefined
+    let result: T
+    try {
+      result = await send(async () => {
+        sentToken = await getAuthToken()
+        return sentToken
+      })
+    } catch (error) {
+      if (sentToken === undefined || !refusedToken(error)) throw error
+      authSession.discardAccessToken(sentToken)
+      if (!(await authSession.getAccessToken())) {
+        void leaveForSignIn()
+        throw error
+      }
+      result = await send(authCallback)
+    }
 
     if (method !== 'get') {
       const url = typeof options === 'string' ? options : (options as { url?: string }).url

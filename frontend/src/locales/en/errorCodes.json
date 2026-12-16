@@ -1,4 +1,9 @@
 {
+    "admin": {
+        "owner_target_unapproved": "This account has not been approved yet.",
+        "password_incorrect": "That password is not correct.",
+        "reauth_required": "Please confirm your password to continue."
+    },
     "auth": {
         "account_pending": "Your account is still waiting for approval.",
         "account_rejected": "Your registration was not approved.",
@@ -10,6 +15,7 @@
         "invalid_token": "This link is not valid any more. Please request a new one.",
         "invitation_required": "You need an invitation to sign up here. Use the link in your invitation, or sign up with the address it was sent to.",
         "no_password_set": "This account has no password yet. Use “Forgot your password?” to choose one.",
+        "password_required": "Choose a password to finish setting up this account.",
         "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
         "session_not_found": "That session no longer exists.",
         "session_revoked": "This session was ended for security reasons. Please sign in again.",
@@ -33,7 +39,9 @@
     "event": {
         "already_invited": "That address already has an open invitation.",
         "already_member": "That person is already taking part in this event.",
+        "already_owner": "That person already owns this event.",
         "duplicate_task": "The same task was picked twice. Each task can only be copied once.",
+        "feature_requires_public": "Only public events can be featured on the home screen.",
         "forbidden": "You do not have permission to do this in this event.",
         "invalid_logo": "That file cannot be used as a logo. Use a PNG, JPG, WebP or GIF image under 20 MB.",
         "invitation_not_found": "That invitation could not be found.",

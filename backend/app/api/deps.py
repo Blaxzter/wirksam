@@ -17,6 +17,7 @@ place that knows how a credential becomes a ``User``.
 It also holds the shared lists' kill switch, which three routers share.
 """
 
+import uuid
 from collections.abc import AsyncGenerator, Callable, Coroutine, Iterable
 from contextlib import AsyncExitStack
 from typing import Annotated, Any, Final
@@ -153,6 +154,30 @@ def _normalize_required_roles(
     return list(required_roles)
 
 
+def _refuse_superseded_token(user: User, claims: AccessClaims) -> None:
+    """Refuse an access token minted before the account was taken over.
+
+    Revoking sessions stops refreshes, not the access tokens already out there,
+    which live another 15 minutes and are never looked up. A password reset and
+    the verification link that makes a ``SUPERADMIN_EMAILS`` address the
+    administrator stamp ``sessions_revoked_at`` so that whoever held the account
+    before loses it now: otherwise somebody who registered a listed address they
+    do not own would hold a superadmin token the moment its owner confirmed it.
+
+    The claim carries milliseconds (``create_access_token``), so a sign-in
+    straight after the takeover gets a token that is accepted, while one
+    minted in the same second just before it is not.
+    """
+    revoked_at = user.sessions_revoked_at
+    if revoked_at is not None and claims.issued_at <= revoked_at:
+        raise_problem(
+            status.HTTP_401_UNAUTHORIZED,
+            code="auth.session_revoked",
+            detail="This session was ended for security reasons. Please sign in again.",
+            headers=_WWW_AUTHENTICATE,
+        )
+
+
 def _refuse_list_guest(user: User) -> None:
     """Turn away a guest of a shared list, whichever dependency loaded it.
 
@@ -269,6 +294,7 @@ def current_user(
                 headers=_WWW_AUTHENTICATE,
             )
 
+        _refuse_superseded_token(user, claims)
         _refuse_list_guest(user)
         if require_active:
             _refuse_unusable(user)
@@ -281,8 +307,43 @@ def current_user(
 
 
 CurrentUser = Annotated[User, Depends(current_user())]
-CurrentSuperuser = Annotated[User, Depends(current_user("admin"))]
+
+# The platform-superadmin gate as one named object. ``current_user`` builds a
+# fresh closure on every call, and FastAPI (and the test fixtures' dependency
+# overrides) key on that object. The ``/admin`` router puts this very object in
+# its router-level ``dependencies=[...]``, so the override that ``as_admin``
+# installs for ``CurrentSuperuser`` applies there too; a second
+# ``current_user("admin")`` would silently run real auth in every test.
+require_superuser = current_user("admin")
+CurrentSuperuser = Annotated[User, Depends(require_superuser)]
 AnyUser = Annotated[User, Depends(current_user(require_active=False))]
+
+
+def current_session_id(request: Request) -> uuid.UUID | None:
+    """Which ``auth_sessions`` row this request's access token belongs to.
+
+    Used to label "this device" in the session list, to spare the caller's own
+    session when a password change signs the others out, and to find the
+    session an admin re-authentication is stamped on. This returns ``None``
+    instead of raising: every caller sits behind an identity dependency that
+    has already validated the token, and under the E2E header bypass there is
+    no bearer token to read at all.
+
+    The decode is repeated rather than taken from ``AccessClaimsDep`` precisely
+    because of that bypass: as a dependency it would turn the Security settings
+    screen into a 401 for the entire Playwright suite.
+    """
+    header = request.headers.get("authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    try:
+        return decode_access_token(token).session_id
+    except AuthTokenError:
+        return None
+
+
+RequestSessionId = Annotated[uuid.UUID | None, Depends(current_session_id)]
 
 
 async def _get_user_from_query_token(
@@ -327,6 +388,7 @@ async def _get_user_from_query_token(
                 detail="This account no longer exists. Please sign in again.",
                 headers=_WWW_AUTHENTICATE,
             )
+        _refuse_superseded_token(user, claims)
         _refuse_list_guest(user)
         return user
 

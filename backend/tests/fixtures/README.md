@@ -93,6 +93,22 @@ Shared lists and their guests, written through `crud.shared_list` and
   list's `show_names == "first"`, `guest_name` and `guest_phone` the chain's name and phone
 - `ListGuest` - what comes back: `.user`, `.guest` (the `shared_list_guests` row), `.bookings`
 
+### `admin.py`
+
+Plain helpers (not fixtures) for the superadmin tests, whose events must be
+owned by someone other than `test_admin_user`:
+
+- `NOW` - 11:30 UTC on 1 December 2026, already 2 December in Auckland; freeze
+  it with `set_instant`
+- `make_user(db, name, *, email, active, approval, sandbox, list_guest, roles, created_at, password_hash)` -
+  an account (a list guest or sandbox visitor when asked); `created_at` is the real
+  clock unless given, since `Base.created_at` does not read `clock.utc_now`
+- `make_event(db, name, *, start, end, owner, timezone, status, visibility, created_at)` -
+  an event, with `owner` as its creator and owner member
+- `add_member(db, event, user, role="member", *, created_at=None)`
+- `audit_rows(db, action=None)` - the `admin_audit` rows, oldest first
+- `role_of(db, event, user)` - a membership role read fresh from the database
+
 ### `guest_signups.py`
 
 Plain helpers (not fixtures) for the shared-list guest tests:

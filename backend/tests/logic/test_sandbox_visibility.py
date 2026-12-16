@@ -288,6 +288,25 @@ class TestFeaturing:
         assert response.status_code == 422, response.text
         assert response.json()["code"] == "event.sandbox_not_featurable"
 
+    async def test_taking_a_demo_off_reveals_nothing(
+        self,
+        async_client: AsyncClient,
+        as_admin: None,
+        test_sandbox: SandboxSetup,
+    ) -> None:
+        """Test that un-featuring a demo is refused as well.
+
+        It is always a no-op, and a 200 would answer with the whole demo event.
+        """
+        response = await async_client.patch(
+            f"{API}/events/{test_sandbox.event.id}/featured",
+            json={"is_featured": False},
+        )
+
+        assert response.status_code == 422, response.text
+        assert response.json()["code"] == "event.sandbox_not_featurable"
+        assert test_sandbox.event.name not in response.text
+
 
 # ── Tasks and shifts ──────────────────────────────────────────────
 

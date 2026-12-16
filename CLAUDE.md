@@ -123,7 +123,8 @@ participant (`owner` > `admin` > `member`). The single remaining global role is
 Identity, from `backend/app/api/deps.py`:
 
 - `CurrentUser` — validates the bearer JWT, loads the DB user, requires `is_active` and an approved registration; use for all protected endpoints
-- `CurrentSuperuser` — platform superadmin only (user management, featuring events)
+- `CurrentSuperuser` — platform superadmin only (user management, featuring events). The object inside it is `require_superuser`; use that one wherever a gate goes in `dependencies=[...]`, never a second `current_user("admin")`, which the test overrides would not catch
+- `RequestSessionId` — the `auth_sessions` id the bearer token names, or `None` (E2E header bypass); never raises
 - `AnyUser` — same, minus those two checks, so a suspended or still-pending account can still read or delete its own profile
 - `QueryTokenUser` — SSE only (`EventSource` cannot send headers, so the token arrives as `?token=…`)
 - `AccessClaimsDep` — token claims without a DB hit, for the rare case where the *session* matters and the user row does not
@@ -133,6 +134,20 @@ no remote profile: the access token carries the user id (`sub`) and the session
 id (`jti`) and nothing else, so identity is one primary-key lookup. A guest of a
 shared list (`users.is_list_guest`) has no password and no session, and every
 dependency that loads a user refuses one anyway (`403 auth.guest_account`).
+
+**The superadmin's own API** is `/admin` (`app/api/routes/admin.py` →
+`app/logic/admin/`), gated once at the router with
+`dependencies=[Depends(require_superuser)]`. Sandbox rows do not exist there
+(`404 event.not_found` before any other check), list guests appear only as
+counts, and people only as a short label (`labels.person_label`, "M. Weber").
+Every superadmin change and every superadmin view of personal data writes
+`admin_audit` through `app/logic/admin/audit.py` (`record` / `record_view`);
+grep for them to find every hook. Never put a search text, an address, a phone
+number, a list guest's name or a changed value in a row. The table is
+append-only (trigger) and has no foreign keys. A critical action (assigning an
+event owner, deleting an event) takes `reason` + `password` and calls
+`reauth.require_recent_reauth` **first**, before any write, because a wrong
+password commits its `reauth.failed` row. See [`docs/ADMIN.md`](docs/ADMIN.md).
 
 Per-event permission, from `backend/app/logic/permissions.py` — these are
 the *only* gates, so grepping for them finds every check:
@@ -204,9 +219,22 @@ hashed in `auth_sessions`, and carried in an httpOnly cookie scoped to
 profile, so there is no upsert on first login. Full description in
 [`docs/AUTH.md`](docs/AUTH.md).
 
-`app/logic/auth/service.py::sync_superadmin_role` is the only mechanism that
-grants the platform `admin` role (from `SUPERADMIN_EMAILS`, on register **and**
-sign-in). Without it a fresh deployment has no administrator.
+`app/logic/auth/service.py::sync_superadmin_role` is the only automatic
+mechanism that grants the platform `admin` role (from `SUPERADMIN_EMAILS`;
+otherwise only an existing superadmin grants it, by hand through `POST /users/`
+or `PATCH /users/{id}` with `roles`, which is audited), and only to an
+account whose address is **verified**: it runs only where a mailed link is
+redeemed together with a new password (verification or reset link), never on
+register or sign-in. Without it a fresh deployment has no administrator; without
+the verified check, whoever registers a listed address first is the
+administrator. A verification link that would promote also takes the account
+over like a reset (asks for a password, revokes every session, cuts off live
+access tokens through `users.sessions_revoked_at` and drops the Telegram, push
+and calendar-feed channels), so the mailbox owner, not whoever chose the first
+password, ends up admin. Sign-in, refresh and that takeover lock the `users` row
+(`crud_user.lock`) before they touch sessions; keep that order. Anything that
+changes `users.email` must reset `email_verified`
+(`service.forget_verification_if_moved`).
 
 Getting into an event: its admins invite by email or share a link
 (`/events/{id}/invitations` → `/invitations/{token}/accept`), or someone asks
@@ -287,8 +315,8 @@ public pages and FAQ keys. Anything those pages render must survive Node: no
 - Root `.env` — used by Docker Compose (copy from `.env.example`); restart stack after changes
 - `frontend/.env` — Vite env vars (copy from `frontend/.env.example`)
 - `SECRET_KEY` in root `.env` signs the access tokens. It defaults to `changethis`, which is fine locally (a warning) and refuses to boot in every other environment. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`
-- `SUPERADMIN_EMAILS` in root `.env` decides who gets the platform `admin` role on register or sign-in — set it before you expect to reach the admin screens
-- `REGISTRATION_MODE` (`open`, `approval`, `invite`), `REGISTRATION_ALLOWED_DOMAINS` and `REGISTRATION_INVITE_BYPASS` in root `.env` decide who may sign up. `SUPERADMIN_EMAILS` always get in, so set those first before closing signup
+- `SUPERADMIN_EMAILS` in root `.env` decides who gets the platform `admin` role once their address is verified (register, open the confirmation link and choose the password there; without SMTP the link is in the backend log) — set it before you expect to reach the admin screens
+- `REGISTRATION_MODE` (`open`, `approval`, `invite`), `REGISTRATION_ALLOWED_DOMAINS` and `REGISTRATION_INVITE_BYPASS` in root `.env` decide who may sign up. `SUPERADMIN_EMAILS` are never turned away (where the rules would refuse them they wait as pending until their confirmation link approves them), so set those first before closing signup
 - `TURNSTILE_SECRET_KEY` in root `.env` turns on the Cloudflare Turnstile bot check in front of
   registration and the shared-list sign-up; unset (the default) disables it, which is what local dev
   and the E2E suite run with.

@@ -93,6 +93,20 @@ def _code(response: Response) -> str | None:
     return response.json().get("code")
 
 
+async def _confirm(client: AsyncClient, calls: Calls) -> Response:
+    """Open the last verification link a signup mailed, as its recipient would.
+
+    With a password, as the page sends one once the server asks for it: a link
+    that makes a listed address the administrator also takes the account over
+    (``service.verify_email``). For any other account it is ignored.
+    """
+    tokens = [kwargs["token"] for name, kwargs in calls if name == "verify_email"]
+    assert tokens, "no verification mail was scheduled"
+    return await client.post(
+        f"{AUTH}/verify-email", json={"token": tokens[-1], "password": PASSWORD}
+    )
+
+
 async def _invite(
     db_session: AsyncSession,
     event: Event,
@@ -145,6 +159,20 @@ class TestOpenMode:
         assert response.json()["user"]["approval_status"] == "approved"
         assert not [c for c in quiet_side_effects if c[0] == "user.registered"]
 
+    async def test_superadmin_address_is_let_in_like_anyone_without_the_role(
+        self,
+        unauthenticated_client: AsyncClient,
+        registration: Configure,
+    ) -> None:
+        """Approval grants nothing on its own; the role waits for the link."""
+        registration(mode="open", superadmins=["boss@example.com"])
+
+        response = await _register(unauthenticated_client, email="boss@example.com")
+
+        assert response.status_code == 201, response.text
+        assert response.json()["user"]["approval_status"] == "approved"
+        assert response.json()["user"]["roles"] == []
+
 
 @pytest.mark.asyncio
 class TestApprovalMode:
@@ -187,17 +215,35 @@ class TestApprovalMode:
         assert events.status_code == 403
         assert _code(events) == "auth.account_pending"
 
-    async def test_superadmin_address_skips_the_queue(
-        self, unauthenticated_client: AsyncClient, registration: Configure
+    async def test_superadmin_address_leaves_the_queue_by_its_own_link(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        registration: Configure,
+        quiet_side_effects: Calls,
     ) -> None:
-        """Otherwise a fresh approval deployment has nobody who could approve."""
+        """Otherwise a fresh approval deployment has nobody who could approve.
+
+        But not at signup: anyone can type the operator's address into the
+        form. The account waits like any other until the link mailed to the
+        address is opened, which approves it and makes it the administrator.
+        """
         registration(mode="approval", superadmins=["boss@example.com"])
 
         response = await _register(unauthenticated_client, email="boss@example.com")
 
         assert response.status_code == 201, response.text
-        assert response.json()["user"]["approval_status"] == "approved"
-        assert response.json()["user"]["is_admin"] is True
+        assert response.json()["user"]["approval_status"] == "pending"
+        assert response.json()["user"]["is_admin"] is False
+
+        confirmed = await _confirm(unauthenticated_client, quiet_side_effects)
+
+        assert confirmed.status_code == 204
+        created = await crud_user.get_by_email(db_session, email="boss@example.com")
+        assert created is not None
+        await db_session.refresh(created)
+        assert created.approval_status == "approved"
+        assert created.roles == ["admin"]
 
     async def test_invited_address_skips_the_queue(
         self,
@@ -383,14 +429,40 @@ class TestInviteMode:
 
         assert _code(response) == "auth.invitation_required"
 
-    async def test_superadmin_address_needs_no_invitation(
-        self, unauthenticated_client: AsyncClient, registration: Configure
+    async def test_superadmin_address_needs_no_invitation_but_waits(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        registration: Configure,
+        quiet_side_effects: Calls,
     ) -> None:
+        """Let in without an invitation, or nobody could ever send the first.
+
+        Let in as "pending", though, until the address is confirmed: approved
+        outright, anyone who typed the operator's address would walk past the
+        invitation rule with a working account.
+        """
         registration(mode="invite", superadmins=["boss@example.com"])
 
         response = await _register(unauthenticated_client, email="boss@example.com")
 
         assert response.status_code == 201, response.text
+        assert response.json()["user"]["approval_status"] == "pending"
+        assert response.json()["user"]["is_admin"] is False
+        headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+        events = await unauthenticated_client.get(
+            f"{settings.API_V1_STR}/events/", headers=headers
+        )
+        assert _code(events) == "auth.account_pending"
+
+        assert (
+            await _confirm(unauthenticated_client, quiet_side_effects)
+        ).status_code == 204
+        created = await crud_user.get_by_email(db_session, email="boss@example.com")
+        assert created is not None
+        await db_session.refresh(created)
+        assert created.approval_status == "approved"
+        assert created.roles == ["admin"]
 
 
 @pytest.mark.asyncio
@@ -404,6 +476,31 @@ class TestAllowedDomains:
 
         assert response.status_code == 403
         assert _code(response) == "auth.email_domain_not_allowed"
+
+    async def test_superadmin_address_outside_the_list_waits_for_its_link(
+        self,
+        unauthenticated_client: AsyncClient,
+        db_session: AsyncSession,
+        registration: Configure,
+        quiet_side_effects: Calls,
+    ) -> None:
+        """The operator's own address need not be on the list, but must be proven."""
+        registration(domains=["gemeinde.de"], superadmins=["boss@gmail.com"])
+
+        response = await _register(unauthenticated_client, email="boss@gmail.com")
+
+        assert response.status_code == 201, response.text
+        assert response.json()["user"]["approval_status"] == "pending"
+        assert response.json()["user"]["is_admin"] is False
+
+        assert (
+            await _confirm(unauthenticated_client, quiet_side_effects)
+        ).status_code == 204
+        created = await crud_user.get_by_email(db_session, email="boss@gmail.com")
+        assert created is not None
+        await db_session.refresh(created)
+        assert created.approval_status == "approved"
+        assert created.roles == ["admin"]
 
     async def test_accepts_an_address_on_the_list_in_any_case(
         self, unauthenticated_client: AsyncClient, registration: Configure

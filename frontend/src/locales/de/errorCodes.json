@@ -1,4 +1,9 @@
 {
+    "admin": {
+        "owner_target_unapproved": "Dieses Konto ist noch nicht freigegeben.",
+        "password_incorrect": "Das Passwort stimmt nicht.",
+        "reauth_required": "Bitte bestätige dein Passwort, um fortzufahren."
+    },
     "auth": {
         "account_pending": "Dein Konto wartet noch auf Freigabe.",
         "account_rejected": "Deine Registrierung wurde nicht freigegeben.",
@@ -10,6 +15,7 @@
         "invalid_token": "Dieser Link ist nicht mehr gültig. Bitte einen neuen anfordern.",
         "invitation_required": "Hier kannst du dich nur mit einer Einladung registrieren. Nutze den Link aus deiner Einladung oder die Adresse, an die sie geschickt wurde.",
         "no_password_set": "Für dieses Konto ist noch kein Passwort gesetzt. Über „Passwort vergessen?“ lässt sich eines wählen.",
+        "password_required": "Wähle ein Passwort, um die Einrichtung dieses Kontos abzuschließen.",
         "rate_limited": "Zu viele Versuche. Bitte in ein paar Minuten erneut versuchen.",
         "session_not_found": "Diese Sitzung gibt es nicht mehr.",
         "session_revoked": "Diese Sitzung wurde aus Sicherheitsgründen beendet. Bitte erneut anmelden.",
@@ -33,7 +39,9 @@
     "event": {
         "already_invited": "An diese Adresse ging schon eine Einladung, die noch offen ist.",
         "already_member": "Diese Person ist schon bei dieser Veranstaltung dabei.",
+        "already_owner": "Diese Person ist schon Eigentümer:in dieser Veranstaltung.",
         "duplicate_task": "Dieselbe Aufgabe wurde zweimal ausgewählt. Jede Aufgabe kann nur einmal kopiert werden.",
+        "feature_requires_public": "Nur öffentliche Veranstaltungen können auf der Startseite hervorgehoben werden.",
         "forbidden": "Dafür hast du in dieser Veranstaltung keine Berechtigung.",
         "invalid_logo": "Diese Datei lässt sich nicht als Logo verwenden. Nimm ein PNG-, JPG-, WebP- oder GIF-Bild unter 20 MB.",
         "invitation_not_found": "Diese Einladung wurde nicht gefunden.",

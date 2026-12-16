@@ -184,6 +184,13 @@ resend_verification_limiter = RateLimiter(limit=3, window_seconds=60 * 60)
 # process and this method returns immediately under TESTING.
 sandbox_limiter = RateLimiter(limit=3, window_seconds=60 * 60)
 
+# 5 per 15 minutes, keyed by user id: a signed-in account confirming its own
+# password, on POST /auth/change-password and in a superadmin's
+# re-authentication (app/logic/admin/reauth.py: POST /admin/reauth and inline on
+# a critical action). One budget for all of them, counting every attempt, so a
+# stolen access token cannot be used to guess the password behind it.
+password_confirm_limiter = RateLimiter(limit=5, window_seconds=15 * 60)
+
 # 60 per minute, keyed by user id: checking and redeeming voucher codes. A busy
 # stand does a check and a redeem per person, about 25 a minute, so 30 would be
 # too tight; 60 still makes guessing 6-character codes pointless.

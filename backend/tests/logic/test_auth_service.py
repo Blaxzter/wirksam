@@ -73,13 +73,15 @@ class TestSyncSuperadminRole:
 
     On a fresh deployment nobody holds the ``admin`` role, and no route can
     grant it: the endpoints that manage roles are themselves behind
-    ``CurrentSuperuser``. The first person to register or sign in with an
-    address listed in ``SUPERADMIN_EMAILS`` becomes the administrator, and
-    without that there is no path to the admin screens at all.
+    ``CurrentSuperuser``. The account that confirms an address listed in
+    ``SUPERADMIN_EMAILS`` becomes the administrator, and without that there is
+    no path to the admin screens at all.
 
     That makes this the most privileged comparison in the application, so the
-    negative cases below are the point of the class: a superstring, a lookalike
-    domain suffix and a truncated domain must all fail to match. Case is the one
+    negative cases below are the point of the class: an address nobody has
+    confirmed, a superstring, a lookalike domain suffix and a truncated domain
+    must all fail to match. The lookalike cases are verified, so that they fail
+    on the comparison and not on the verification check. Case is the one
     difference that is deliberately *tolerated* — an operator who wrote
     "Admin@example.com" in the env file while the account holds
     "admin@example.com" previously got no role and no explanation.
@@ -94,6 +96,7 @@ class TestSyncSuperadminRole:
             subject="local|boss",
             email="boss@example.com",
             name="Boss",
+            email_verified=True,
             roles=[],
             is_active=False,
         )
@@ -104,6 +107,31 @@ class TestSyncSuperadminRole:
         assert user.roles == ["admin"]
         assert user.is_active is True
 
+    def test_unverified_listed_address_gains_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a listed address nobody has confirmed is left alone.
+
+        Anyone can type the operator's address into the registration form. The
+        role, the reactivation and the approval all wait for the link mailed to
+        it, or whoever registered the address first would be the administrator.
+        """
+        monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["boss@example.com"])
+        user = User(
+            subject="local|squatter",
+            email="boss@example.com",
+            name="Squatter",
+            email_verified=False,
+            roles=[],
+            is_active=False,
+            approval_status="pending",
+        )
+
+        assert sync_superadmin_role(user) is False
+        assert user.roles == []
+        assert user.is_active is False
+        assert user.approval_status == "pending"
+
     def test_match_is_case_insensitive(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that the comparison matches ``lower(email)``, as lookups do."""
         monkeypatch.setattr(settings, "SUPERADMIN_EMAILS", ["Boss@Example.com"])
@@ -111,6 +139,7 @@ class TestSyncSuperadminRole:
             subject="local|boss",
             email="boss@example.com",
             name="Boss",
+            email_verified=True,
             roles=[],
             is_active=True,
         )
@@ -127,6 +156,7 @@ class TestSyncSuperadminRole:
             subject="local|boss",
             email="boss@example.com",
             name="Boss",
+            email_verified=True,
             roles=["admin"],
             is_active=True,
         )
@@ -148,6 +178,7 @@ class TestSyncSuperadminRole:
             subject="local|boss",
             email="boss@example.com",
             name="Boss",
+            email_verified=True,
             roles=["admin"],
             is_active=False,
         )
@@ -169,6 +200,7 @@ class TestSyncSuperadminRole:
             subject="local|boss",
             email="boss@example.com",
             name="Boss",
+            email_verified=True,
             roles=["moderator"],
             is_active=True,
         )
@@ -197,6 +229,7 @@ class TestSyncSuperadminRole:
             subject=f"local|{stored_email}",
             email=stored_email,
             name="Impostor",
+            email_verified=True,
             roles=[],
             is_active=False,
         )
@@ -234,6 +267,7 @@ class TestSyncSuperadminRole:
             subject="local|former",
             email="former@example.com",
             name="Former",
+            email_verified=True,
             roles=["admin"],
             is_active=True,
         )
@@ -431,11 +465,11 @@ class TestTokenOwnerVanished:
             db_session, user_id=test_user.id, purpose="reset_password"
         )
 
-        async def _gone(db: AsyncSession, user_id: uuid.UUID) -> User | None:
+        async def _gone(db: AsyncSession, *, user_id: uuid.UUID) -> User | None:
             _ = (db, user_id)
             return None
 
-        monkeypatch.setattr(crud_user, "get", _gone)
+        monkeypatch.setattr(crud_user, "lock", _gone)
 
         with pytest.raises(HTTPException) as exc_info:
             _ = await reset_password(
@@ -456,11 +490,11 @@ class TestTokenOwnerVanished:
             db_session, user_id=test_user.id, purpose="verify_email"
         )
 
-        async def _gone(db: AsyncSession, user_id: uuid.UUID) -> User | None:
+        async def _gone(db: AsyncSession, *, user_id: uuid.UUID) -> User | None:
             _ = (db, user_id)
             return None
 
-        monkeypatch.setattr(crud_user, "get", _gone)
+        monkeypatch.setattr(crud_user, "lock", _gone)
 
         with pytest.raises(HTTPException) as exc_info:
             _ = await verify_email(db_session, token=token)
