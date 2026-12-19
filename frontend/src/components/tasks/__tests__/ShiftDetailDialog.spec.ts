@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ShiftDetailDialog from '@/components/tasks/ShiftDetailDialog.vue'
 
@@ -46,7 +46,7 @@ function shift(overrides: Partial<ShiftRead> = {}): ShiftRead {
     task_id: 't1',
     event_id: 'e1',
     title: 'Cafétheke 14:00-17:00',
-    // Far enough ahead to be bookable, in this year so the line leaves it out.
+    // Ahead of the clock set below, so bookable; in this year so the line leaves it out.
     date: `${thisYear}-12-19`,
     start_time: '14:00:00',
     end_time: '17:00:00',
@@ -131,10 +131,17 @@ async function openDialog(props: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  // On the real clock the shift above is over once its date has passed.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(`${thisYear}-06-01T12:00:00Z`))
   i18n.global.locale.value = 'en'
   phone.value = false
   vi.clearAllMocks()
   routes({ '/shifts/s1/bookings': [], '/tasks/t1': task() })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('ShiftDetailDialog', () => {
