@@ -50,6 +50,11 @@ export interface PublicPage {
    */
   breadcrumbKey?: string
   /**
+   * Full i18n key of the line under the title on the page's own link-preview
+   * card. A page without one shares the landing page's card (`ogImagePath`).
+   */
+  taglineKey?: string
+  /**
    * The page's FAQ, mirrored into FAQPage JSON-LD by the prerender: the i18n
    * key holding the items, and their keys in display order. The landing page's
    * FAQ is not here because what it shows depends on a runtime switch (`faqKeys`).
@@ -86,6 +91,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     priority: 0.8,
     requires: 'LANDING_ENABLED',
     breadcrumbKey: 'preauth.alternatives.breadcrumb',
+    taglineKey: 'preauth.content.related.pages.alternatives.description',
   },
   {
     routeName: USE_CASES.clubFestival.routeName,
@@ -96,6 +102,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     priority: 0.8,
     requires: 'LANDING_ENABLED',
     breadcrumbKey: 'preauth.useCases.clubFestival.breadcrumb',
+    taglineKey: 'preauth.content.related.pages.clubFestival.description',
     faq: { base: 'preauth.useCases.clubFestival.faq.items', keys: USE_CASES.clubFestival.faq },
   },
   {
@@ -107,6 +114,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     priority: 0.8,
     requires: 'LANDING_ENABLED',
     breadcrumbKey: 'preauth.docs.hubs.feature.breadcrumb',
+    taglineKey: 'preauth.content.related.pages.features.description',
   },
   {
     routeName: 'guides',
@@ -117,6 +125,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     priority: 0.8,
     requires: 'LANDING_ENABLED',
     breadcrumbKey: 'preauth.docs.hubs.guide.breadcrumb',
+    taglineKey: 'preauth.content.related.pages.guides.description',
   },
   ...DOC_PAGES.map((page): PublicPage => ({
     routeName: docRouteName(page),
@@ -127,6 +136,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     priority: 0.7,
     requires: 'LANDING_ENABLED',
     breadcrumbKey: `preauth.docs.pages.${page.key}.name`,
+    taglineKey: `preauth.docs.pages.${page.key}.tagline`,
     parent: page.kind === 'feature' ? 'features' : 'guides',
     doc: { id: docId(page), kind: page.kind },
   })),
@@ -194,6 +204,14 @@ export function isPublicLocale(value: unknown): value is PublicLocale {
 export function localizedPath(path: string, locale: PublicLocale): string {
   if (locale === DEFAULT_PUBLIC_LOCALE) return path
   return path === '/' ? `/${locale}` : `/${locale}${path}`
+}
+
+/**
+ * The page's link-preview card, a path under `public/`. The files are written
+ * by `scripts/generate-og-images.mjs` and committed.
+ */
+export function ogImagePath(page: PublicPage, locale: PublicLocale): string {
+  return page.taglineKey ? `/og/${locale}${page.path}.jpg` : `/og/wirksam-${locale}.png`
 }
 
 export function publicPageFor(routeName: unknown): PublicPage | undefined {
