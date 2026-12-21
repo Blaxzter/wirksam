@@ -98,6 +98,7 @@ const {
   PUBLIC_PAGES,
   faqKeys,
   localizedPath,
+  ogImagePath,
 } = await import(pathToFileURL(join(SSR_OUT, 'entry.mjs')).href)
 // Components probe numbered keys until one is missing; that is expected here.
 i18n.global.missingWarn = false
@@ -174,9 +175,11 @@ function setMeta(html, attr, key, content) {
   return html.replace(pattern, tag)
 }
 
-/** The link-preview card, rendered by scripts/generate-og-images.mjs. */
-function ogImage(locale) {
-  return `${SITE_URL}/og/wirksam-${locale}.png`
+/** What the link-preview card says, for whoever cannot see it. */
+function ogImageAlt(page, locale) {
+  return page.taglineKey
+    ? `${t(locale, page.breadcrumbKey)}: ${t(locale, page.taglineKey)}`
+    : `WirkSam: ${t(locale, 'preauth.landing.hero.title')}`
 }
 
 function screenshot(locale) {
@@ -329,12 +332,13 @@ function documentFor(template, page, locale, body, config) {
   html = setMeta(html, 'property', 'og:title', title)
   html = setMeta(html, 'property', 'og:description', description)
   html = setMeta(html, 'property', 'og:url', url)
-  const imageAlt = `WirkSam: ${t(locale, 'preauth.landing.hero.title')}`
-  html = setMeta(html, 'property', 'og:image', ogImage(locale))
+  const image = absolute(ogImagePath(page, locale))
+  const imageAlt = ogImageAlt(page, locale)
+  html = setMeta(html, 'property', 'og:image', image)
   html = setMeta(html, 'property', 'og:image:alt', imageAlt)
   html = setMeta(html, 'name', 'twitter:title', title)
   html = setMeta(html, 'name', 'twitter:description', description)
-  html = setMeta(html, 'name', 'twitter:image', ogImage(locale))
+  html = setMeta(html, 'name', 'twitter:image', image)
   html = setMeta(html, 'name', 'twitter:image:alt', imageAlt)
 
   const head = [

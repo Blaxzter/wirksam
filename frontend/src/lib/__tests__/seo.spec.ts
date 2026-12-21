@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import dePreauth from '@/locales/de/preauth.json'
@@ -5,10 +7,12 @@ import enPreauth from '@/locales/en/preauth.json'
 
 import {
   FAQ_KEYS,
+  PUBLIC_LOCALES,
   PUBLIC_PAGES,
   faqKeys,
   isPublicLocale,
   localizedPath,
+  ogImagePath,
   publicPageFor,
 } from '../seo'
 
@@ -43,6 +47,27 @@ describe('publicPageFor', () => {
     expect(publicPageFor('home')).toBeUndefined()
     expect(publicPageFor(undefined)).toBeUndefined()
   })
+})
+
+describe('ogImagePath', () => {
+  it('gives a content page a card of its own per language', () => {
+    const page = publicPageFor('feature-vouchers')!
+    expect(ogImagePath(page, 'en')).toBe('/og/en/features/vouchers.jpg')
+    expect(ogImagePath(page, 'de')).toBe('/og/de/features/vouchers.jpg')
+  })
+
+  it("falls back to the landing page's card", () => {
+    expect(ogImagePath(publicPageFor('landing')!, 'en')).toBe('/og/wirksam-en.png')
+    expect(ogImagePath(publicPageFor('terms')!, 'de')).toBe('/og/wirksam-de.png')
+  })
+
+  // Missing one? Run `pnpm generate-og-images` and commit the file.
+  it.each(PUBLIC_PAGES.flatMap((page) => PUBLIC_LOCALES.map((l) => ogImagePath(page, l))))(
+    'has %s',
+    (path) => {
+      expect(existsSync(join(process.cwd(), 'public', path))).toBe(true)
+    },
+  )
 })
 
 describe('faqKeys', () => {

@@ -13,7 +13,8 @@
  * A new feature page or guide is an entry in `DOC_PAGES` and in a group below
  * it, its Markdown in `src/docs/<locale>/`, and its name and search copy under
  * `preauth.docs.pages.<key>` and `preauth.seo.<key>`. Routes and the public page
- * list follow from `DOC_PAGES`.
+ * list follow from `DOC_PAGES`. Then run `pnpm generate-og-images` for its
+ * link-preview card.
  */
 
 export interface UseCaseStep {

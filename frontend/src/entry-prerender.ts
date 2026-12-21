@@ -30,6 +30,7 @@ export {
   PUBLIC_PAGES,
   faqKeys,
   localizedPath,
+  ogImagePath,
 } from '@/lib/seo'
 
 /**
