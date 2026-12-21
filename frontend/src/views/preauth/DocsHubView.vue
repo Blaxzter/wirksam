@@ -6,10 +6,12 @@ import {
   ArrowRightIcon,
   BellIcon,
   CalendarCheckIcon,
+  CalendarClockIcon,
   CalendarRangeIcon,
   ChartNoAxesColumnIcon,
   CopyPlusIcon,
   MapIcon,
+  PaletteIcon,
   QrCodeIcon,
   RocketIcon,
   ServerIcon,
@@ -29,6 +31,7 @@ import LandingSection from '@/components/landing/LandingSection.vue'
 import {
   ACCENT_COLORS,
   DOC_GROUPS,
+  type DOC_PAGES,
   type DocKind,
   GROUP_ACCENTS,
   docPageById,
@@ -56,14 +59,17 @@ const cards = computed(() =>
 
 const look = computed(() => pageLook(props.kind === 'feature' ? 'features' : 'guides'))
 
+/** Typed by the pages' keys, so a page without an icon fails the type check. */
 const ICONS: Record<string, Component> = {
   featureShiftPlanning: CalendarRangeIcon,
   featureVenueMap: MapIcon,
+  featureEventLook: PaletteIcon,
   featureMembers: UsersIcon,
   featurePeopleInCharge: ShieldCheckIcon,
   featureTeams: UsersRoundIcon,
   featureSharedLists: Share2Icon,
   featureBooking: CalendarCheckIcon,
+  featureAvailability: CalendarClockIcon,
   featureNotifications: BellIcon,
   featureVouchers: TicketIcon,
   featureHoursAndReports: ChartNoAxesColumnIcon,
@@ -76,7 +82,7 @@ const ICONS: Record<string, Component> = {
   guideTeams: UsersRoundIcon,
   guideVenueMap: MapIcon,
   guideNextYear: CopyPlusIcon,
-}
+} satisfies Record<(typeof DOC_PAGES)[number]['key'], Component>
 </script>
 
 <template>
