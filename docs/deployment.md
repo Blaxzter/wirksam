@@ -160,9 +160,13 @@ structured data. The build also writes `sitemap.xml`, `robots.txt` and
 of public pages lives in `frontend/src/lib/seo.ts`; a page added there shows up
 in the prerender, the sitemap and `llms.txt` together.
 
-Link previews use `frontend/public/og/wirksam-{en,de}.png`, 1200×630 cards
-rendered from the live hero by `pnpm --prefix frontend generate-og-images`.
-They are committed; re-run the script after changing the hero copy or theme.
+Link previews are 1200×630 cards rendered from the live pages by
+`pnpm --prefix frontend generate-og-images`: one per language and page for the
+features, guides, use cases and comparison (`frontend/public/og/<locale>/…`),
+and `frontend/public/og/wirksam-{en,de}.png` for the landing page, which the
+changelog and terms share. They are committed; re-run the script after adding a
+page or changing a title, a tagline, a drawing or the theme. A unit test fails
+when a page's card is missing.
 
 The runtime switches that change those pages (`SANDBOX_ENABLED`,
 `LANDING_ENABLED`) are prerendered in every combination. The container's
