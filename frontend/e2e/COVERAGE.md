@@ -205,7 +205,7 @@ Not yet covered, and not currently tracked by an issue:
 
 - **Platform administration – all events** (2)
   - feature an event, hand it to someone else, then delete it
-  - a private event cannot be featured, and the overview link opens on events without an owner
+  - a private event cannot be featured, and the URL’s filter picks its chip
 
 #### `frontend/e2e/tests/authenticated/admin-platform-nav.spec.ts` — 11 tests
 

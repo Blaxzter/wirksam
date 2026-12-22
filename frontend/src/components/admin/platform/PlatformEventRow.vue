@@ -4,12 +4,14 @@ import { computed } from 'vue'
 import { Star, TriangleAlert } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
+import { useFormatters } from '@/composables/useFormatters'
+
 import { TableCell, TableRow } from '@/components/ui/table'
 
 import PlatformEventActions from '@/components/admin/platform/PlatformEventActions.vue'
 
 import type { AdminEventRow } from '@/client/types.gen'
-import { eventDaySpan, percentLabel, timeAgo } from '@/lib/admin-platform'
+import { percentLabel, timeAgo } from '@/lib/admin-platform'
 
 /**
  * One event of `/admin/events`: a table row from laptop width up, a card on
@@ -31,6 +33,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const { formatDaySpan } = useFormatters()
 
 const timeStatusClass = computed(() =>
   props.event.time_status === 'running' ? 'font-semibold text-primary' : 'text-muted-foreground',
@@ -39,9 +42,7 @@ const timeStatusMark = computed(
   () => ({ running: '●', upcoming: '○', past: '' })[props.event.time_status],
 )
 
-const dates = computed(() =>
-  eventDaySpan(props.event.start_date, props.event.end_date, props.now, locale.value),
-)
+const dates = computed(() => formatDaySpan(props.event.start_date, props.event.end_date, 'short'))
 const lastActive = computed(() => timeAgo(props.event.last_activity_at, props.now, t, locale.value))
 
 const bookedTitle = computed(() =>

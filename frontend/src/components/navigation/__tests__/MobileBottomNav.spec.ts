@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -237,10 +237,19 @@ describe('MobileBottomNav', () => {
     it('asks for the badge on arrival and on every admin page', async () => {
       auth.isAdmin = true
       badge.loaded = true
-      await mountAt('home')
+      const w = await mountAt('home')
       expect(badge.refresh).not.toHaveBeenCalled()
-      await mountAt('admin-events')
+      // The nav stays put while the superadmin moves between pages.
+      const router = w.vm.$router
+      await router.push({ name: 'admin-events' })
+      await flushPromises()
       expect(badge.refresh).toHaveBeenCalledTimes(1)
+      await router.push({ name: 'admin-users' })
+      await flushPromises()
+      expect(badge.refresh).toHaveBeenCalledTimes(2)
+      await router.push({ name: 'tasks' })
+      await flushPromises()
+      expect(badge.refresh).toHaveBeenCalledTimes(2)
     })
 
     it('lights More on a platform page', async () => {

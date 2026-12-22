@@ -69,7 +69,7 @@ counts. So does the operator's `/list-guests` (search, export, lifting a mail
 stop; [`SHARED_LISTS.md`](SHARED_LISTS.md#data-subject-requests)). Both are
 audited (below). The account actions under `/admin/users` live in
 `logic/admin/users.py`, which also holds the helpers `users.py` shares
-(`managed_user`, `get_valid_transfer_target`, `settle_created_tasks`).
+(`managed_user`, `settle_created_tasks`).
 
 ## Privacy rules
 
@@ -83,7 +83,9 @@ audited (below). The account actions under `/admin/users` live in
   account (`logic/admin/users.py::managed_user`), as for a sandbox account,
   before the password check, so no `user.*` row ever carries a guest's name.
   Guests are handled through `/list-guests` and
-  `/admin/list-guests/{id}/erase`.
+  `/admin/list-guests/{id}/erase`. A demo's guests are not there either: the
+  search leaves them out, and the export and the erase answer `404
+  guest_signup.not_found`, the erase before the password check.
 - **People are named in short.** `labels.person_label` turns "Maria Weber" into
   "M. Weber". A name with a legal-form or organisation word (`e. V.`, `GmbH`,
   `gGmbH`, `UG`, `gUG`, `AG`, `eG`, `KG`, `Stiftung`, `Verein`, `Verband`, as a
@@ -114,7 +116,9 @@ class AdminCriticalConfirm(BaseModel):
 
 A missing or short reason is the standard 422. The route looks its target up
 first (a missing or sandbox target, or a list guest on the account routes, is a
-404 before the password is asked for), then calls
+404 before the password is asked for) and asks every other question about the
+target too (one's own account, an heir that cannot take over, content still
+owned), so a refusal never spends a typed password. Then it calls
 `reauth.require_recent_reauth` before it writes anything:
 
 - With a password, it checks it. Right: the action goes through and this
@@ -195,9 +199,12 @@ so:
   caller's own included. Whoever controls the address can reset the password
   (`POST /auth/forgot-password`) and with it pass every confirmation, so a
   stolen session could otherwise turn into a known password. To change it,
-  revoke the role, change the address, grant the role again: two password
-  confirmations. Anyone else's address changes as before (and is marked
-  unverified).
+  another superadmin revokes the role, changes the address and grants the role
+  again: two password confirmations. Nobody can do this for their own account,
+  because revoking one's own role is `409 admin.self_target`, so a sole
+  superadmin first makes a second account an administrator (or changes the
+  address outside the API). Anyone else's address changes as before (and is
+  marked unverified).
 - **`POST /users/`** refuses `admin` in `roles` with the same code. The role is
   given afterwards through `PUT /admin/users/{id}/platform-admin`; otherwise
   creating an account would be a way round the gate.
@@ -534,8 +541,8 @@ What the feed leaves out, because the tables cannot tell it:
 | `event.not_found` | 404 | a missing or sandbox event on any `/admin/events/{id}` route |
 | `user.critical_field` | 422 | `PATCH /users/{id}` changing `is_active` or the admin role (an explicit `null` included) or an administrator's address, or `POST /users/` with `admin` in `roles` |
 | `user.not_found` | 404 | a missing, sandbox or list-guest account on any `/admin/users/{id}` route, before the password check |
-| `user.owns_content` | 409 | deleting an account that still owns events or tasks without `transfer_to_user_id` |
-| `guest_signup.not_found` | 404 | erasing something that is not a list guest (or one merged away meanwhile) |
+| `user.owns_content` | 409 | deleting an account that still owns events or tasks without `transfer_to_user_id`, before the password check |
+| `guest_signup.not_found` | 404 | erasing something that is not a list guest, a demo's guest, or one merged away meanwhile; before the password check |
 | `auth.no_password_set` | 400 | re-auth for an account without a password |
 | `auth.rate_limited` | 429 | the sixth password attempt in 15 minutes |
 

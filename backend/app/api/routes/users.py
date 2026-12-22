@@ -260,8 +260,11 @@ async def update_user(
 
     So is a new address for an account holding the platform role, the
     caller's own included: whoever controls the address can reset the
-    password, and with it pass every confirmation. Revoke the role first
-    (behind the password), then change the address.
+    password, and with it pass every confirmation. Another superadmin revokes
+    the role first (behind the password), changes the address and grants the
+    role again. One's own address cannot be changed this way, because revoking
+    one's own role is ``409 admin.self_target``; a sole superadmin makes a
+    second administrator first.
     """
     user = await managed_user(session, user_id)
     sent = user_in.model_fields_set

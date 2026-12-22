@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { RouterLinkStub, flushPromises, mount } from '@vue/test-utils'
+import { RouterLinkStub, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 import { createPinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AdminOverview } from '@/client/types.gen'
 import i18n from '@/locales/i18n'
@@ -18,7 +18,11 @@ import PlatformOverviewView from '@/views/admin/PlatformOverviewView.vue'
 const api = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('@/composables/useAuthenticatedClient', () => ({ useAuthenticatedClient: () => api }))
 
-const route = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+// Reactive, so that a change of route reaches the view's watcher.
+const route = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive({ name: 'admin-overview', query: {} as Record<string, string> })
+})
 const router = vi.hoisted(() => ({ replace: vi.fn() }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -113,9 +117,12 @@ function mountView() {
   })
 }
 
+enableAutoUnmount(afterEach)
+
 beforeEach(() => {
   vi.resetAllMocks()
   i18n.global.locale.value = 'en'
+  route.name = 'admin-overview'
   route.query = {}
   api.get.mockImplementation(({ query }: { query: { days: number } }) =>
     Promise.resolve({ data: overview(query.days) }),
@@ -142,6 +149,21 @@ describe('PlatformOverviewView', () => {
     mountView()
     await flushPromises()
     expect(api.get).toHaveBeenCalledWith({ url: '/admin/overview', query: { days: 90 } })
+  })
+
+  it('follows back and forward, but not the next page’s query on the way out', async () => {
+    route.query = { days: '30' }
+    mountView()
+    await flushPromises()
+    route.query = { days: '90' }
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith({ url: '/admin/overview', query: { days: 90 } })
+    const calls = api.get.mock.calls.length
+
+    route.name = 'admin-events'
+    route.query = {}
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledTimes(calls)
   })
 
   it('shows the key figures with their trend, and none where there was nothing before', async () => {
@@ -172,6 +194,8 @@ describe('PlatformOverviewView', () => {
     expect(owner).toContain('“Sommerfest Nordstadt”, “Tafel Ausgabe Mi”, and 2 more')
     const review = w.get('[data-testid="overview-attention-pending"]').findComponent(RouterLinkStub)
     expect(review.props('to')).toEqual({ name: 'admin-users', query: { status: 'pending' } })
+    const view = w.get('[data-testid="overview-attention-no-owner"]').findComponent(RouterLinkStub)
+    expect(view.props('to')).toEqual({ name: 'admin-events', query: { filter: 'no_owner' } })
     expect(w.get('[data-testid="overview-attention-pending"]').text()).toContain(
       'Sign-up with approval',
     )

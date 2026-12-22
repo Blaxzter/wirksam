@@ -180,7 +180,6 @@
         "noSlots": "Keine Plätze",
         "range": "{from}–{to} von {total}",
         "search": {
-            "clear": "Suche leeren",
             "label": "Veranstaltungen suchen",
             "placeholder": "Veranstaltung suchen"
         },

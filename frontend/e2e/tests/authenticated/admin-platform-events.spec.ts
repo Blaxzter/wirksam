@@ -16,7 +16,7 @@ async function findRow(page: Page, name: string, id: string) {
   const listed = page.waitForResponse(
     (r) => r.url().includes('/admin/events?') && r.url().includes('q=') && r.ok(),
   )
-  await page.getByTestId('platform-events-search').fill(name)
+  await page.getByTestId('platform-events-search').getByRole('searchbox').fill(name)
   await listed
   const row = page.getByTestId(`platform-event-row-${id}`)
   await expect(row).toBeVisible()
@@ -120,7 +120,7 @@ test.describe('Platform administration – all events', () => {
     }
   })
 
-  test('a private event cannot be featured, and the overview link opens on events without an owner', async ({
+  test('a private event cannot be featured, and the URL’s filter picks its chip', async ({
     adminPage: page,
   }) => {
     const name = uniqueName('E2E Platform private')
@@ -135,10 +135,7 @@ test.describe('Platform administration – all events', () => {
       await page.keyboard.press('Escape')
 
       await page.goto('/app/admin/events?filter=no_owner')
-      await expect(page.getByTestId('platform-events-filter-no_owner')).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      await expect(page.getByTestId('filter-chip-no_owner')).toHaveAttribute('aria-pressed', 'true')
     } finally {
       await deleteEvent(page, event.id).catch(() => {})
     }

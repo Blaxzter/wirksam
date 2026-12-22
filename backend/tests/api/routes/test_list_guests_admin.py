@@ -129,6 +129,27 @@ class TestLookup:
     async def test_a_short_query_is_refused(self, async_client: AsyncClient) -> None:
         assert (await _search(async_client, "ab")).status_code == 422
 
+    async def test_a_demo_guest_is_neither_found_nor_exported(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_shared_list: SharedList,
+        make_list_guest: ListGuestFactory,
+        test_event: Event,
+    ) -> None:
+        """Sandbox rows are invisible to the superadmin too."""
+        signed = await make_list_guest(
+            test_shared_list, name="Demo Dora", email="dora@example.org"
+        )
+        test_event.is_sandbox = True
+        await db_session.flush()
+
+        for q in ("Demo Dora", "dora@example.org"):
+            assert (await _search(async_client, q)).json()["total"] == 0, q
+        export = await async_client.get(f"{API}/{signed.user.id}")
+        assert export.status_code == 404
+        assert export.json()["code"] == "guest_signup.not_found"
+
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("as_admin")

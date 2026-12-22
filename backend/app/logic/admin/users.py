@@ -3,13 +3,15 @@
 Suspending, reinstating, granting or revoking the platform role, deleting an
 account, handing on what it created, and erasing a list guest. Each one looks
 its target up first (``404`` for a sandbox visitor or, on the account routes, a
-list guest, before any other check), then calls
-``reauth.require_recent_reauth`` before it writes anything, because a wrong
+list guest, before any other check) and asks every other question about the
+target (one's own account, an heir that cannot take over, content still owned),
+so that a refusal never spends a typed password. Only then does it call
+``reauth.require_recent_reauth``, before it writes anything, because a wrong
 password commits its ``reauth.failed`` row. Each writes one ``admin_audit``
 row with the reason and how the password was confirmed.
 
-``managed_user``, ``get_valid_transfer_target`` and ``settle_created_tasks``
-are shared with ``app.api.routes.users``.
+``managed_user`` and ``settle_created_tasks`` are shared with
+``app.api.routes.users``.
 """
 
 import logging
@@ -124,19 +126,6 @@ async def get_valid_transfer_target(
     return target
 
 
-async def _gate(
-    session: AsyncSession,
-    *,
-    admin: User,
-    session_id: uuid.UUID | None,
-    body: AdminCriticalConfirm,
-) -> reauth.Confirmation:
-    # First, before any write: a wrong password commits its audit row.
-    return await reauth.require_recent_reauth(
-        session, admin=admin, session_id=session_id, password=body.password
-    )
-
-
 async def _record(
     session: AsyncSession,
     *,
@@ -178,7 +167,9 @@ async def suspend(
     """
     user = await managed_user(session, user_id)
     refuse_self(admin, user)
-    confirmation = await _gate(session, admin=admin, session_id=session_id, body=body)
+    confirmation = await reauth.require_recent_reauth(
+        session, admin=admin, session_id=session_id, password=body.password
+    )
     if not user.is_active:
         return user
     user.is_active = False
@@ -216,7 +207,9 @@ async def reinstate(
     """Lift a suspension and its message. Critical; flushes. An account that
     is not suspended stays as it is, and nothing is written."""
     user = await managed_user(session, user_id)
-    confirmation = await _gate(session, admin=admin, session_id=session_id, body=body)
+    confirmation = await reauth.require_recent_reauth(
+        session, admin=admin, session_id=session_id, password=body.password
+    )
     if user.is_active:
         return user
     user.is_active = True
@@ -255,7 +248,9 @@ async def set_platform_admin(
     user = await managed_user(session, user_id)
     if not body.is_admin:
         refuse_self(admin, user)
-    confirmation = await _gate(session, admin=admin, session_id=session_id, body=body)
+    confirmation = await reauth.require_recent_reauth(
+        session, admin=admin, session_id=session_id, password=body.password
+    )
     if user.is_admin == body.is_admin:
         return user
     roles = [r for r in user.roles if r != ADMIN_ROLE]
@@ -332,9 +327,11 @@ async def transfer_content(
 ) -> OwnershipTransferResult:
     """Hand everything an account created to another one. Critical; flushes."""
     source = await managed_user(session, user_id)
-    confirmation = await _gate(session, admin=admin, session_id=session_id, body=body)
     target = await get_valid_transfer_target(
         session, source_user_id=source.id, target_user_id=body.to_user_id
+    )
+    confirmation = await reauth.require_recent_reauth(
+        session, admin=admin, session_id=session_id, password=body.password
     )
     result = await _hand_over(session, source=source, target=target)
     await _record(
@@ -371,11 +368,9 @@ async def delete_user(
     """
     user = await managed_user(session, user_id)
     refuse_self(admin, user)
-    confirmation = await _gate(session, admin=admin, session_id=session_id, body=body)
-
     owned_events = await crud_event.count_owned_by(session, user_id=user.id)
     owned_tasks = await crud_task.count_owned_by(session, user_id=user.id)
-    transferred_to: uuid.UUID | None = None
+    target: User | None = None
     if owned_events or owned_tasks:
         if body.transfer_to_user_id is None:
             raise_problem(
@@ -390,6 +385,12 @@ async def delete_user(
         target = await get_valid_transfer_target(
             session, source_user_id=user.id, target_user_id=body.transfer_to_user_id
         )
+    confirmation = await reauth.require_recent_reauth(
+        session, admin=admin, session_id=session_id, password=body.password
+    )
+
+    transferred_to: uuid.UUID | None = None
+    if target is not None:
         await crud_event.reassign_owner(
             session, from_user_id=user.id, to_user_id=target.id
         )
@@ -442,11 +443,20 @@ async def erase_list_guest(
     # Locked first, as on every path that changes a guest, and only then
     # read: a merge holding the row deletes the user before it lets go. One
     # whose event was deleted has no row left to lock.
-    await crud_guest.get_for_update(session, user_id=guest_user_id)
+    guest = await crud_guest.get_for_update(session, user_id=guest_user_id)
     user = await session.get(User, guest_user_id)
-    if user is None or not user.is_list_guest:
+    # A demo's guest does not exist here, as no sandbox row does under
+    # ``/admin``: its id must not outlive the demo's purge in the audit log.
+    event = await crud_event.get(session, id=guest.event_id) if guest else None
+    if (
+        user is None
+        or not user.is_list_guest
+        or (event is not None and event.is_sandbox)
+    ):
         raise_problem(404, code="guest_signup.not_found", detail="Guest not found")
-    confirmation = await _gate(session, admin=admin, session_id=session_id, body=body)
+    confirmation = await reauth.require_recent_reauth(
+        session, admin=admin, session_id=session_id, password=body.password
+    )
     await erase_guests(session, user_ids=[guest_user_id], now=clock.utc_now())
     # The guest's id only: a list guest's row never carries a label.
     _ = await audit.record(

@@ -3,7 +3,7 @@
  * `/admin/events`, `/admin/activity`).
  */
 import type { AdminAuditRead, AdminListAuditData } from '@/client/types.gen'
-import { dayGroup } from '@/lib/notifications'
+import { dayGroup, todayAgo } from '@/lib/notifications'
 import { parseServerDate } from '@/lib/server-time'
 
 /** The minus sign, not a hyphen: it lines up with the plus in a column of figures. */
@@ -53,12 +53,7 @@ function calendarDaysBetween(earlier: Date, later: Date): number {
 export function timeAgo(iso: string, now: Date, t: Translate, locale: string): string {
   const date = parseServerDate(iso)
   if (!date) return ''
-  if (dayGroup(date, now) === 'today') {
-    const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60_000))
-    if (minutes < 1) return t('notifications.timeAgo.justNow')
-    if (minutes < 60) return t('notifications.timeAgo.minutes', { n: minutes })
-    return t('notifications.timeAgo.hours', { n: Math.floor(minutes / 60) })
-  }
+  if (dayGroup(date, now) === 'today') return todayAgo(date, now, t)
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const days = calendarDaysBetween(date, now)
   if (days < 60) return relative.format(-days, 'day')
@@ -184,8 +179,7 @@ function plainTarget(row: AdminAuditRead, t: Translate): string | null {
 export function auditTarget(row: AdminAuditRead, t: Translate): string {
   if (row.action === 'personal_data.viewed') {
     const scope = detail(row, 'scope')
-    const what =
-      scope && VIEW_SCOPES.has(scope) ? t(`adminPlatform.audit.scopes.${scope}`) : null
+    const what = scope && VIEW_SCOPES.has(scope) ? t(`adminPlatform.audit.scopes.${scope}`) : null
     // The scope already says "the account list" or "the reports"; only a
     // named target adds anything.
     const named =
@@ -275,27 +269,6 @@ export function auditTime(iso: string, now: Date, locale: string, hour12?: boole
 }
 
 // ── The events table ──────────────────────────────────────────────────────────
-
-/**
- * An event's dates for a table column, short enough to stay on one line
- * ("28. Nov.–23. Dez.", "Nov 28 – Dec 23"; one day as one date). The year
- * only when either end is not in this one. `start` and `end` are the event's
- * own `YYYY-MM-DD`, read as calendar days, not as times.
- */
-export function eventDaySpan(start: string, end: string, now: Date, locale: string): string {
-  const from = new Date(`${start}T00:00:00`)
-  const to = new Date(`${end || start}T00:00:00`)
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return ''
-  const thisYear = now.getFullYear()
-  const format = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    ...(from.getFullYear() !== thisYear || to.getFullYear() !== thisYear
-      ? { year: 'numeric' }
-      : {}),
-  })
-  return to > from ? format.formatRange(from, to) : format.format(from)
-}
 
 /** "82 %" / "82%": a share booked in the reader's own way of writing percent. */
 export function percentLabel(percent: number, locale: string): string {

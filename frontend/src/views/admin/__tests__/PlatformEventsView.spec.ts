@@ -30,13 +30,14 @@ vi.mock('vue-router', async (importOriginal) => ({
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('vue-sonner', () => ({ toast }))
 
-// The phone layout is a list of cards; most tests look at the table.
+// The page's width decides between the table and the cards; most tests look
+// at the table.
 const media = vi.hoisted(() => ({ desktop: true }))
 vi.mock('@vueuse/core', async (importOriginal) => {
   const { ref } = await import('vue')
   return {
     ...(await importOriginal<typeof import('@vueuse/core')>()),
-    useMediaQuery: () => ref(media.desktop),
+    useElementSize: () => ({ width: ref(media.desktop ? 1152 : 360), height: ref(0), stop() {} }),
   }
 })
 
@@ -163,11 +164,9 @@ describe('PlatformEventsView', () => {
     const w = mountView()
     await flushPromises()
     expect(lastQuery()).toMatchObject({ filter: 'no_owner' })
-    expect(
-      w.get('[data-testid="platform-events-filter-no_owner"]').attributes('aria-pressed'),
-    ).toBe('true')
+    expect(w.get('[data-testid="filter-chip-no_owner"]').attributes('aria-pressed')).toBe('true')
 
-    await w.get('[data-testid="platform-events-filter-upcoming"]').trigger('click')
+    await w.get('[data-testid="filter-chip-upcoming"]').trigger('click')
     await flushPromises()
     expect(lastQuery()).toEqual({ filter: 'upcoming', skip: 0, limit: 25 })
     expect(router.replace).toHaveBeenCalledWith(
@@ -181,8 +180,8 @@ describe('PlatformEventsView', () => {
     await flushPromises()
     const before = eventCalls().length
 
-    await w.get('[data-testid="platform-events-search"]').setValue('Somm')
-    await w.get('[data-testid="platform-events-search"]').setValue('Sommerfest ')
+    await w.get('[data-testid="platform-events-search"] input').setValue('Somm')
+    await w.get('[data-testid="platform-events-search"] input').setValue('Sommerfest ')
     vi.advanceTimersByTime(299)
     await flushPromises()
     expect(eventCalls()).toHaveLength(before)
@@ -206,13 +205,13 @@ describe('PlatformEventsView', () => {
         counts: { all: 1, running: 0, upcoming: 1, past: 0, no_owner: 0 },
       },
     })
-    await w.get('[data-testid="platform-events-search"]').setValue('Sommer')
+    await w.get('[data-testid="platform-events-search"] input').setValue('Sommer')
     vi.advanceTimersByTime(300)
     await flushPromises()
 
     expect(w.get('[data-testid="platform-events-summary"]').text()).toBe(totals)
     // The chips follow the search.
-    expect(w.get('[data-testid="platform-events-filter-running"]').text()).toContain('0')
+    expect(w.get('[data-testid="filter-chip-running"]').text()).toContain('0')
   })
 
   it('says what a search found nothing for', async () => {
@@ -264,7 +263,7 @@ describe('PlatformEventsView', () => {
     expect(none.text()).toBe('No active owner')
   })
 
-  it('shows cards on a phone', async () => {
+  it('shows cards where the page is too narrow for the table', async () => {
     media.desktop = false
     const w = mountView()
     await flushPromises()

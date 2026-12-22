@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.logic.auth import tokens
 from app.logic.notifications import triggers
+from app.models.event import Event
 from app.models.shared_list import SharedList
 from app.models.shift import Shift
 from app.models.user import User
@@ -352,7 +353,8 @@ class TestDeleteAndTransfer:
         target = await make_user(db_session, "Olga Owner")
         await make_event(db_session, "Erbstück", owner=target)
 
-        response = await _call(async_client, "delete", target.id)
+        # Without a password: the refusal comes before it is asked for.
+        response = await _call(async_client, "delete", target.id, password=None)
 
         assert response.status_code == 409
         assert response.json()["code"] == "user.owns_content"
@@ -412,7 +414,8 @@ class TestDeleteAndTransfer:
     ) -> None:
         """Neither a sandbox visitor (whose purge would cascade to the events),
         nor a list guest, nor an unapproved account can take content over,
-        whether by transfer or on delete."""
+        whether by transfer or on delete. Each is refused before the password
+        is asked for, so none spends one."""
         source = await make_user(db_session, "Olga Owner")
         event = await make_event(db_session, "Bleibt bei Olga", owner=source)
         guest = (await make_list_guest(test_shared_list, name="Gerda Gast")).user
@@ -426,10 +429,18 @@ class TestDeleteAndTransfer:
 
         for target, status, code in refusals:
             moved = await _call(
-                async_client, "transfer", source.id, to_user_id=str(target.id)
+                async_client,
+                "transfer",
+                source.id,
+                password=None,
+                to_user_id=str(target.id),
             )
             deleted = await _call(
-                async_client, "delete", source.id, transfer_to_user_id=str(target.id)
+                async_client,
+                "delete",
+                source.id,
+                password=None,
+                transfer_to_user_id=str(target.id),
             )
             for response in (moved, deleted):
                 assert response.status_code == status, response.text
@@ -486,6 +497,29 @@ class TestEraseListGuest:
             )
             assert response.status_code == 404
             assert response.json()["code"] == "guest_signup.not_found"
+        assert await audit_rows(db_session) == []
+
+    async def test_a_demo_guest_is_404_before_the_password(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_shared_list: SharedList,
+        make_list_guest: ListGuestFactory,
+    ) -> None:
+        """A demo's lists take sign-ups too, but no sandbox row exists under
+        ``/admin``, and the guest's id must not outlive the demo in the log."""
+        signed = await make_list_guest(test_shared_list, email="demo@example.org")
+        event = await db_session.get(Event, test_shared_list.event_id)
+        assert event is not None
+        event.is_sandbox = True
+        await db_session.flush()
+
+        response = await async_client.post(
+            f"{API}/list-guests/{signed.user.id}/erase", json=_body(password=None)
+        )
+
+        assert response.status_code == 404
+        assert response.json()["code"] == "guest_signup.not_found"
         assert await audit_rows(db_session) == []
 
     async def test_without_password_nothing_is_erased(

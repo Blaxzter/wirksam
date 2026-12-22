@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AdminAuditRead } from '@/client/types.gen'
 import {
@@ -9,7 +9,6 @@ import {
   auditTarget,
   auditTime,
   clockTime,
-  eventDaySpan,
   feedDayLabel,
   feedTime,
   isAuditAction,
@@ -235,6 +234,12 @@ describe('times on the platform pages', () => {
   const systemTimeZone = process.env.TZ
   const now = new Date(Date.UTC(2026, 11, 21, 15, 0, 0))
 
+  afterEach(() => {
+    // Assigning undefined would store the string "undefined", a zone of its own.
+    if (systemTimeZone === undefined) delete process.env.TZ
+    else process.env.TZ = systemTimeZone
+  })
+
   it('heads the feed’s days with today, yesterday, then weekday and date', () => {
     process.env.TZ = 'UTC'
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -246,16 +251,12 @@ describe('times on the platform pages', () => {
     expect(feedDayLabel('2026-12-14', now, t, 'de')).toBe('Montag, 14. Dezember')
     expect(feedDayLabel('2025-12-14', now, t, 'en')).toContain('2025')
     expect(feedDayLabel('garbage', now, t, 'en')).toBe('garbage')
-    process.env.TZ = systemTimeZone
   })
 
   it('reads the API’s naive UTC times as UTC', () => {
-    const iso = new Date(now.getTime() - 30 * 60_000).toISOString().replace('Z', '')
-    const expected = new Date(`${iso}Z`).toLocaleTimeString('de', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-    expect(clockTime(iso, 'de')).toBe(expected)
+    // A zone away from UTC, or reading the time as local would pass as well.
+    process.env.TZ = 'America/New_York'
+    expect(clockTime('2026-12-21T14:30:00', 'de')).toBe('09:30')
     expect(clockTime('nope', 'de')).toBe('')
   })
 
@@ -277,20 +278,6 @@ describe('times on the platform pages', () => {
 })
 
 describe('the events table', () => {
-  const now = new Date(2026, 11, 22, 12)
-
-  it('writes a span of days short, and one day as one date', () => {
-    expect(eventDaySpan('2026-11-28', '2026-12-23', now, 'de')).toMatch(/^28\. Nov\.\s?–\s?23\. Dez\.$/)
-    expect(eventDaySpan('2026-11-09', '2026-11-09', now, 'de')).toBe('9. Nov.')
-    expect(eventDaySpan('2026-11-09', '', now, 'en')).toBe('Nov 9')
-  })
-
-  it('adds the year only when an end is not in this one', () => {
-    expect(eventDaySpan('2027-05-16', '2027-05-16', now, 'de')).toMatch(/2027/)
-    expect(eventDaySpan('2026-12-30', '2027-01-02', now, 'en')).toMatch(/2027/)
-    expect(eventDaySpan('nope', 'nope', now, 'en')).toBe('')
-  })
-
   it('writes a share in the reader’s way', () => {
     expect(percentLabel(82, 'de')).toBe('82\u00a0%')
     expect(percentLabel(82, 'en')).toBe('82%')

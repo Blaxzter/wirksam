@@ -125,7 +125,7 @@ test.describe('a11y – admin routes', () => {
       const listed = page.waitForResponse(
         (r) => r.url().includes('/admin/events?') && r.url().includes('q=') && r.ok(),
       )
-      await page.getByTestId('platform-events-search').fill(name)
+      await page.getByTestId('platform-events-search').getByRole('searchbox').fill(name)
       await listed
       const row = page.getByTestId(`platform-event-row-${event.id}`)
       await expect(row).toBeVisible()

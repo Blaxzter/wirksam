@@ -82,7 +82,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  process.env.TZ = systemTimeZone
+  // Assigning undefined would store the string "undefined", a zone of its own.
+  if (systemTimeZone === undefined) delete process.env.TZ
+  else process.env.TZ = systemTimeZone
 })
 
 describe('ActivityFeed', () => {
@@ -95,7 +97,9 @@ describe('ActivityFeed', () => {
     const today = w.get('[data-testid="activity-day-2026-12-21"]')
     expect(today.findAll('[data-testid="activity-item"]')).toHaveLength(2)
     expect(today.text()).toContain('Event “Weihnachtsmarkt Altstadt” created · owner M. Weber')
-    expect(today.text()).toContain('12 sign-ups through the list “Kuchenbuffet” (5 of them by guests)')
+    expect(today.text()).toContain(
+      '12 sign-ups through the list “Kuchenbuffet” (5 of them by guests)',
+    )
     expect(today.text()).toContain('Shared list')
     expect(w.get('[data-testid="activity-day-2026-12-20"]').text()).toContain(
       'Help call from “Stadtlauf 2027” · Wasserausgabe · 4 people reached',
@@ -106,7 +110,9 @@ describe('ActivityFeed', () => {
     const w = mountFeed()
     await flushPromises()
     expect(
-      w.get('[data-testid="activity-day-2026-12-20"]').find('[data-testid="activity-day-truncated"]')
+      w
+        .get('[data-testid="activity-day-2026-12-20"]')
+        .find('[data-testid="activity-day-truncated"]')
         .exists(),
     ).toBe(true)
     expect(w.findAll('[data-testid="activity-day-truncated"]')).toHaveLength(1)

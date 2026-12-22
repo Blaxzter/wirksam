@@ -180,7 +180,6 @@
         "noSlots": "No places",
         "range": "{from}–{to} of {total}",
         "search": {
-            "clear": "Clear search",
             "label": "Search events",
             "placeholder": "Search events"
         },

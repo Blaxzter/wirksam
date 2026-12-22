@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { Search, X } from '@lucide/vue'
-import { useMediaQuery } from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -10,15 +9,16 @@ import { toast } from 'vue-sonner'
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useTableQuery } from '@/composables/useTableQuery'
 
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 import AssignOwnerDialog from '@/components/admin/platform/AssignOwnerDialog.vue'
 import CriticalConfirmDialog from '@/components/admin/platform/CriticalConfirmDialog.vue'
+import LoadError from '@/components/admin/platform/LoadError.vue'
 import PlatformEventRow from '@/components/admin/platform/PlatformEventRow.vue'
+import FilterChips, { type FilterChip } from '@/components/data-table/FilterChips.vue'
 import ListPagination from '@/components/data-table/ListPagination.vue'
+import SearchField from '@/components/data-table/SearchField.vue'
 
 import type {
   AdminCriticalConfirm,
@@ -36,17 +36,24 @@ import { toastApiError } from '@/lib/api-errors'
  * page, all three kept in the URL (the overview's "View" link lands on
  * `?filter=no_owner`). Per row: open the event, feature it on the home page,
  * choose a new owner, delete it; the last two ask for a reason and the
- * password. A table from laptop width up, one card per event below.
+ * password. A table where the page has the room for it, one card per event
+ * otherwise.
  */
 const FILTERS = ['all', 'running', 'upcoming', 'past', 'no_owner'] as const
 type EventFilter = (typeof FILTERS)[number]
 const PAGE_SIZE = 25
-const SEARCH_DEBOUNCE_MS = 300
+/**
+ * The table's `min-w-[880px]`. Measured on the page, not the window: the
+ * sidebar takes 16rem of a laptop's width, and a table squeezed below this
+ * scrolls its row menus out of sight.
+ */
+const TABLE_MIN_WIDTH = 880
 
 const { t } = useI18n()
 const router = useRouter()
 const { get, put, delete: del } = useAuthenticatedClient()
-const isDesktop = useMediaQuery('(min-width: 1024px)')
+const { width } = useElementSize(useTemplateRef<HTMLElement>('root'))
+const isDesktop = computed(() => width.value >= TABLE_MIN_WIDTH)
 
 // The endpoint has one fixed order, so the table has one sort key that never
 // reaches the URL; only page, search and filter do.
@@ -56,6 +63,10 @@ const table = useTableQuery<'default', EventFilter>({
   filters: FILTERS,
   defaultFilter: 'all',
   pageSize: PAGE_SIZE,
+})
+const filter = computed<EventFilter>({
+  get: () => table.filter.value ?? 'all',
+  set: (value) => (table.filter.value = value),
 })
 
 const rows = ref<AdminEventRow[]>([])
@@ -108,27 +119,6 @@ async function load() {
 watch(table.params, load)
 onMounted(load)
 
-// ── Search ───────────────────────────────────────────────────────────────────
-
-const searchInput = ref(table.q.value)
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-watch(searchInput, (value) => {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    table.q.value = value
-  }, SEARCH_DEBOUNCE_MS)
-})
-// Back and forward change the search underneath the field.
-watch(table.q, (value) => {
-  if (value !== searchInput.value.trim()) searchInput.value = value
-})
-
-function clearSearch() {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchInput.value = ''
-  table.q.value = ''
-}
-
 // ── Header and chips ─────────────────────────────────────────────────────────
 
 const summary = computed(() => {
@@ -143,7 +133,7 @@ const summary = computed(() => {
   return parts.join(' · ')
 })
 
-const chips = computed(() =>
+const chips = computed<FilterChip<EventFilter>[]>(() =>
   FILTERS.map((value) => ({
     value,
     label: t(`adminPlatform.events.filters.${value}`),
@@ -161,7 +151,7 @@ const range = computed(() => {
 const emptyText = computed(() => {
   if (shownQuery.value)
     return t('adminPlatform.events.emptySearch', { query: quoted(shownQuery.value, t) })
-  if (table.filter.value !== 'all') return t('adminPlatform.events.emptyFilter')
+  if (filter.value !== 'all') return t('adminPlatform.events.emptyFilter')
   return t('adminPlatform.events.empty')
 })
 
@@ -239,7 +229,7 @@ function onDeleted() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl space-y-5">
+  <div ref="root" class="mx-auto max-w-6xl space-y-5">
     <header class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
         {{ t('adminPlatform.nav.events') }}
@@ -250,64 +240,22 @@ function onDeleted() {
     </header>
 
     <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
-      <div class="relative lg:flex-1">
-        <Search
-          class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          v-model="searchInput"
-          type="search"
-          maxlength="100"
-          :aria-label="t('adminPlatform.events.search.label')"
+      <div class="lg:flex-1">
+        <SearchField
+          v-model="table.q.value"
+          :label="t('adminPlatform.events.search.label')"
           :placeholder="t('adminPlatform.events.search.placeholder')"
-          class="h-10 pr-9 pl-9"
           data-testid="platform-events-search"
         />
-        <button
-          v-if="searchInput"
-          type="button"
-          class="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          :aria-label="t('adminPlatform.events.search.clear')"
-          @click="clearSearch"
-        >
-          <X class="size-4" aria-hidden="true" />
-        </button>
       </div>
-      <div
-        role="group"
-        :aria-label="t('adminPlatform.events.filters.label')"
-        class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-none lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0"
-      >
-        <Button
-          v-for="chip in chips"
-          :key="chip.value"
-          :variant="table.filter.value === chip.value ? 'default' : 'outline'"
-          size="sm"
-          class="shrink-0 rounded-full"
-          :aria-pressed="table.filter.value === chip.value"
-          :data-testid="`platform-events-filter-${chip.value}`"
-          @click="table.filter.value = chip.value"
-        >
-          {{ chip.label }}
-          <span v-if="chip.count !== undefined" class="ml-1 text-xs tabular-nums opacity-70">
-            {{ chip.count }}
-          </span>
-        </Button>
-      </div>
+      <FilterChips
+        v-model="filter"
+        :chips="chips"
+        :label="t('adminPlatform.events.filters.label')"
+      />
     </div>
 
-    <div
-      v-if="failed"
-      role="alert"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
-      data-testid="platform-events-error"
-    >
-      <span>{{ t('adminPlatform.common.loadError') }}</span>
-      <Button size="sm" variant="outline" @click="load">
-        {{ t('adminPlatform.common.retry') }}
-      </Button>
-    </div>
+    <LoadError v-if="failed" data-testid="platform-events-error" @retry="load" />
 
     <div
       v-else-if="!loaded"

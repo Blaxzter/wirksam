@@ -6,9 +6,8 @@ import { useI18n } from 'vue-i18n'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useFormatters } from '@/composables/useFormatters'
+import { useTableQuery } from '@/composables/useTableQuery'
 
-import ListPagination from '@/components/data-table/ListPagination.vue'
-import Button from '@/components/ui/button/Button.vue'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -27,6 +26,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import LoadError from '@/components/admin/platform/LoadError.vue'
+import ListPagination from '@/components/data-table/ListPagination.vue'
+
 import type { AdminAuditPage, AdminAuditRead } from '@/client/types.gen'
 import {
   AUDIT_ACTIONS,
@@ -40,21 +42,35 @@ import {
 
 /**
  * The admin log (`GET /admin/audit`): every change a superadmin made and every
- * look at personal data, newest first, 50 to a page, filtered by action. A
- * table from tablet width up, one card per row on a phone.
+ * look at personal data, newest first, 50 to a page, filtered by action. Page
+ * and action stay in the URL (`log_page`, `log_filter`). A table from tablet
+ * width up, one card per row on a phone.
  */
 const PAGE_SIZE = 50
 const ALL = 'all'
+type ActionFilter = AuditAction | typeof ALL
 
 const { t, locale } = useI18n()
 const { get } = useAuthenticatedClient()
 const { hour12 } = useFormatters()
 const isDesktop = useMediaQuery('(min-width: 768px)')
 
+// The endpoint has one fixed order, so the sort never reaches the URL.
+const table = useTableQuery<'default', ActionFilter>({
+  prefix: 'log',
+  sortKeys: ['default'],
+  defaultSort: 'default',
+  filters: [ALL, ...AUDIT_ACTIONS],
+  defaultFilter: ALL,
+  pageSize: PAGE_SIZE,
+})
+const action = computed<ActionFilter>({
+  get: () => table.filter.value ?? ALL,
+  set: (value) => (table.filter.value = value),
+})
+
 const rows = ref<AdminAuditRead[]>([])
 const total = ref(0)
-const page = ref(1)
-const action = ref<AuditAction | typeof ALL>(ALL)
 const loading = ref(false)
 const loaded = ref(false)
 const failed = ref(false)
@@ -66,13 +82,14 @@ async function load() {
   const request = ++latest
   loading.value = true
   failed.value = false
+  const { status_filter, skip, limit } = table.params.value
   try {
     const response = await get<{ data: AdminAuditPage }>({
       url: '/admin/audit',
       query: {
-        skip: (page.value - 1) * PAGE_SIZE,
-        limit: PAGE_SIZE,
-        ...(action.value === ALL ? {} : { action: action.value }),
+        skip,
+        limit,
+        ...(status_filter && status_filter !== ALL ? { action: status_filter } : {}),
       },
     })
     if (request !== latest) return
@@ -80,6 +97,7 @@ async function load() {
     total.value = response.data.total
     now.value = new Date()
     loaded.value = true
+    table.clampTo(response.data.total)
   } catch {
     if (request !== latest) return
     failed.value = true
@@ -88,11 +106,7 @@ async function load() {
   }
 }
 
-watch(action, () => {
-  if (page.value === 1) void load()
-  else page.value = 1
-})
-watch(page, load)
+watch(table.params, load)
 onMounted(load)
 
 const options = computed(() =>
@@ -155,17 +169,7 @@ const emptyText = computed(() =>
       </Select>
     </div>
 
-    <div
-      v-if="failed"
-      role="alert"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
-      data-testid="audit-log-error"
-    >
-      <span>{{ t('adminPlatform.common.loadError') }}</span>
-      <Button size="sm" variant="outline" @click="load">
-        {{ t('adminPlatform.common.retry') }}
-      </Button>
-    </div>
+    <LoadError v-if="failed" data-testid="audit-log-error" @retry="load" />
 
     <div v-else-if="!loaded" class="space-y-2 rounded-xl border bg-card p-4">
       <Skeleton v-for="i in 5" :key="i" class="h-8 w-full" />
@@ -231,7 +235,9 @@ const emptyText = computed(() =>
               </TableCell>
               <TableCell
                 class="whitespace-normal"
-                :class="row.confirmed_by_password ? 'font-semibold text-primary' : 'text-muted-foreground'"
+                :class="
+                  row.confirmed_by_password ? 'font-semibold text-primary' : 'text-muted-foreground'
+                "
               >
                 <template v-if="row.confirmed_by_password">{{ confirmedText(row) }}</template>
                 <template v-else>
@@ -282,6 +288,6 @@ const emptyText = computed(() =>
       </ul>
     </div>
 
-    <ListPagination v-model:page="page" :total="total" :page-size="PAGE_SIZE" />
+    <ListPagination v-model:page="table.page.value" :total="total" :page-size="PAGE_SIZE" />
   </section>
 </template>

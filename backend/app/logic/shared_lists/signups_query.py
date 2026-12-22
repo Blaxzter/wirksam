@@ -248,11 +248,18 @@ def _admin_row(
 
 
 def _guests() -> Select[User, SharedListGuest, str, int]:
+    """Every list guest the operator may look up. A demo's guests are left
+    out: sandbox rows are invisible to the superadmin too, and a look at one
+    would put its id in the audit log, past the demo's purge."""
     return (
         select(User, SharedListGuest, col(Event.name), _booking_count())
         .outerjoin(SharedListGuest, col(SharedListGuest.user_id) == col(User.id))
         .outerjoin(Event, col(Event.id) == col(SharedListGuest.event_id))
-        .where(col(User.is_list_guest))
+        .where(
+            col(User.is_list_guest),
+            # No contact row (its event was deleted) means no event to ask.
+            or_(col(Event.id).is_(None), col(Event.is_sandbox).is_(False)),
+        )
     )
 
 

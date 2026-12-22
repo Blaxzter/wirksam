@@ -31,9 +31,11 @@ vi.mock('@/composables/useRegistrationPolicy', () => ({
 }))
 
 const route = vi.hoisted(() => ({ name: 'admin-users', query: {} as Record<string, string> }))
+const router = vi.hoisted(() => ({ replace: vi.fn() }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRoute: () => route,
+  useRouter: () => router,
 }))
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -169,6 +171,21 @@ describe('UsersView', () => {
     mountView()
     await flushPromises()
     expect(listCalls()[0]?.query).toMatchObject({ status_filter: 'pending' })
+  })
+
+  it('keeps the chosen status in the address', async () => {
+    route.query = { status: 'pending', q: 'kept' }
+    const w = mountView()
+    await flushPromises()
+
+    await w.get('[data-testid="users-status-active"]').trigger('click')
+    await flushPromises()
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { status: 'active', q: 'kept' } })
+    expect(listCalls().at(-1)?.query).toMatchObject({ status_filter: 'active' })
+
+    await w.get('[data-testid="users-status-all"]').trigger('click')
+    await flushPromises()
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { q: 'kept' } })
   })
 
   it('deactivates through the confirmation, with the message to the person', async () => {

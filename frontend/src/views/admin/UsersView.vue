@@ -4,7 +4,7 @@ import { computed, onMounted, ref, useId, watch } from 'vue'
 import { Search, X } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAdminBadgeStore } from '@/stores/adminBadge'
@@ -64,9 +64,16 @@ const STATUS_FILTERS: readonly StatusFilter[] = [
   'rejected',
   'suspended',
 ]
-/** `?status=pending` opens on the queue (the overview's "Review" links here). */
-const initialStatus = useRoute().query.status
-const statusFilter = ref<StatusFilter>(STATUS_FILTERS.find((s) => s === initialStatus) ?? 'all')
+const route = useRoute()
+const router = useRouter()
+/**
+ * `?status=pending` opens on the queue (the overview's "Review" links here).
+ * The chip that is on is kept in the address, so a reload or a copied link
+ * opens the same list.
+ */
+const statusFilter = ref<StatusFilter>(
+  STATUS_FILTERS.find((s) => s === route.query.status) ?? 'all',
+)
 const currentPage = ref(1)
 
 const showRejectDialog = ref(false)
@@ -186,6 +193,13 @@ watch(searchInput, (value) => {
 watch([searchQuery, statusFilter], () => {
   currentPage.value = 1
   void loadUsers()
+})
+
+watch(statusFilter, (status) => {
+  const query = { ...route.query }
+  if (status === 'all') delete query.status
+  else query.status = status
+  void router.replace({ query })
 })
 
 watch(currentPage, () => {
@@ -391,6 +405,7 @@ onMounted(loadUsers)
           :key="option.value"
           :variant="statusFilter === option.value ? 'default' : 'outline'"
           size="sm"
+          :data-testid="`users-status-${option.value}`"
           @click="setStatus(option.value)"
         >
           {{ option.label }}

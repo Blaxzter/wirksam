@@ -7,10 +7,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useFormatters } from '@/composables/useFormatters'
 
-import Button from '@/components/ui/button/Button.vue'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import ActivityItemText from '@/components/admin/platform/ActivityItemText.vue'
+import LoadError from '@/components/admin/platform/LoadError.vue'
 import OverviewAttention from '@/components/admin/platform/OverviewAttention.vue'
 import OverviewKpis from '@/components/admin/platform/OverviewKpis.vue'
 import OverviewSystem from '@/components/admin/platform/OverviewSystem.vue'
@@ -31,6 +31,9 @@ type Period = (typeof PERIODS)[number]
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
+// The route changes on the way out before the page unmounts; its query is
+// another page's by then.
+const ownRoute = route.name
 const { get } = useAuthenticatedClient()
 const { hour12 } = useFormatters()
 
@@ -81,6 +84,7 @@ watch(days, load)
 watch(
   () => route.query.days,
   (value) => {
+    if (route.name !== ownRoute) return
     days.value = periodFrom(value)
   },
 )
@@ -127,17 +131,7 @@ const stale = computed(() => overview.value !== null && overview.value.days !== 
       </div>
     </header>
 
-    <div
-      v-if="failed"
-      role="alert"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
-      data-testid="overview-error"
-    >
-      <span>{{ t('adminPlatform.common.loadError') }}</span>
-      <Button size="sm" variant="outline" @click="load">
-        {{ t('adminPlatform.common.retry') }}
-      </Button>
-    </div>
+    <LoadError v-if="failed" data-testid="overview-error" @retry="load" />
 
     <!-- First load: the shape of the page, without numbers. -->
     <div v-if="!overview && !failed" class="space-y-6" data-testid="overview-loading">
