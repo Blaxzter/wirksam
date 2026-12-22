@@ -60,7 +60,7 @@ test.beforeEach(async ({ disposablePage: page }) => {
 test.afterEach(async ({ disposablePage: page }) => {
   // Tasks outlive their event (the FK is SET NULL), so they go first.
   for (const id of taskIds.splice(0)) await deleteTask(page, id).catch(() => {})
-  await deleteEvent(page, event.id).catch(() => {})
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test.describe('Locations – event settings', () => {

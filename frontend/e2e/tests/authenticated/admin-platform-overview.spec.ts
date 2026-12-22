@@ -62,7 +62,7 @@ test.describe('Platform administration – overview and activity', () => {
         `Event “${name}”`,
       )
     } finally {
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 

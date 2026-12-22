@@ -27102,6 +27102,66 @@ export type TestingDeleteTestUserResponses = {
 export type TestingDeleteTestUserResponse =
   TestingDeleteTestUserResponses[keyof TestingDeleteTestUserResponses]
 
+export type TestingDeleteTestEventData = {
+  body?: never
+  path: {
+    /**
+     * Event Id
+     */
+    event_id: string
+  }
+  query?: never
+  url: '/api/v1/testing/events/{event_id}'
+}
+
+export type TestingDeleteTestEventErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type TestingDeleteTestEventError =
+  TestingDeleteTestEventErrors[keyof TestingDeleteTestEventErrors]
+
+export type TestingDeleteTestEventResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type TestingDeleteTestEventResponse =
+  TestingDeleteTestEventResponses[keyof TestingDeleteTestEventResponses]
+
 export type TestingGuestMailLinkData = {
   body: GuestTokenRequest
   path?: never

@@ -228,6 +228,30 @@ describe('the admin log', () => {
       auditConfirmation(row({ confirmed_by_password: true, details: { reauth: 'grace' } })),
     ).toBe('grace')
   })
+
+  it('still reads the rows the owner’s routes wrote before they refused a superadmin', () => {
+    // Production has these: no reason, no password, `details.via = "event_route"`.
+    const legacy = {
+      reason: null,
+      confirmed_by_password: false,
+      target_type: 'event',
+      target_label: 'Sommerfest',
+    }
+    const handedOver = row({
+      ...legacy,
+      action: 'event.owner_assigned',
+      details: { via: 'event_route', new_owner_id: 'u2', new_owner_label: 'T. Ziel' },
+    })
+    const deleted = row({
+      ...legacy,
+      action: 'event.deleted',
+      details: { via: 'event_route', start_date: '2026-06-10', end_date: '2026-06-14' },
+    })
+    expect(auditTarget(handedOver, t)).toBe('Event “Sommerfest” → T. Ziel')
+    expect(auditTarget(deleted, t)).toBe('Event “Sommerfest”')
+    expect(auditConfirmation(handedOver)).toBeNull()
+    expect(auditConfirmation(deleted)).toBeNull()
+  })
 })
 
 describe('times on the platform pages', () => {

@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { useAuthStore } from '@/stores/auth'
+
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useTableQuery } from '@/composables/useTableQuery'
 
@@ -13,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 import AssignOwnerDialog from '@/components/admin/platform/AssignOwnerDialog.vue'
-import CriticalConfirmDialog from '@/components/admin/platform/CriticalConfirmDialog.vue'
+import DeleteEventDialog from '@/components/admin/platform/DeleteEventDialog.vue'
 import LoadError from '@/components/admin/platform/LoadError.vue'
 import PlatformEventRow from '@/components/admin/platform/PlatformEventRow.vue'
 import FilterChips, { type FilterChip } from '@/components/data-table/FilterChips.vue'
@@ -21,7 +23,6 @@ import ListPagination from '@/components/data-table/ListPagination.vue'
 import SearchField from '@/components/data-table/SearchField.vue'
 
 import type {
-  AdminCriticalConfirm,
   AdminEventCounts,
   AdminEventListResponse,
   AdminEventRow,
@@ -51,7 +52,8 @@ const TABLE_MIN_WIDTH = 880
 
 const { t } = useI18n()
 const router = useRouter()
-const { get, put, delete: del } = useAuthenticatedClient()
+const { get, put } = useAuthenticatedClient()
+const authStore = useAuthStore()
 const { width } = useElementSize(useTemplateRef<HTMLElement>('root'))
 const isDesktop = computed(() => width.value >= TABLE_MIN_WIDTH)
 
@@ -200,6 +202,9 @@ function openAssign(event: AdminEventRow) {
 
 function onAssigned(row: AdminEventRow) {
   replaceRow(row)
+  // The superadmin may have made themselves owner, or lost it to the new one:
+  // "Manage events" and the members tab choose the route by their own role.
+  void authStore.loadProfile().catch(() => {})
   // The counts behind the chips may have moved ("without an owner").
   void load()
 }
@@ -210,21 +215,6 @@ const deleteEvent = ref<AdminEventRow | null>(null)
 function openDelete(event: AdminEventRow) {
   deleteEvent.value = event
   deleteOpen.value = true
-}
-
-async function sendDelete(body: AdminCriticalConfirm) {
-  const event = deleteEvent.value
-  if (!event) return
-  await del({ url: `/admin/events/${event.id}`, body })
-}
-
-function onDeleted() {
-  if (deleteEvent.value) {
-    toast.success(
-      t('adminPlatform.events.toasts.deleted', { event: quoted(deleteEvent.value.name, t) }),
-    )
-  }
-  void load()
 }
 </script>
 
@@ -347,23 +337,6 @@ function onDeleted() {
 
     <AssignOwnerDialog v-model:open="assignOpen" :event="assignEvent" @done="onAssigned" />
 
-    <CriticalConfirmDialog
-      v-model:open="deleteOpen"
-      :title="t('adminPlatform.events.delete.title')"
-      :confirm-label="t('adminPlatform.events.delete.confirm')"
-      destructive
-      :action="sendDelete"
-      @done="onDeleted"
-    >
-      <template #description>
-        <i18n-t keypath="adminPlatform.events.delete.description" scope="global">
-          <template #event>
-            <strong class="font-semibold text-foreground">
-              {{ quoted(deleteEvent?.name ?? '', t) }}
-            </strong>
-          </template>
-        </i18n-t>
-      </template>
-    </CriticalConfirmDialog>
+    <DeleteEventDialog v-model:open="deleteOpen" :event="deleteEvent" @done="load" />
   </div>
 </template>

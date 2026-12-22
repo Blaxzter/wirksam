@@ -151,8 +151,11 @@ list guest) takes `reason` + `password` and calls
 `reauth.require_recent_reauth` **first**, before any write, because a wrong
 password commits its `reauth.failed` row. Those live under `/admin` only:
 `PATCH /users/{id}` and `POST /users/` refuse `is_active` and admin-role changes
-(`422 user.critical_field`), so never add an ungated twin. E2E cleanup deletes
-accounts through the TESTING-only `DELETE /testing/users/{id}`. See
+(`422 user.critical_field`), and the owner's `DELETE /events/{id}` and
+`POST /events/{id}/transfer-ownership` refuse a superadmin who does not own the
+event (`403 event.admin_route_required`), so never add an ungated twin. E2E
+cleanup deletes accounts and events through the TESTING-only
+`DELETE /testing/users/{id}` and `DELETE /testing/events/{id}`. See
 [`docs/ADMIN.md`](docs/ADMIN.md).
 
 Per-event permission, from `backend/app/logic/permissions.py` — these are

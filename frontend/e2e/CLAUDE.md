@@ -166,6 +166,13 @@ grace and the dialog always shows the password field.
 - Through `serverApi`, send `{ reason, password: E2E_ADMIN_PASSWORD }` in the
   body. The older `PATCH /users/{id}` refuses `is_active` and admin-role changes
   (`422 user.critical_field`), and `DELETE /users/{id}` is gone.
+- The owner's `DELETE /events/{id}` and `POST /events/{id}/transfer-ownership`
+  refuse the worker admin on an event it does not own
+  (`403 event.admin_route_required`): one someone else created, or one a test
+  handed on. Only a spec about the owner's own delete or hand-over calls them.
 - Cleanup is not a superadmin decision: disposable users and the accounts the
   auth specs register are deleted through the TESTING-only
-  `DELETE /testing/users/{id}` (no header, no password, no admin log row).
+  `DELETE /testing/users/{id}`, and events through
+  `DELETE /testing/events/{id}`, which `deleteEvent(id)` in `helpers/api.ts`
+  calls (no header, no password, no admin log row, whoever owns the event; a
+  404 means it is gone already).

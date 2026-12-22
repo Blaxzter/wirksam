@@ -169,10 +169,21 @@ export async function removeMember(page: Page, eventId: string, userId: string):
   await api(page, 'DELETE', `/events/${eventId}/members/${userId}`)
 }
 
-/** Delete an event. Admin token required. */
-export async function deleteEvent(page: Page, id: string): Promise<void> {
+/**
+ * Delete an event a test created, whoever owns it now.
+ *
+ * Teardown, so through the TESTING-only `DELETE /testing/events/{id}`, not the
+ * owner's `DELETE /events/{id}`: that one refuses a superadmin who does not own
+ * the event (`403 event.admin_route_required`), and a test may have handed the
+ * event on or had someone else create it. A 404 means it is gone already.
+ * A spec about the owner's own delete calls the real route itself.
+ */
+export async function deleteEvent(id: string): Promise<void> {
   if (!id || id === 'undefined') return
-  await api(page, 'DELETE', `/events/${id}`)
+  const res = await serverApiRaw('DELETE', `/testing/events/${id}`, '')
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Failed to delete event ${id}: ${res.status} ${JSON.stringify(res.body)}`)
+  }
 }
 
 /** Remove the current user's availability for an event (best-effort). */

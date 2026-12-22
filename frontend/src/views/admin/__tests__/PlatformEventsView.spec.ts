@@ -5,6 +5,10 @@ import { defineComponent, h } from 'vue'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useAuthStore } from '@/stores/auth'
+
+import AssignOwnerDialog from '@/components/admin/platform/AssignOwnerDialog.vue'
+
 import type { AdminEventListResponse, AdminEventRow } from '@/client/types.gen'
 import i18n from '@/locales/i18n'
 import PlatformEventsView from '@/views/admin/PlatformEventsView.vue'
@@ -320,6 +324,24 @@ describe('PlatformEventsView', () => {
     expect(toast.success).toHaveBeenCalledWith('“Weihnachtsmarkt Altstadt” was deleted.')
     expect(eventCalls()).toHaveLength(before + 1)
     expect(w.find('[data-testid="critical-confirm-dialog"]').exists()).toBe(false)
+  })
+
+  it('loads the profile again after choosing an owner', async () => {
+    // The superadmin may have made themselves owner or lost it; "Manage
+    // events" and the members tab pick the route by that role.
+    const pinia = createPinia()
+    const w = mount(PlatformEventsView, {
+      attachTo: document.body,
+      global: { plugins: [i18n, pinia], stubs },
+    })
+    await flushPromises()
+    // Created by the page's setup; spied on afterwards.
+    const loadProfile = vi.spyOn(useAuthStore(pinia), 'loadProfile').mockResolvedValue(null)
+
+    w.findComponent(AssignOwnerDialog).vm.$emit('done', row({ name: 'Neu' }))
+    await flushPromises()
+
+    expect(loadProfile).toHaveBeenCalledOnce()
   })
 
   it('offers to try again when the list cannot be loaded', async () => {

@@ -43,14 +43,14 @@ Not yet covered, and not currently tracked by an issue:
 | ------------ | ---------- | ------- |
 | `a11y`       | 6          | 48      |
 | `auth`       | 5          | 20      |
-| `chromium`   | 35         | 293     |
+| `chromium`   | 35         | 294     |
 | `guest`      | 3          | 22      |
 | `member`     | 3          | 29      |
 | `mobile`     | 9          | 30      |
-| `multi-user` | 8          | 79      |
+| `multi-user` | 8          | 80      |
 | `public`     | 8          | 52      |
 | `test-reset` | 1          | 1       |
-| **Total**    | **78**     | **574** |
+| **Total**    | **78**     | **576** |
 
 ## Inventory
 
@@ -180,9 +180,9 @@ Not yet covered, and not currently tracked by an issue:
 - **Registration modes – allowed domains** (1)
   - the form names the domains and refuses any other address
 
-### Project `chromium` — 35 files, 293 tests
+### Project `chromium` — 35 files, 294 tests
 
-#### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 13 tests
+#### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 14 tests
 
 - **Admin Events – navigation** (4)
   - sidebar shows Manage Events link (admin)
@@ -195,11 +195,12 @@ Not yet covered, and not currently tracked by an issue:
   - row exposes edit and delete actions
   - search filters the list by name
   - clicking edit navigates to /app/event-settings with eventId
-- **Admin Events – create & delete** (4)
+- **Admin Events – create & delete** (5)
   - Create button is visible for admin
   - create button opens the create event page
   - admin can create an event from the create page
   - admin can delete an event via trash icon
+  - a superadmin deletes someone else’s event only with a reason and the password
 
 #### `frontend/e2e/tests/authenticated/admin-platform-events.spec.ts` — 2 tests
 
@@ -832,7 +833,7 @@ Not yet covered, and not currently tracked by an issue:
   - an organiser draws a shape by tapping, finished with "Close shape"
   - an organiser starts a plan from a template and manages it in the sheet
 
-### Project `multi-user` — 8 files, 79 tests
+### Project `multi-user` — 8 files, 80 tests
 
 #### `frontend/e2e/tests/multi-user/event-manager-access.spec.ts` — 24 tests
 
@@ -868,7 +869,7 @@ Not yet covered, and not currently tracked by an issue:
   - a non-admin can create their own event and owns it
   - someone who runs an event sees My Events in the sidebar
 
-#### `frontend/e2e/tests/multi-user/event-members.spec.ts` — 22 tests
+#### `frontend/e2e/tests/multi-user/event-members.spec.ts` — 23 tests
 
 - **Event members – People tab** (8)
   - owner sees the People tab with members, invitations and requests
@@ -879,6 +880,8 @@ Not yet covered, and not currently tracked by an issue:
   - owner can remove a member
   - the owner row offers no remove button
   - a non-member cannot open the event at all
+- **Event members – a superadmin who does not own the event** (1)
+  - hands it over only with a reason and the password, and the owner becomes organiser
 - **Event members – invitations** (4)
   - an invite link lets someone into a private event
   - an invite for a different address is refused

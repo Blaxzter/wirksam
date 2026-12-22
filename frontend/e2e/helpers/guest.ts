@@ -18,6 +18,7 @@ import {
   type ShiftRead,
   type TaskWithShifts,
   createSharedList,
+  deleteEvent,
   futureDate,
   publicSignup,
   uniqueName,
@@ -149,7 +150,7 @@ export async function deleteGuestList(email: string, seed: GuestListSeed | undef
   // Tasks outlive their event, so they go first.
   if (seed.pointTask) await serverApiRaw('DELETE', `/tasks/${seed.pointTask.id}`, email)
   await serverApiRaw('DELETE', `/tasks/${seed.taskId}`, email)
-  await serverApiRaw('DELETE', `/events/${seed.eventId}`, email)
+  await deleteEvent(seed.eventId)
 }
 
 /**

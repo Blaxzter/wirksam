@@ -116,7 +116,7 @@ test.describe('Platform administration – all events', () => {
         `Nothing found for “${name}”`,
       )
     } finally {
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 
@@ -137,7 +137,7 @@ test.describe('Platform administration – all events', () => {
       await page.goto('/app/admin/events?filter=no_owner')
       await expect(page.getByTestId('filter-chip-no_owner')).toHaveAttribute('aria-pressed', 'true')
     } finally {
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 })

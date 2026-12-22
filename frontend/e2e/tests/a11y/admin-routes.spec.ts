@@ -146,7 +146,7 @@ test.describe('a11y – admin routes', () => {
       await expect(page.getByTestId('assign-owner-search')).toBeVisible()
       await expectNoA11yViolations(page, { label: 'platform events owner dialog' })
     } finally {
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 })
@@ -179,7 +179,7 @@ test.describe('a11y – admin teams', () => {
       await expect(page.getByTestId('team-review-dialog')).toBeVisible()
       await expectNoA11yViolations(page, { label: 'team review dialog' })
     } finally {
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 })
@@ -215,7 +215,7 @@ test.describe('a11y – admin event vouchers', () => {
       })
     } finally {
       for (const id of tasks) await deleteTask(page, id).catch(() => {})
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 })

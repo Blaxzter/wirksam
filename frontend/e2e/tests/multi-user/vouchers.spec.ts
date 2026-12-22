@@ -62,7 +62,7 @@ test.afterEach(async ({ adminPage }) => {
   // Tasks outlive their event, so they go first.
   await deleteTask(adminPage, shiftTask.id).catch(() => {})
   await deleteTask(adminPage, pointTask.id).catch(() => {})
-  await deleteEvent(adminPage, event.id).catch(() => {})
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test('a volunteer shows their code and an organiser redeems it at a stand', async ({

@@ -1,16 +1,20 @@
 """``POST /testing/reset``, the clean slate the E2E suite starts from, and
 ``POST /testing/guest-mail-link``, the link a guest's mail would carry, the
-seed's password and ``DELETE /testing/users/{id}``."""
+seed's password, ``DELETE /testing/users/{id}`` and ``DELETE /testing/events/{id}``,
+and that none of them exists without ``TESTING``."""
 
 import datetime as dt
+import importlib.util
 import uuid
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.core.config import settings
 from app.core.security import verify_password
 from app.logic.shared_lists import guest_tokens
 from app.models.event import Event
@@ -19,6 +23,7 @@ from app.models.shift import Shift
 from app.models.task import Task
 from app.models.user import User
 from tests.fixtures.admin import audit_rows, make_event, make_user
+from tests.fixtures.sandbox import SandboxSetup
 from tests.fixtures.shared_lists import ListGuestFactory, SharedListFactory
 
 
@@ -174,3 +179,65 @@ class TestDeleteUser:
             r = await async_client.delete(f"/api/v1/testing/users/{user_id}")
             assert r.status_code == 404
             assert r.json()["code"] == "user.not_found"
+
+
+@pytest.mark.asyncio
+class TestDeleteEvent:
+    """``DELETE /testing/events/{id}``, the E2E teardown of an event."""
+
+    async def test_deletes_anyones_event_like_the_owner_route(
+        self, async_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        """Whoever created or now owns it (the caller here is a plain user),
+        and as the owner's delete does: the task stays, without an event."""
+        owner = await make_user(db_session, "Olga Owner")
+        event = await make_event(db_session, "Wegwerf-Fest", owner=owner)
+        task = Task(
+            name="Theke",
+            start_date=dt.date(2026, 12, 10),
+            end_date=dt.date(2026, 12, 10),
+            status="published",
+            created_by_id=owner.id,
+            event_id=event.id,
+        )
+        db_session.add(task)
+        await db_session.flush()
+        event_id, task_id = event.id, task.id
+
+        r = await async_client.delete(f"/api/v1/testing/events/{event_id}")
+
+        assert r.status_code == 204
+        db_session.expunge_all()
+        assert await db_session.get(Event, event_id) is None
+        survivor = await db_session.get(Task, task_id)
+        assert survivor is not None
+        assert survivor.event_id is None
+        assert await audit_rows(db_session) == []
+
+    async def test_gone_and_sandbox_events_are_404(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_sandbox: SandboxSetup,
+    ) -> None:
+        for event_id in (test_sandbox.event.id, uuid.uuid4()):
+            r = await async_client.delete(f"/api/v1/testing/events/{event_id}")
+            assert r.status_code == 404
+            assert r.json()["code"] == "event.not_found"
+        assert await db_session.get(Event, test_sandbox.event.id) is not None
+
+
+def test_no_testing_route_without_testing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The router is only registered under ``TESTING``. ``app/api/api.py`` is
+    run again, as a fresh module, with the flag off; the app keeps its own."""
+    spec = importlib.util.find_spec("app.api.api")
+    assert spec is not None and spec.loader is not None
+    monkeypatch.setattr(settings, "TESTING", False)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    app = FastAPI()
+    app.include_router(module.api_router)
+    paths = set(app.openapi()["paths"])
+    assert "/events/{event_id}" in paths
+    assert not [path for path in paths if path.startswith("/testing")]

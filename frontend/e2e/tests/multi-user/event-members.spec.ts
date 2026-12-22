@@ -10,7 +10,7 @@
  * 3. Scoped API permissions: an admin membership grants nothing elsewhere
  * 4. Join requests: asking into a public event, and the organiser deciding
  */
-import { expect, test } from '../../fixtures.js'
+import { E2E_ADMIN_PASSWORD, expect, test } from '../../fixtures.js'
 import {
   type EventRead,
   addMember,
@@ -22,7 +22,7 @@ import {
   getUserIdByEmail,
   uniqueName,
 } from '../../helpers/api.js'
-import { pickOption } from '../../helpers/ui.js'
+import { confirmCritical, pickOption } from '../../helpers/ui.js'
 
 /** Shared task payload for creating a test task in an event. */
 function taskPayload(eventId: string, name: string) {
@@ -57,8 +57,8 @@ test.describe('Event members – People tab', () => {
     event = await createEvent(adminPage, uniqueName('E2E Members UI'))
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('owner sees the People tab with members, invitations and requests', async ({
@@ -152,6 +152,59 @@ test.describe('Event members – People tab', () => {
   })
 })
 
+// ── Handing over as platform administrator ───────────────────────────────────
+
+test.describe('Event members – a superadmin who does not own the event', () => {
+  let event: EventRead
+
+  test.beforeEach(async ({ disposablePage }) => {
+    event = await createEvent(disposablePage, uniqueName('E2E Foreign Handover'))
+  })
+
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
+  })
+
+  test('hands it over only with a reason and the password, and the owner becomes organiser', async ({
+    adminPage,
+    disposablePage,
+    disposableUser,
+    memberPage,
+    memberUser,
+  }) => {
+    await addMember(disposablePage, memberPage, event.id, memberUser.email)
+    const memberId = await getUserIdByEmail(adminPage, memberUser.email)
+    // The owner's route refuses the platform role outright.
+    expect(
+      await apiStatus(adminPage, 'POST', `/events/${event.id}/transfer-ownership`, {
+        new_owner_id: memberId,
+      }),
+    ).toBe(403)
+
+    await adminPage.goto(peopleUrl(event.id))
+    const section = adminPage.getByTestId('transfer-ownership')
+    await expect(section.getByTestId('transfer-hint')).toContainText('You do not own this event.')
+    await pickOption(section.getByTestId('transfer-target'), memberUser.name)
+    await section.getByTestId('btn-transfer-ownership').click()
+
+    const confirm = adminPage.getByTestId('critical-confirm-dialog')
+    await expect(confirm).toContainText(`${memberUser.name} becomes the only owner of this event.`)
+    const assigned = adminPage.waitForResponse(
+      (r) => r.url().includes(`/admin/events/${event.id}/owner`) && r.request().method() === 'POST',
+    )
+    await confirmCritical(adminPage, { reason: 'E2E: owner away', password: E2E_ADMIN_PASSWORD })
+    expect((await assigned).status()).toBe(200)
+    await expect(confirm).toBeHidden()
+
+    const rows = adminPage.getByTestId('event-member-row')
+    await expect(rows.filter({ hasText: memberUser.email })).toHaveAttribute('data-role', 'owner')
+    await expect(rows.filter({ hasText: disposableUser.email })).toHaveAttribute(
+      'data-role',
+      'admin',
+    )
+  })
+})
+
 // ── Invitation redemption ────────────────────────────────────────────────────
 
 test.describe('Event members – invitations', () => {
@@ -161,8 +214,8 @@ test.describe('Event members – invitations', () => {
     event = await createEvent(adminPage, uniqueName('E2E Invite'), 'published', 'private')
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('an invite link lets someone into a private event', async ({
@@ -240,8 +293,8 @@ test.describe('Event members – scoped permissions (API)', () => {
     event = await createEvent(adminPage, uniqueName('E2E Scoped'))
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('an event admin can create tasks in their own event', async ({
@@ -278,7 +331,7 @@ test.describe('Event members – scoped permissions (API)', () => {
       )
       expect([403, 404]).toContain(status)
     } finally {
-      await deleteEvent(adminPage, other.id).catch(() => {})
+      await deleteEvent(other.id).catch(() => {})
     }
   })
 
@@ -320,8 +373,8 @@ test.describe('Event members – join requests', () => {
     })
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('a member can ask to join from Discover, and the owner lets them in', async ({
@@ -426,7 +479,7 @@ test.describe('Event members – the first screen a new account sees', () => {
       })
       expect(status).toBe(422)
     } finally {
-      await deleteEvent(adminPage, secret.id).catch(() => {})
+      await deleteEvent(secret.id).catch(() => {})
     }
   })
 

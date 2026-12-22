@@ -36,7 +36,7 @@ test.beforeEach(async ({ adminPage, disposablePage, disposableUser }) => {
 test.afterEach(async ({ adminPage }) => {
   // Takes the booking made below with it.
   await deleteTask(adminPage, seeded.task.id).catch(() => {})
-  await deleteEvent(adminPage, seeded.event.id).catch(() => {})
+  await deleteEvent(seeded.event.id).catch(() => {})
 })
 
 test.describe('Venue map – helper view', () => {
@@ -141,8 +141,8 @@ test.describe('Venue map – nothing to show', () => {
     await setSelectedEvent(disposablePage, empty.id)
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, empty.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(empty.id).catch(() => {})
   })
 
   test('an event without plans shows the empty state and no nav entry', async ({
@@ -203,8 +203,8 @@ test.describe('Venue map – a drawn plan', () => {
     await setSelectedEvent(disposablePage, event.id)
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, drawn.event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(drawn.event.id).catch(() => {})
   })
 
   test('a room drawn for a place gets a pill and opens the place', async ({

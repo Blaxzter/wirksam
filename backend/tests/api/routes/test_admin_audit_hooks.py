@@ -3,7 +3,8 @@
 One case per hooked endpoint, asserting the action, the target and the
 ``details``, plus what must never be in a row: a search text, an address, a
 list guest's label. And the sandbox stays invisible to the superadmin on the
-user and event routes, with a 404.
+user and event routes, with a 404. The owner's delete and transfer routes
+refuse a superadmin who does not own the event and write nothing.
 """
 
 import datetime as dt
@@ -21,7 +22,14 @@ from app.models.event import Event
 from app.models.shared_list import SharedList
 from app.models.task import Task
 from app.models.user import User
-from tests.fixtures.admin import NOW, add_member, audit_rows, make_event, make_user
+from tests.fixtures.admin import (
+    NOW,
+    add_member,
+    audit_rows,
+    make_event,
+    make_user,
+    role_of,
+)
 from tests.fixtures.clock import set_instant
 from tests.fixtures.guest_signups import add_shift
 from tests.fixtures.sandbox import SandboxSetup
@@ -306,7 +314,11 @@ class TestEventRoutes:
         featured = await async_client.patch(
             f"{API}/events/{event_id}/featured", json={"is_featured": True}
         )
-        deleted = await async_client.delete(f"{API}/events/{event_id}")
+        deleted = await async_client.request(
+            "DELETE",
+            f"{API}/admin/events/{event_id}",
+            json={"reason": "Doppelt", "password": TEST_USER_PASSWORD},
+        )
 
         assert featured.status_code == 200, featured.text
         assert deleted.status_code == 204, deleted.text
@@ -314,23 +326,32 @@ class TestEventRoutes:
         assert [r.action for r in rows] == ["event.featured", "event.deleted"]
         assert all(r.target_label == name[:199] + "…" for r in rows)
 
-    async def test_delete_someone_elses_event(
-        self, async_client: AsyncClient, db_session: AsyncSession
+    @pytest.mark.parametrize("own_role", [None, "admin", "member"])
+    async def test_delete_someone_elses_event_is_refused(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_admin_user: User,
+        own_role: str | None,
     ) -> None:
+        """The owner's route is not the superadmin's: no reason, no password.
+        Refused before anything is written, whatever the superadmin's own
+        place in the event."""
         owner = await make_user(db_session, "Olga Owner")
         event = await make_event(db_session, "Fremdes Fest", owner=owner)
+        if own_role is not None:
+            await add_member(db_session, event, test_admin_user, own_role)
         event_id = event.id
 
         response = await async_client.delete(f"{API}/events/{event_id}")
 
-        assert response.status_code == 204, response.text
-        assert await db_session.get(Event, event_id) is None
-        [row] = await audit_rows(db_session)
-        assert row.action == "event.deleted"
-        assert _target(row) == ("event", event_id, "Fremdes Fest")
-        assert row.confirmed_by_password is False
-        assert row.reason is None
-        assert row.details["via"] == "event_route"
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == "event.admin_route_required"
+        assert f"DELETE {API}/admin/events/{event_id}" in response.json()["detail"]
+        assert await db_session.get(Event, event_id, populate_existing=True)
+        assert await role_of(db_session, event, owner) == "owner"
+        assert await role_of(db_session, event, test_admin_user) == own_role
+        assert await audit_rows(db_session) == []
 
     async def test_owner_superadmin_deleting_own_event_is_not_logged(
         self,
@@ -354,33 +375,42 @@ class TestEventRoutes:
         assert await db_session.get(Event, test_sandbox.event.id) is not None
         assert await audit_rows(db_session) == []
 
-    async def test_transfer_someone_elses_event(
-        self, async_client: AsyncClient, db_session: AsyncSession
+    @pytest.mark.parametrize("own_role", [None, "admin", "member"])
+    async def test_transfer_someone_elses_event_is_refused(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_admin_user: User,
+        own_role: str | None,
     ) -> None:
         owner = await make_user(db_session, "Olga Owner")
         heir = await make_user(db_session, "Theo Ziel")
         event = await make_event(db_session, "Fremdes Fest", owner=owner)
         await add_member(db_session, event, heir)
+        if own_role is not None:
+            await add_member(db_session, event, test_admin_user, own_role)
 
         response = await async_client.post(
             f"{API}/events/{event.id}/transfer-ownership",
             json={"new_owner_id": str(heir.id)},
         )
 
-        assert response.status_code == 200, response.text
-        [row] = await audit_rows(db_session)
-        assert row.action == "event.owner_assigned"
-        assert _target(row) == ("event", event.id, "Fremdes Fest")
-        assert row.confirmed_by_password is False
-        assert row.details["via"] == "event_route"
-        assert row.details["new_owner_id"] == str(heir.id)
-        assert row.details["new_owner_label"] == "T. Ziel"
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == "event.admin_route_required"
+        assert f"POST {API}/admin/events/{event.id}/owner" in response.json()["detail"]
+        assert await role_of(db_session, event, owner) == "owner"
+        assert await role_of(db_session, event, heir) == "member"
+        assert await role_of(db_session, event, test_admin_user) == own_role
+        await db_session.refresh(event)
+        assert event.created_by_id == owner.id
+        assert await audit_rows(db_session) == []
 
     async def test_owner_superadmin_transferring_own_event_is_not_logged(
         self,
         async_client: AsyncClient,
         db_session: AsyncSession,
         test_event: Event,
+        test_admin_user: User,
         test_event_admin_user: User,
     ) -> None:
         response = await async_client.post(
@@ -388,6 +418,8 @@ class TestEventRoutes:
             json={"new_owner_id": str(test_event_admin_user.id)},
         )
         assert response.status_code == 200, response.text
+        assert await role_of(db_session, test_event, test_event_admin_user) == "owner"
+        assert await role_of(db_session, test_event, test_admin_user) == "admin"
         assert await audit_rows(db_session) == []
 
     async def test_transfer_sandbox_is_not_found(

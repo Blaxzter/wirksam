@@ -38,6 +38,7 @@
         "time_conflict_with": "Diese Schicht überschneidet sich mit deiner Schicht „{name}“ ({when})"
     },
     "event": {
+        "admin_route_required": "Diese Veranstaltung gehört nicht dir. Als Plattform-Admin löschst du sie oder bestimmst ihre Eigentümer:in unter „Alle Veranstaltungen“, mit Grund und Passwort.",
         "already_invited": "An diese Adresse ging schon eine Einladung, die noch offen ist.",
         "already_member": "Diese Person ist schon bei dieser Veranstaltung dabei.",
         "already_owner": "Diese Person ist schon Eigentümer:in dieser Veranstaltung.",

@@ -219,16 +219,25 @@ so:
   user management page shows no row menu on one's own row. Deleting one's own
   account stays possible through `DELETE /users/me`.
 
-**Still ungated, and a known way round the gate:** `DELETE /events/{id}` and
-`POST /events/{id}/transfer-ownership` used by a superadmin who does not own
-the event, from "Veranstaltungen verwalten". With a superadmin session and no
-password they do what `DELETE /admin/events/{id}` and
-`POST /admin/events/{id}/owner` only do after a reason and the password; the
-only trace is a row with `confirmed_by_password = false`. Closing it needs both
-routes to refuse a superadmin who is not an owner, that screen and the members
-tab to send that case to the `/admin` routes, and the E2E cleanup (which
-deletes events as the superadmin) to use a TESTING route. See
-[Not covered yet](#not-covered-yet).
+**The owner's event routes:** `DELETE /events/{id}` and
+`POST /events/{id}/transfer-ownership` belong to the event's owner. A
+superadmin who is not an owner of the event themselves (not a member, or only
+admin or member there) gets through `require_event_role` by the platform role
+alone, so both routes then refuse with `403 event.admin_route_required`, whose
+`detail` names the `/admin` route to use (`DELETE /admin/events/{id}`,
+`POST /admin/events/{id}/owner`). The check
+(`logic/admin/events.py::refuse_superadmin_on_owner_route`, which asks
+`acting_as_superadmin`) runs after the sandbox 404 and the role check and
+before any write, so a refusal leaves no row and changes no role. An owner who
+is also superadmin uses them as before. The screens follow: "Veranstaltungen
+verwalten" (`AdminEventsView`) and the members tab (`EventMembers`) ask the auth
+store's `ownsOnlyAsSuperadmin(eventId)` (platform role, and no `owner` in
+`event_roles`) and send that case through `CriticalConfirmDialog` to the
+`/admin` routes; an owner keeps the plain confirmation. Note that the two
+hand-overs differ: the owner's makes the new person owner and the old owner an
+admin, the platform one leaves one owner and makes every other owner an admin.
+E2E cleanup deletes events through the TESTING-only `DELETE /testing/events/{id}`,
+as it does accounts.
 
 ## The audit log
 
@@ -300,8 +309,8 @@ so a new action needs no migration.
 |---|---|
 | `reauth.confirmed` | `POST /admin/reauth` |
 | `reauth.failed` | a wrong password, anywhere the gate runs |
-| `event.owner_assigned` | `POST /admin/events/{id}/owner`; `POST /events/{id}/transfer-ownership` by a superadmin who does not own the event |
-| `event.deleted` | `DELETE /admin/events/{id}`; `DELETE /events/{id}` by a superadmin who does not own the event |
+| `event.owner_assigned` | `POST /admin/events/{id}/owner` (older rows also came from `POST /events/{id}/transfer-ownership`, see below) |
+| `event.deleted` | `DELETE /admin/events/{id}` (older rows also came from `DELETE /events/{id}`, see below) |
 | `event.featured`, `event.unfeatured` | `PUT /admin/events/{id}/featured` and `PATCH /events/{id}/featured`, only when the flag changes |
 | `user.created` | `POST /users/` (never with the platform role) |
 | `user.updated` | `PATCH /users/{id}`; `details.fields` names the changed fields, never their values |
@@ -326,11 +335,17 @@ One `PATCH /users/{id}` writes at most one row, `user.updated`. A roles change
 that leaves `admin` alone is `user.updated` with `roles`; editing the message of
 a suspended account is `user.updated` with `rejection_reason`.
 
-The two older event routes write `details.via = "event_route"`, with the
-event's dates on a delete, and the new owner's id and label on a transfer.
-`acting_as_superadmin` (in `logic/admin/events.py`) decides whether they write
-at all. It is true for a superadmin who is not the event's owner. A superadmin
-deleting their own event is just its owner, and no row is written.
+Rows with `details.via = "event_route"` come from before the owner's routes
+refused a superadmin. Until then `DELETE /events/{id}` and
+`POST /events/{id}/transfer-ownership`, used by a superadmin who did not own the
+event, wrote `event.deleted` (with the event's dates) or `event.owner_assigned`
+(with the new owner's id and label), without a reason and with
+`confirmed_by_password = false`. Those routes write no row any more, but the
+old rows stay (the table is append-only), and the activity page still shows
+them: the reason and the confirmation read "–" and the new owner's label is
+taken from `details` as on any other `event.owner_assigned` row. A superadmin
+acting on their own event through those routes is just its owner, and no row
+is written, then as now.
 
 ### Views of personal data
 
@@ -511,18 +526,19 @@ What the feed leaves out, because the tables cannot tell it:
   superadmin can read member lists, availability and bookings of any event,
   and none of that writes a row. Auditing it means a hook in the permission
   gates; that is a later step.
-- `DELETE /events/{id}` and `POST /events/{id}/transfer-ownership`, which a
-  superadmin can still use from "Veranstaltungen verwalten", take no password.
-  They are audited with `confirmed_by_password = false` (`details.via =
-  "event_route"`). Gating them, or sending that screen to the `/admin` routes,
-  is a follow-up.
+- **A sandbox is not hidden from every event route.** `require_event_role`
+  passes the superadmin on any event, a stranger's demo included, so the routes
+  that check only the role and not `require_event_visible` (in `events.py` the
+  roster, `update_event`, `shift-dates`, staffing, availability, invitations and
+  join requests; in `teams.py`, `event_logos.py` and others too) let them read
+  or change a sandbox by id, and `POST /events/{id}/clone` answers
+  `403 sandbox.clone_disabled` rather than 404. The `/admin` routes and the
+  owner's delete and hand-over do answer 404. The fix belongs in one place (the
+  role gate refusing a stranger's sandbox) rather than route by route.
 - There is no screen for list guests: `GET /list-guests`, the export and
   `POST /admin/list-guests/{id}/erase` are answered by hand (curl, see
   [`SHARED_LISTS.md`](SHARED_LISTS.md#data-subject-requests)). A screen is a
   feature of its own, with its own privacy decisions.
-- `POST /events/{id}/transfer-ownership` by a superadmin who is not a member
-  still leaves two owners. `POST /admin/events/{id}/owner` is the fix; the old
-  route is only audited.
 - The feed and the overview scan `users`, `bookings` and `auth_sessions`
   without an index on `created_at` or `last_used_at`. That is fine at today's
   size; add indexes if it gets slow.
@@ -535,6 +551,7 @@ What the feed leaves out, because the tables cannot tell it:
 | `admin.password_incorrect` | 403 | a wrong password |
 | `admin.owner_target_unapproved` | 422 | the new owner's registration is not approved |
 | `admin.self_target` | 409 | suspending, demoting or deleting one's own account through `/admin/users/{id}`, before the password check |
+| `event.admin_route_required` | 403 | `DELETE /events/{id}` or `POST /events/{id}/transfer-ownership` by a superadmin who does not own the event; `detail` names the `/admin` route. After the sandbox 404, before any write |
 | `event.already_owner` | 422 | the new owner already is the only owner |
 | `event.feature_requires_public` | 422 | featuring a private event |
 | `event.sandbox_not_featurable` | 422 | featuring or unfeaturing a demo through `PATCH /events/{id}/featured` |
@@ -557,8 +574,15 @@ Each has an entry in the frontend's `errorCodes` namespace, in both locales.
 - `test_admin_users.py`: the six account and guest actions (404 before the
   gate, no password, wrong password, the audit rows, the grace, the
   notifications) and what the older `/users` routes still do.
+- `test_admin_audit_hooks.py` also has the owner's event routes refusing a
+  superadmin who does not own the event (as non-member, admin and member),
+  with nothing written; `test_testing.py` the TESTING-only deletes and that
+  no `/testing` route exists without `TESTING`.
 - Frontend: `views/admin/__tests__/UsersView.spec.ts`,
-  `components/admin/users/__tests__/DeleteUserDialog.spec.ts`; E2E
-  `e2e/tests/authenticated/destructive.spec.ts`.
+  `components/admin/users/__tests__/DeleteUserDialog.spec.ts`,
+  `views/admin/__tests__/AdminEventsView.spec.ts` and
+  `components/events/__tests__/EventMembers.spec.ts` (owner and superadmin
+  branches); E2E `e2e/tests/authenticated/destructive.spec.ts`,
+  `admin-events.spec.ts` and `multi-user/event-members.spec.ts`.
 - `tests/logic/test_admin_labels.py` and
   `tests/migrations/test_admin_audit_schema.py` (the triggers).

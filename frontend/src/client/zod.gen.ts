@@ -8421,6 +8421,17 @@ export const zTestingDeleteTestUserResponse = z.void().register(z.globalRegistry
   description: 'Successful Response',
 })
 
+export const zTestingDeleteTestEventPath = z.object({
+  event_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zTestingDeleteTestEventResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
 export const zTestingGuestMailLinkBody = zGuestTokenRequest
 
 /**

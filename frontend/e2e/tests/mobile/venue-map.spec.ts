@@ -30,7 +30,7 @@ test.beforeEach(async ({ adminPage, disposablePage, disposableUser }) => {
 
 test.afterEach(async ({ adminPage }) => {
   await deleteTask(adminPage, seeded.task.id).catch(() => {})
-  await deleteEvent(adminPage, seeded.event.id).catch(() => {})
+  await deleteEvent(seeded.event.id).catch(() => {})
 })
 
 test.describe('Venue map – on a phone', () => {

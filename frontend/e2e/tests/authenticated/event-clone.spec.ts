@@ -73,7 +73,7 @@ test.describe('Event clone – as an ordinary organiser', () => {
       await expect(page.getByTestId('tab-locations')).toBeVisible()
       await expect(page.getByTestId('btn-event-status-published')).toBeVisible()
     } finally {
-      for (const id of made) await deleteEvent(page, id).catch(() => {})
+      for (const id of made) await deleteEvent(id).catch(() => {})
     }
   })
 })
@@ -116,9 +116,9 @@ test.describe('Event clone wizard', () => {
     keptShifts = await listShifts(page, taskKept.task.id)
   })
 
-  test.afterEach(async ({ adminPage: page }) => {
+  test.afterEach(async () => {
     for (const id of created) {
-      await deleteEvent(page, id).catch(() => {})
+      await deleteEvent(id).catch(() => {})
     }
   })
 
@@ -327,7 +327,7 @@ test.describe('Event clone wizard – who may not open it', () => {
       await expect(member).toHaveURL(/\/app\/home/)
       await expect(member.getByTestId('clone-source-summary')).toHaveCount(0)
     } finally {
-      await deleteEvent(admin, source.id).catch(() => {})
+      await deleteEvent(source.id).catch(() => {})
     }
   })
 
@@ -351,8 +351,8 @@ test.describe('Event clone wizard – who may not open it', () => {
       await expect(outsider).toHaveURL(/\/app\/events$/)
       await expect(outsider.getByTestId('clone-source-summary')).toHaveCount(0)
     } finally {
-      await deleteEvent(outsider, own.id).catch(() => {})
-      await deleteEvent(admin, source.id).catch(() => {})
+      await deleteEvent(own.id).catch(() => {})
+      await deleteEvent(source.id).catch(() => {})
     }
   })
 })
