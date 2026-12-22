@@ -145,9 +145,15 @@ Every superadmin change and every superadmin view of personal data writes
 grep for them to find every hook. Never put a search text, an address, a phone
 number, a list guest's name or a changed value in a row. The table is
 append-only (trigger) and has no foreign keys. A critical action (assigning an
-event owner, deleting an event) takes `reason` + `password` and calls
+event owner, deleting an event, suspending or reinstating an account, the
+platform role, deleting an account or handing on what it created, erasing a
+list guest) takes `reason` + `password` and calls
 `reauth.require_recent_reauth` **first**, before any write, because a wrong
-password commits its `reauth.failed` row. See [`docs/ADMIN.md`](docs/ADMIN.md).
+password commits its `reauth.failed` row. Those live under `/admin` only:
+`PATCH /users/{id}` and `POST /users/` refuse `is_active` and admin-role changes
+(`422 user.critical_field`), so never add an ungated twin. E2E cleanup deletes
+accounts through the TESTING-only `DELETE /testing/users/{id}`. See
+[`docs/ADMIN.md`](docs/ADMIN.md).
 
 Per-event permission, from `backend/app/logic/permissions.py` — these are
 the *only* gates, so grepping for them finds every check:
@@ -221,8 +227,8 @@ profile, so there is no upsert on first login. Full description in
 
 `app/logic/auth/service.py::sync_superadmin_role` is the only automatic
 mechanism that grants the platform `admin` role (from `SUPERADMIN_EMAILS`;
-otherwise only an existing superadmin grants it, by hand through `POST /users/`
-or `PATCH /users/{id}` with `roles`, which is audited), and only to an
+otherwise only an existing superadmin grants it, by hand through
+`PUT /admin/users/{id}/platform-admin`, a critical action, which is audited), and only to an
 account whose address is **verified**: it runs only where a mailed link is
 redeemed together with a new password (verification or reset link), never on
 register or sign-in. Without it a fresh deployment has no administrator; without

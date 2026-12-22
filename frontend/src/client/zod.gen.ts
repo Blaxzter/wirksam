@@ -138,6 +138,23 @@ export const zAdminCriticalConfirm = z
   })
 
 /**
+ * AdminDeleteUser
+ *
+ * Delete an account; what it still owns goes to ``transfer_to_user_id``.
+ */
+export const zAdminDeleteUser = z
+  .object({
+    reason: z.string().min(3).max(500).register(z.globalRegistry, {
+      description: 'Why the action is taken; stored in the audit log',
+    }),
+    password: z.string().nullish(),
+    transfer_to_user_id: z.uuid().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: 'Delete an account; what it still owns goes to ``transfer_to_user_id``.',
+  })
+
+/**
  * AdminEventCounts
  */
 export const zAdminEventCounts = z.object({
@@ -235,6 +252,42 @@ export const zAdminSetFeatured = z.object({
 })
 
 /**
+ * AdminSetPlatformAdmin
+ *
+ * Grant or revoke the platform ``admin`` role.
+ */
+export const zAdminSetPlatformAdmin = z
+  .object({
+    reason: z.string().min(3).max(500).register(z.globalRegistry, {
+      description: 'Why the action is taken; stored in the audit log',
+    }),
+    password: z.string().nullish(),
+    is_admin: z.boolean(),
+  })
+  .register(z.globalRegistry, {
+    description: 'Grant or revoke the platform ``admin`` role.',
+  })
+
+/**
+ * AdminSuspendUser
+ *
+ * Suspend an account. ``reason`` goes to the audit log; ``message`` is
+ * what the person reads, and is not logged.
+ */
+export const zAdminSuspendUser = z
+  .object({
+    reason: z.string().min(3).max(500).register(z.globalRegistry, {
+      description: 'Why the action is taken; stored in the audit log',
+    }),
+    password: z.string().nullish(),
+    message: z.string().max(1000).nullish(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      'Suspend an account. ``reason`` goes to the audit log; ``message`` is\nwhat the person reads, and is not logged.',
+  })
+
+/**
  * AdminSystem
  */
 export const zAdminSystem = z.object({
@@ -252,6 +305,23 @@ export const zAdminSystem = z.object({
   shared_lists_enabled: z.boolean(),
   storage_backend: z.string(),
 })
+
+/**
+ * AdminTransferContent
+ *
+ * Hand every event and task an account created to another account.
+ */
+export const zAdminTransferContent = z
+  .object({
+    reason: z.string().min(3).max(500).register(z.globalRegistry, {
+      description: 'Why the action is taken; stored in the audit log',
+    }),
+    password: z.string().nullish(),
+    to_user_id: z.uuid(),
+  })
+  .register(z.globalRegistry, {
+    description: 'Hand every event and task an account created to another account.',
+  })
 
 /**
  * AffectedBookingInfo
@@ -1688,21 +1758,6 @@ export const zOwnerCandidate = z
   })
   .register(z.globalRegistry, {
     description: 'Someone who could take over an event.',
-  })
-
-/**
- * OwnershipTransferRequest
- *
- * Request body for transferring a user's owned content to another user.
- */
-export const zOwnershipTransferRequest = z
-  .object({
-    target_user_id: z.uuid().register(z.globalRegistry, {
-      description: 'User who takes over ownership of all events and tasks',
-    }),
-  })
-  .register(z.globalRegistry, {
-    description: "Request body for transferring a user's owned content to another user.",
   })
 
 /**
@@ -3744,6 +3799,7 @@ export const zTestUserSeed = z.object({
   roles: z.array(z.string()).optional().default([]),
   is_active: z.boolean().optional().default(true),
   preferred_language: z.string().optional().default('en'),
+  password: z.string().nullish(),
 })
 
 /**
@@ -5633,19 +5689,6 @@ export const zUsersCreateUserBody = zUserCreate
  */
 export const zUsersCreateUserResponse = zUserRead
 
-export const zUsersDeleteUserPath = z.object({
-  user_id: z.uuid(),
-})
-
-export const zUsersDeleteUserQuery = z.object({
-  transfer_to_user_id: z.uuid().nullish(),
-})
-
-/**
- * Successful Response
- */
-export const zUsersDeleteUserResponse = zUserRead
-
 export const zUsersGetUserPath = z.object({
   user_id: z.uuid(),
 })
@@ -5705,17 +5748,6 @@ export const zUsersGetUserOwnedContentPath = z.object({
  * Successful Response
  */
 export const zUsersGetUserOwnedContentResponse = zUserOwnedContent
-
-export const zUsersTransferUserOwnershipBody = zOwnershipTransferRequest
-
-export const zUsersTransferUserOwnershipPath = z.object({
-  user_id: z.uuid(),
-})
-
-/**
- * Successful Response
- */
-export const zUsersTransferUserOwnershipResponse = zOwnershipTransferResult
 
 /**
  * Successful Response
@@ -5805,6 +5837,76 @@ export const zAdminSetEventFeaturedPath = z.object({
  * Successful Response
  */
 export const zAdminSetEventFeaturedResponse = zAdminEventRow
+
+export const zAdminSuspendUserBody = zAdminSuspendUser
+
+export const zAdminSuspendUserPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminSuspendUserResponse = zUserRead
+
+export const zAdminReinstateUserBody = zAdminCriticalConfirm
+
+export const zAdminReinstateUserPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminReinstateUserResponse = zUserRead
+
+export const zAdminSetPlatformAdminBody = zAdminSetPlatformAdmin
+
+export const zAdminSetPlatformAdminPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminSetPlatformAdminResponse = zUserRead
+
+export const zAdminTransferUserContentBody = zAdminTransferContent
+
+export const zAdminTransferUserContentPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminTransferUserContentResponse = zOwnershipTransferResult
+
+export const zAdminDeleteUserBody = zAdminDeleteUser
+
+export const zAdminDeleteUserPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminDeleteUserResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
+
+export const zAdminEraseListGuestBody = zAdminCriticalConfirm
+
+export const zAdminEraseListGuestPath = z.object({
+  guest_user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zAdminEraseListGuestResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
 
 export const zAdminListActivityQuery = z.object({
   before: z.iso.datetime().nullish(),
@@ -8179,17 +8281,6 @@ export const zSharedListGuestsExportListGuestPath = z.object({
  */
 export const zSharedListGuestsExportListGuestResponse = zListGuestExport
 
-export const zSharedListGuestsEraseListGuestPath = z.object({
-  guest_user_id: z.uuid(),
-})
-
-/**
- * Successful Response
- */
-export const zSharedListGuestsEraseListGuestResponse = z.void().register(z.globalRegistry, {
-  description: 'Successful Response',
-})
-
 export const zSharedListGuestsLiftMailSuppressionBody = zMailSuppressionLift
 
 /**
@@ -8318,6 +8409,17 @@ export const zTestingResetTestDataResponse = z
   .register(z.globalRegistry, {
     description: 'Successful Response',
   })
+
+export const zTestingDeleteTestUserPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Successful Response
+ */
+export const zTestingDeleteTestUserResponse = z.void().register(z.globalRegistry, {
+  description: 'Successful Response',
+})
 
 export const zTestingGuestMailLinkBody = zGuestTokenRequest
 

@@ -158,7 +158,7 @@ been handed out against them.
 | `POST /tasks/{id}/regenerate-shifts`, real run | the shifts about to go | kept shifts match on date and times, so their timing does not change |
 | `POST /events/{id}/shift-dates` | the event's tasks | |
 | `PATCH /events/{id}` changing `timezone` | the event's tasks | at the old zone's `now`: on the new clock a shift that ended may not have yet |
-| `DELETE /users/me`, `DELETE /users/{id}` | tasks the account created | `tasks.created_by_id` cascades. A no-op on the admin route today, which refuses or hands the tasks over first |
+| `DELETE /users/me`, `DELETE /admin/users/{id}` | tasks the account created | `tasks.created_by_id` cascades. A no-op on the admin route today, which refuses or hands the tasks over first |
 
 **Anything new that changes what an ended booking earns must settle first**, in
 the route's transaction, before the change, with the `now` the route uses.

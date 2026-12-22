@@ -8,7 +8,8 @@
  */
 import type { Locator, Page } from '@playwright/test'
 
-import { expect, serverApiRaw, test } from '../../fixtures.js'
+import { E2E_ADMIN_PASSWORD, expect, serverApiRaw, test } from '../../fixtures.js'
+import { confirmCritical } from '../../helpers/ui.js'
 
 /**
  * The fixtures pin the UI locale to English (localStorage `locale` plus the
@@ -21,6 +22,7 @@ const MENU = {
   deactivate: 'Deactivate',
   makeAdmin: 'Make Admin',
   removeAdmin: 'Remove Admin',
+  delete: 'Delete User',
 } as const
 
 const STATUS = {
@@ -67,6 +69,17 @@ async function runRowAction(page: Page, row: Locator, item: string): Promise<voi
   // to the document body, so it is looked up from the page rather than the row.
   await row.getByRole('button').click()
   await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
+
+/**
+ * A row action that is critical (deactivate, activate, the admin role): it
+ * opens the password confirmation, which the header bypass always shows with
+ * the password field, since there is no session to hold a grace.
+ */
+async function runCriticalRowAction(page: Page, row: Locator, item: string): Promise<void> {
+  await runRowAction(page, row, item)
+  await confirmCritical(page, { reason: `E2E: ${item}`, password: E2E_ADMIN_PASSWORD })
+  await expect(page.getByTestId('critical-confirm-dialog')).toBeHidden()
 }
 
 test.describe('Destructive – account self-deletion', () => {
@@ -125,7 +138,7 @@ test.describe('Destructive – deactivate and reactivate', () => {
 
     const row = await findUserRow(adminPage, disposableUser.email)
     await expect(row).toContainText(STATUS.active)
-    await runRowAction(adminPage, row, MENU.deactivate)
+    await runCriticalRowAction(adminPage, row, MENU.deactivate)
     await expect(row).toContainText(STATUS.suspended)
 
     // The blocked user is bounced to the suspended-account screen…
@@ -136,7 +149,7 @@ test.describe('Destructive – deactivate and reactivate', () => {
     const blocked = await serverApiRaw('GET', '/users/me/export', disposableUser.email)
     expect(blocked.status).toBe(403)
 
-    await runRowAction(adminPage, row, MENU.activate)
+    await runCriticalRowAction(adminPage, row, MENU.activate)
     await expect(row).toContainText(STATUS.active)
 
     await disposablePage.goto('/app/home')
@@ -162,7 +175,7 @@ test.describe('Destructive – grant and revoke admin', () => {
     await expect(adminNavLink).toBeHidden()
 
     const row = await findUserRow(adminPage, disposableUser.email)
-    await runRowAction(adminPage, row, MENU.makeAdmin)
+    await runCriticalRowAction(adminPage, row, MENU.makeAdmin)
     await expect(row).toContainText('admin')
 
     // A fresh load re-fetches the profile, so the sidebar picks the role up.
@@ -172,11 +185,46 @@ test.describe('Destructive – grant and revoke admin', () => {
     await expect(disposablePage).toHaveURL(/\/app\/admin\/users/)
     await expect(disposablePage.getByTestId('users-table')).toBeVisible()
 
-    await runRowAction(adminPage, row, MENU.removeAdmin)
+    await runCriticalRowAction(adminPage, row, MENU.removeAdmin)
     await expect(row).not.toContainText('admin')
 
     await disposablePage.goto('/app/admin/users')
     await expect(disposablePage).toHaveURL(/\/app\/home/)
     await expect(adminNavLink).toBeHidden()
+  })
+})
+
+test.describe('Destructive – delete an account as the superadmin', () => {
+  test('a wrong password changes nothing; the right one deletes the account', async ({
+    adminPage,
+    adminUser,
+    disposableUser,
+  }) => {
+    const row = await findUserRow(adminPage, disposableUser.email)
+    await runRowAction(adminPage, row, MENU.delete)
+    const dialog = adminPage.getByTestId('delete-user-dialog')
+    await expect(dialog).toBeVisible()
+
+    await confirmCritical(adminPage, { reason: 'E2E: wrong password', password: 'not-it' })
+    await expect(dialog.getByTestId('critical-confirm-password-error')).toBeVisible()
+    const stillThere = await serverApiRaw('GET', `/users/${disposableUser.id}`, adminUser.email)
+    expect(stillThere.status).toBe(200)
+
+    const deleted = adminPage.waitForResponse(
+      (r) =>
+        r.url().endsWith(`/admin/users/${disposableUser.id}`) && r.request().method() === 'DELETE',
+    )
+    await confirmCritical(adminPage, { reason: 'E2E: duplicate', password: E2E_ADMIN_PASSWORD })
+    const response = await deleted
+    expect(response.status()).toBe(204)
+    expect(response.request().postDataJSON()).toMatchObject({
+      reason: 'E2E: duplicate',
+      transfer_to_user_id: null,
+    })
+    await expect(dialog).toBeHidden()
+    await expect(row).toBeHidden()
+
+    const gone = await serverApiRaw('GET', `/users/${disposableUser.id}`, adminUser.email)
+    expect(gone.status).toBe(404)
   })
 })

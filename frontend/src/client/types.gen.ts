@@ -296,6 +296,32 @@ export type AdminCriticalConfirm = {
 }
 
 /**
+ * AdminDeleteUser
+ *
+ * Delete an account; what it still owns goes to ``transfer_to_user_id``.
+ */
+export type AdminDeleteUser = {
+  /**
+   * Reason
+   *
+   * Why the action is taken; stored in the audit log
+   */
+  reason: string
+  /**
+   * Password
+   *
+   * Needed unless confirmed in the last 10 minutes
+   */
+  password?: string | null
+  /**
+   * Transfer To User Id
+   *
+   * Needed when the account still owns events or tasks
+   */
+  transfer_to_user_id?: string | null
+}
+
+/**
  * AdminEventCounts
  */
 export type AdminEventCounts = {
@@ -544,6 +570,57 @@ export type AdminSetFeatured = {
 }
 
 /**
+ * AdminSetPlatformAdmin
+ *
+ * Grant or revoke the platform ``admin`` role.
+ */
+export type AdminSetPlatformAdmin = {
+  /**
+   * Reason
+   *
+   * Why the action is taken; stored in the audit log
+   */
+  reason: string
+  /**
+   * Password
+   *
+   * Needed unless confirmed in the last 10 minutes
+   */
+  password?: string | null
+  /**
+   * Is Admin
+   */
+  is_admin: boolean
+}
+
+/**
+ * AdminSuspendUser
+ *
+ * Suspend an account. ``reason`` goes to the audit log; ``message`` is
+ * what the person reads, and is not logged.
+ */
+export type AdminSuspendUser = {
+  /**
+   * Reason
+   *
+   * Why the action is taken; stored in the audit log
+   */
+  reason: string
+  /**
+   * Password
+   *
+   * Needed unless confirmed in the last 10 minutes
+   */
+  password?: string | null
+  /**
+   * Message
+   *
+   * Shown to the person; sends them a notification when given
+   */
+  message?: string | null
+}
+
+/**
  * AdminSystem
  */
 export type AdminSystem = {
@@ -603,6 +680,30 @@ export type AdminSystem = {
    * Storage Backend
    */
   storage_backend: string
+}
+
+/**
+ * AdminTransferContent
+ *
+ * Hand every event and task an account created to another account.
+ */
+export type AdminTransferContent = {
+  /**
+   * Reason
+   *
+   * Why the action is taken; stored in the audit log
+   */
+  reason: string
+  /**
+   * Password
+   *
+   * Needed unless confirmed in the last 10 minutes
+   */
+  password?: string | null
+  /**
+   * To User Id
+   */
+  to_user_id: string
 }
 
 /**
@@ -4232,20 +4333,6 @@ export type OwnerCandidate = {
    * Their role in this event; null when not a member
    */
   event_role: 'owner' | 'admin' | 'member' | null
-}
-
-/**
- * OwnershipTransferRequest
- *
- * Request body for transferring a user's owned content to another user.
- */
-export type OwnershipTransferRequest = {
-  /**
-   * Target User Id
-   *
-   * User who takes over ownership of all events and tasks
-   */
-  target_user_id: string
 }
 
 /**
@@ -7907,6 +7994,10 @@ export type TestUserSeed = {
    * Preferred Language
    */
   preferred_language?: string
+  /**
+   * Password
+   */
+  password?: string | null
 }
 
 /**
@@ -11898,69 +11989,6 @@ export type UsersCreateUserResponses = {
 
 export type UsersCreateUserResponse = UsersCreateUserResponses[keyof UsersCreateUserResponses]
 
-export type UsersDeleteUserData = {
-  body?: never
-  path: {
-    /**
-     * User Id
-     */
-    user_id: string
-  }
-  query?: {
-    /**
-     * Transfer To User Id
-     */
-    transfer_to_user_id?: string | null
-  }
-  url: '/api/v1/users/{user_id}'
-}
-
-export type UsersDeleteUserErrors = {
-  /**
-   * Bad Request
-   */
-  400: ProblemDetails
-  /**
-   * Unauthorized
-   */
-  401: ProblemDetails
-  /**
-   * Forbidden
-   */
-  403: ProblemDetails
-  /**
-   * Not Found
-   */
-  404: ProblemDetails
-  /**
-   * Conflict
-   */
-  409: ProblemDetails
-  /**
-   * Validation Error
-   */
-  422: ProblemDetails
-  /**
-   * Too Many Requests
-   */
-  429: ProblemDetails
-  /**
-   * Internal Server Error
-   */
-  500: ProblemDetails
-}
-
-export type UsersDeleteUserError = UsersDeleteUserErrors[keyof UsersDeleteUserErrors]
-
-export type UsersDeleteUserResponses = {
-  /**
-   * Successful Response
-   */
-  200: UserRead
-}
-
-export type UsersDeleteUserResponse = UsersDeleteUserResponses[keyof UsersDeleteUserResponses]
-
 export type UsersGetUserData = {
   body?: never
   path: {
@@ -12310,66 +12338,6 @@ export type UsersGetUserOwnedContentResponses = {
 
 export type UsersGetUserOwnedContentResponse =
   UsersGetUserOwnedContentResponses[keyof UsersGetUserOwnedContentResponses]
-
-export type UsersTransferUserOwnershipData = {
-  body: OwnershipTransferRequest
-  path: {
-    /**
-     * User Id
-     */
-    user_id: string
-  }
-  query?: never
-  url: '/api/v1/users/{user_id}/transfer-ownership'
-}
-
-export type UsersTransferUserOwnershipErrors = {
-  /**
-   * Bad Request
-   */
-  400: ProblemDetails
-  /**
-   * Unauthorized
-   */
-  401: ProblemDetails
-  /**
-   * Forbidden
-   */
-  403: ProblemDetails
-  /**
-   * Not Found
-   */
-  404: ProblemDetails
-  /**
-   * Conflict
-   */
-  409: ProblemDetails
-  /**
-   * Validation Error
-   */
-  422: ProblemDetails
-  /**
-   * Too Many Requests
-   */
-  429: ProblemDetails
-  /**
-   * Internal Server Error
-   */
-  500: ProblemDetails
-}
-
-export type UsersTransferUserOwnershipError =
-  UsersTransferUserOwnershipErrors[keyof UsersTransferUserOwnershipErrors]
-
-export type UsersTransferUserOwnershipResponses = {
-  /**
-   * Successful Response
-   */
-  200: OwnershipTransferResult
-}
-
-export type UsersTransferUserOwnershipResponse =
-  UsersTransferUserOwnershipResponses[keyof UsersTransferUserOwnershipResponses]
 
 export type AdminGetBadgeData = {
   body?: never
@@ -12804,6 +12772,360 @@ export type AdminSetEventFeaturedResponses = {
 
 export type AdminSetEventFeaturedResponse =
   AdminSetEventFeaturedResponses[keyof AdminSetEventFeaturedResponses]
+
+export type AdminSuspendUserData = {
+  body: AdminSuspendUser
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/users/{user_id}/suspend'
+}
+
+export type AdminSuspendUserErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminSuspendUserError = AdminSuspendUserErrors[keyof AdminSuspendUserErrors]
+
+export type AdminSuspendUserResponses = {
+  /**
+   * Successful Response
+   */
+  200: UserRead
+}
+
+export type AdminSuspendUserResponse = AdminSuspendUserResponses[keyof AdminSuspendUserResponses]
+
+export type AdminReinstateUserData = {
+  body: AdminCriticalConfirm
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/users/{user_id}/reinstate'
+}
+
+export type AdminReinstateUserErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminReinstateUserError = AdminReinstateUserErrors[keyof AdminReinstateUserErrors]
+
+export type AdminReinstateUserResponses = {
+  /**
+   * Successful Response
+   */
+  200: UserRead
+}
+
+export type AdminReinstateUserResponse =
+  AdminReinstateUserResponses[keyof AdminReinstateUserResponses]
+
+export type AdminSetPlatformAdminData = {
+  body: AdminSetPlatformAdmin
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/users/{user_id}/platform-admin'
+}
+
+export type AdminSetPlatformAdminErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminSetPlatformAdminError =
+  AdminSetPlatformAdminErrors[keyof AdminSetPlatformAdminErrors]
+
+export type AdminSetPlatformAdminResponses = {
+  /**
+   * Successful Response
+   */
+  200: UserRead
+}
+
+export type AdminSetPlatformAdminResponse =
+  AdminSetPlatformAdminResponses[keyof AdminSetPlatformAdminResponses]
+
+export type AdminTransferUserContentData = {
+  body: AdminTransferContent
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/users/{user_id}/transfer-ownership'
+}
+
+export type AdminTransferUserContentErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminTransferUserContentError =
+  AdminTransferUserContentErrors[keyof AdminTransferUserContentErrors]
+
+export type AdminTransferUserContentResponses = {
+  /**
+   * Successful Response
+   */
+  200: OwnershipTransferResult
+}
+
+export type AdminTransferUserContentResponse =
+  AdminTransferUserContentResponses[keyof AdminTransferUserContentResponses]
+
+export type AdminDeleteUserData = {
+  body: AdminDeleteUser
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/users/{user_id}'
+}
+
+export type AdminDeleteUserErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminDeleteUserError = AdminDeleteUserErrors[keyof AdminDeleteUserErrors]
+
+export type AdminDeleteUserResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type AdminDeleteUserResponse = AdminDeleteUserResponses[keyof AdminDeleteUserResponses]
+
+export type AdminEraseListGuestData = {
+  body: AdminCriticalConfirm
+  path: {
+    /**
+     * Guest User Id
+     */
+    guest_user_id: string
+  }
+  query?: never
+  url: '/api/v1/admin/list-guests/{guest_user_id}/erase'
+}
+
+export type AdminEraseListGuestErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type AdminEraseListGuestError = AdminEraseListGuestErrors[keyof AdminEraseListGuestErrors]
+
+export type AdminEraseListGuestResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type AdminEraseListGuestResponse =
+  AdminEraseListGuestResponses[keyof AdminEraseListGuestResponses]
 
 export type AdminListActivityData = {
   body?: never
@@ -25877,66 +26199,6 @@ export type SharedListGuestsExportListGuestResponses = {
 export type SharedListGuestsExportListGuestResponse =
   SharedListGuestsExportListGuestResponses[keyof SharedListGuestsExportListGuestResponses]
 
-export type SharedListGuestsEraseListGuestData = {
-  body?: never
-  path: {
-    /**
-     * Guest User Id
-     */
-    guest_user_id: string
-  }
-  query?: never
-  url: '/api/v1/list-guests/{guest_user_id}/erase'
-}
-
-export type SharedListGuestsEraseListGuestErrors = {
-  /**
-   * Bad Request
-   */
-  400: ProblemDetails
-  /**
-   * Unauthorized
-   */
-  401: ProblemDetails
-  /**
-   * Forbidden
-   */
-  403: ProblemDetails
-  /**
-   * Not Found
-   */
-  404: ProblemDetails
-  /**
-   * Conflict
-   */
-  409: ProblemDetails
-  /**
-   * Validation Error
-   */
-  422: ProblemDetails
-  /**
-   * Too Many Requests
-   */
-  429: ProblemDetails
-  /**
-   * Internal Server Error
-   */
-  500: ProblemDetails
-}
-
-export type SharedListGuestsEraseListGuestError =
-  SharedListGuestsEraseListGuestErrors[keyof SharedListGuestsEraseListGuestErrors]
-
-export type SharedListGuestsEraseListGuestResponses = {
-  /**
-   * Successful Response
-   */
-  204: void
-}
-
-export type SharedListGuestsEraseListGuestResponse =
-  SharedListGuestsEraseListGuestResponses[keyof SharedListGuestsEraseListGuestResponses]
-
 export type SharedListGuestsLiftMailSuppressionData = {
   body: MailSuppressionLift
   path?: never
@@ -26779,6 +27041,66 @@ export type TestingResetTestDataResponses = {
 
 export type TestingResetTestDataResponse =
   TestingResetTestDataResponses[keyof TestingResetTestDataResponses]
+
+export type TestingDeleteTestUserData = {
+  body?: never
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string
+  }
+  query?: never
+  url: '/api/v1/testing/users/{user_id}'
+}
+
+export type TestingDeleteTestUserErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails
+  /**
+   * Unauthorized
+   */
+  401: ProblemDetails
+  /**
+   * Forbidden
+   */
+  403: ProblemDetails
+  /**
+   * Not Found
+   */
+  404: ProblemDetails
+  /**
+   * Conflict
+   */
+  409: ProblemDetails
+  /**
+   * Validation Error
+   */
+  422: ProblemDetails
+  /**
+   * Too Many Requests
+   */
+  429: ProblemDetails
+  /**
+   * Internal Server Error
+   */
+  500: ProblemDetails
+}
+
+export type TestingDeleteTestUserError =
+  TestingDeleteTestUserErrors[keyof TestingDeleteTestUserErrors]
+
+export type TestingDeleteTestUserResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type TestingDeleteTestUserResponse =
+  TestingDeleteTestUserResponses[keyof TestingDeleteTestUserResponses]
 
 export type TestingGuestMailLinkData = {
   body: GuestTokenRequest

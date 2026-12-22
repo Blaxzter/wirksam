@@ -2,7 +2,8 @@
     "admin": {
         "owner_target_unapproved": "Dieses Konto ist noch nicht freigegeben.",
         "password_incorrect": "Das Passwort stimmt nicht.",
-        "reauth_required": "Bitte bestätige dein Passwort, um fortzufahren."
+        "reauth_required": "Bitte bestätige dein Passwort, um fortzufahren.",
+        "self_target": "Dein eigenes Konto kannst du hier nicht deaktivieren, löschen oder dir selbst die Admin-Rechte entziehen. Das muss ein anderer Admin tun."
     },
     "auth": {
         "account_pending": "Dein Konto wartet noch auf Freigabe.",
@@ -175,6 +176,7 @@
         "requirements_need_approval": "Ein Team mit Nachweisen muss entscheiden, wer beitritt. Schalte die Freigabe ein oder entferne die Nachweise."
     },
     "user": {
+        "critical_field": "Deaktivieren, Aktivieren und Admin-Rechte gehen nur mit Passwort-Bestätigung. Die E-Mail-Adresse eines Admins lässt sich erst ändern, wenn die Admin-Rechte entzogen sind.",
         "not_found": "Dieser Benutzer wurde nicht gefunden.",
         "not_pending": "Diese Registrierung wartet nicht mehr auf Freigabe.",
         "owns_content": "Dieses Mitglied hat noch selbst erstellte Veranstaltungen oder Aufgaben. Wähle zuerst, wer sie übernehmen soll.",

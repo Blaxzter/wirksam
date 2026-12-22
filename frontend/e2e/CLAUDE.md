@@ -148,3 +148,24 @@ pnpm exec playwright test --workers=1
 
 If it fails there, it is not flaky. It is an ordering bug, and the cause is
 usually shared state.
+
+## Critical superadmin actions ask for the password, every time
+
+Assigning an event's owner, deleting an event, deactivating or activating an
+account, granting or revoking the platform admin role, deleting an account and
+erasing a list guest are critical: the `/admin` routes want a reason and, unless
+the device confirmed its password in the last 10 minutes, the password. Under
+the `X-Test-User-Email` bypass there is no session, so there is never such a
+grace and the dialog always shows the password field.
+
+- The worker admin is seeded with `E2E_ADMIN_PASSWORD` (`fixtures.ts`).
+  `confirmCritical(page, { reason, password })` (`helpers/ui.ts`) fills the
+  open dialog and clicks its `critical-confirm-submit` button; a dialog with
+  steps of its own (owner assignment, account delete) puts that test id on its
+  own confirm button.
+- Through `serverApi`, send `{ reason, password: E2E_ADMIN_PASSWORD }` in the
+  body. The older `PATCH /users/{id}` refuses `is_active` and admin-role changes
+  (`422 user.critical_field`), and `DELETE /users/{id}` is gone.
+- Cleanup is not a superadmin decision: disposable users and the accounts the
+  auth specs register are deleted through the TESTING-only
+  `DELETE /testing/users/{id}` (no header, no password, no admin log row).

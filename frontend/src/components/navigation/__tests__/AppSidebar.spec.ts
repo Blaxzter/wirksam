@@ -26,6 +26,9 @@ const auth = vi.hoisted(() => ({
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 
+const badge = vi.hoisted(() => ({ pending: 0, loaded: false, refresh: vi.fn() }))
+vi.mock('@/stores/adminBadge', () => ({ useAdminBadgeStore: () => badge }))
+
 vi.mock('@/stores/sidebar', () => ({
   useSidebarStore: () => ({ tasks: [], bookings: [], fetch: () => {} }),
 }))
@@ -78,6 +81,10 @@ beforeEach(() => {
   i18n.global.locale.value = 'en'
   auth.selectedEvent = { ...PLAIN_MEMBER }
   auth.isManager = false
+  auth.isAdmin = false
+  badge.pending = 0
+  badge.loaded = false
+  badge.refresh.mockReset()
 })
 
 afterEach(() => {
@@ -121,5 +128,49 @@ describe('AppSidebar: shared lists', () => {
     globalThis.__APP_CONFIG__ = { SHARED_LISTS_ENABLED: 'false' }
     auth.selectedEvent = { ...PLAIN_MEMBER, can_manage: true }
     expect(await eventItems()).not.toContain('shared-lists')
+  })
+})
+
+describe('AppSidebar: platform administration', () => {
+  /** The group under "Administration", by route name. */
+  async function adminGroup(): Promise<NavItem[]> {
+    const w = await mountSidebar()
+    const navs = w.findAllComponents(NavMain)
+    const group = navs.find((nav) => nav.props('groupLabelKey') === 'admin.sidebar.section')
+    return (group?.props('items') as NavItem[] | undefined) ?? []
+  }
+
+  it('gives the superadmin the platform pages after "Manage events"', async () => {
+    auth.isManager = true
+    auth.isAdmin = true
+    const items = await adminGroup()
+    expect(items.map((item) => item.routeName)).toEqual([
+      'my-events',
+      'admin-overview',
+      'admin-events',
+      'admin-users',
+      'admin-activity',
+    ])
+    expect(badge.refresh).toHaveBeenCalled()
+  })
+
+  it('puts the waiting registrations on user management, with words for a screen reader', async () => {
+    auth.isAdmin = true
+    badge.pending = 3
+    badge.loaded = true
+    const users = (await adminGroup()).find((item) => item.routeName === 'admin-users')
+    expect(users).toMatchObject({ badge: 3, badgeLabel: '3 registrations waiting' })
+  })
+
+  it('shows a manager only "Manage events", and asks for no badge', async () => {
+    auth.isManager = true
+    const items = await adminGroup()
+    expect(items.map((item) => item.routeName)).toEqual(['my-events'])
+    expect(badge.refresh).not.toHaveBeenCalled()
+  })
+
+  it('shows a plain member no administration at all', async () => {
+    expect(await adminGroup()).toEqual([])
+    expect(badge.refresh).not.toHaveBeenCalled()
   })
 })

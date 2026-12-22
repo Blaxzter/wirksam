@@ -202,8 +202,9 @@ Two traps are worth stating explicitly:
 - **Never delete the guest first.** `events.created_by_id` is `ON DELETE CASCADE`,
   so deleting the account removes the event underneath you at the database
   level, which fires the `tasks.event_id` SET NULL before any Python runs.
-- **Never reuse `DELETE /users/{id}`.** It raises 409 `user.owns_content` for
-  anyone who owns an event, which is every sandbox guest.
+- **Never reuse the superadmin's account delete** (`logic/admin/users.py::delete_user`).
+  It raises 409 `user.owns_content` for anyone who owns an event, which is
+  every sandbox guest, and answers 404 for a sandbox account anyway.
 
 `purge_sandbox` is filtered on `is_sandbox` at every step, so calling it with a
 real event's id does nothing rather than something catastrophic. It does not
@@ -257,7 +258,7 @@ This is the checklist. Each row is one guard, individually testable, covered in
 | `api/routes/events.py::set_event_featured` | 422 `event.sandbox_not_featurable`, from `logic/admin/events.py::set_featured`, which `PUT /admin/events/{id}/featured` shares (that route answers 404 first). Refused whichever way the flag goes, since taking a demo off is a no-op whose success would answer with the whole demo event |
 | `api/routes/events.py::delete_event`, `transfer_event_ownership` | `require_event_visible` **before** the role check, so the superadmin gets 404 for a stranger's sandbox instead of deleting or handing it on by id |
 | `api/routes/admin.py` (`logic/admin/`, `crud/admin_*.py`) | every number, list and feed item of the superadmin's screens leaves out sandbox events, tasks and accounts (and a sandbox's list guests, through the event or task). Every action on a sandbox event answers `404 event.not_found` before any other check, so no sandbox ever reaches the audit log through them. See [`ADMIN.md`](ADMIN.md#privacy-rules) |
-| `api/routes/users.py::_managed_user` | 404 `user.not_found` for a sandbox account (and a list guest's) on `GET`, `PATCH`, `DELETE`, `approve`, `reject`, `owned-content` and `transfer-ownership` of `/users/{id}`. The E2E cleanup deletes only ordinary accounts through `DELETE`. `_get_valid_transfer_target` refuses a sandbox account as the heir too (`404 user.transfer_target_not_found`): its purge would cascade to the events handed to it |
+| `logic/admin/users.py::managed_user` | 404 `user.not_found` for a sandbox account (and a list guest's) on `GET`, `PATCH`, `approve`, `reject` and `owned-content` of `/users/{id}`, and on every `/admin/users/{id}` action (suspend, reinstate, platform role, transfer, delete), before the password check. The E2E cleanup (`DELETE /testing/users/{id}`) refuses one too. `get_valid_transfer_target` refuses a sandbox account as the heir too (`404 user.transfer_target_not_found`): its purge would cascade to the events handed to it |
 | `api/routes/events.py` invitation creators | 403 `sandbox.invitations_disabled` — a guest is `owner`, so `require_event_role` would let them mail a real address |
 | `api/routes/users.py::update_selected_event` | 404 for someone else's sandbox |
 | `crud/user.py::search` | guests never appear in the superadmin user list |

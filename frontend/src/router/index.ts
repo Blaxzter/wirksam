@@ -79,6 +79,11 @@ const SELECTED_EVENT_EXEMPT_ROUTES = new Set<string>([
   'shared-list-edit',
   // The guest pages work without any event, or any account.
   ...GUEST_ROUTES,
+  // The platform admin pages are about the whole platform, not one event, and
+  // a fresh deployment's first superadmin has no event to select yet.
+  'admin-overview',
+  'admin-events',
+  'admin-activity',
   'admin-users',
   'settings',
   'notification-preferences',

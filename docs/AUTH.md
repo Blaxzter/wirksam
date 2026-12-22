@@ -524,10 +524,12 @@ approves new accounts" before anyone types.
 `app/logic/auth/service.py::sync_superadmin_role` is the only *automatic*
 mechanism that grants the platform `admin` role, and it grants it only to an
 account whose address is **verified** (`users.email_verified`). The other way is
-by hand: an existing superadmin can give the role through `POST /users/` or
-`PATCH /users/{id}` with `roles`, and each grant or removal is written to the
-audit log (`user.admin_granted`, `user.admin_revoked`; see
-[`ADMIN.md`](ADMIN.md#the-audit-log)). For the first administrator, this
+by hand: an existing superadmin can give or take the role through
+`PUT /admin/users/{id}/platform-admin`, a critical action that asks for a
+reason and their password, and each grant or removal is written to the audit
+log (`user.admin_granted`, `user.admin_revoked`; see
+[`ADMIN.md`](ADMIN.md#re-authentication)). `POST /users/` and
+`PATCH /users/{id}` refuse the role (`422 user.critical_field`). For the first administrator, this
 function is the only way. The list names a mailbox, and
 typing an address into the registration form proves nothing about owning it:
 without the check, whoever registered a listed address first would be the

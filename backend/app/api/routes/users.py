@@ -2,11 +2,10 @@ import copy
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
 from app.api.deps import (
@@ -16,15 +15,16 @@ from app.api.deps import (
     DBDep,
 )
 from app.core.errors import raise_problem
-from app.crud.booking import booking as crud_booking
 from app.crud.event import event as crud_event
 from app.crud.event_membership import event_membership as crud_membership
-from app.crud.event_team import event_team as crud_team
 from app.crud.task import task as crud_task
-from app.crud.task_manager import task_manager as crud_task_manager
 from app.crud.user import user as crud_user
-from app.logic import clock, vouchers
 from app.logic.admin import audit, labels
+from app.logic.admin.users import (
+    ADMIN_ROLE,
+    managed_user,
+    settle_created_tasks,
+)
 from app.logic.auth.service import build_user_profile, forget_verification_if_moved
 from app.models.booking import Booking
 from app.models.help_request import HelpRequestRecipient
@@ -33,8 +33,6 @@ from app.models.shift_request import ShiftRequest
 from app.models.user import User
 from app.models.user_availability import UserAvailability, UserAvailabilityDate
 from app.schemas.user import (
-    OwnershipTransferRequest,
-    OwnershipTransferResult,
     RejectRegistrationRequest,
     UserCounts,
     UserCreate,
@@ -156,18 +154,6 @@ async def update_selected_event(
     return await build_user_profile(session, current_user)
 
 
-async def _managed_user(session: AsyncSession, user_id: uuid.UUID) -> User:
-    """The account a superadmin route acts on; ``404 user.not_found`` for a
-    sandbox visitor, which is invisible to everyone, the superadmin included,
-    and for a shared-list guest, who is no account to manage here: guests have
-    their own routes (``/list-guests``), and the audit log must never hold a
-    guest's name, which every ``/users/{id}`` hook would write as its label."""
-    user = await crud_user.get(session, id=user_id)
-    if user is None or user.is_sandbox or user.is_list_guest:
-        raise_problem(404, code="user.not_found", detail="User not found")
-    return user
-
-
 @router.get("/", response_model=UserListResponse)
 async def list_users(
     session: DBDep,
@@ -206,7 +192,7 @@ async def get_user(
     session: DBDep,
     admin: CurrentSuperuser,
 ) -> User:
-    user = await _managed_user(session, user_id)
+    user = await managed_user(session, user_id)
     await audit.record_view(
         session,
         actor=admin,
@@ -218,12 +204,29 @@ async def get_user(
     return user
 
 
+def _refuse_critical_field() -> NoReturn:
+    raise_problem(
+        422,
+        code="user.critical_field",
+        detail=(
+            "Suspending, reinstating and the platform admin role need a password "
+            "confirmation: use the /admin/users routes. An administrator's "
+            "address is changed only after the role is revoked there."
+        ),
+    )
+
+
 @router.post("/", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 async def create_user(
     user_in: UserCreate,
     session: DBDep,
     admin: CurrentSuperuser,
 ) -> User:
+    """Create an account. Never one with the platform role: that is given
+    afterwards through ``PUT /admin/users/{id}/platform-admin``, behind the
+    password confirmation, or this would be a way round it."""
+    if ADMIN_ROLE in user_in.roles:
+        _refuse_critical_field()
     user = await crud_user.create(session, obj_in=user_in)
     _ = await audit.record(
         session,
@@ -232,64 +235,8 @@ async def create_user(
         target_type="user",
         target_id=user.id,
         target_label=labels.person_label(user.name, user.id),
-        details={"admin": "admin" in user_in.roles},
     )
     return user
-
-
-async def _audit_user_update(
-    session: AsyncSession,
-    *,
-    admin: User,
-    user: User,
-    before: dict[str, Any],
-    was_admin: bool,
-    was_active: bool,
-) -> None:
-    """The audit rows of ``PATCH /users/{id}``: one per kind of change.
-
-    Granting or revoking the platform role and suspending or reinstating each
-    get their own action; any other changed field goes into one
-    ``user.updated`` row, by name only, never with its value.
-    """
-    label = labels.person_label(user.name, user.id)
-    # Fields a dedicated row below already stands for.
-    covered: set[str] = set()
-
-    async def write(
-        action: audit.AdminAuditAction,
-        *,
-        reason: str | None = None,
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        _ = await audit.record(
-            session,
-            actor=admin,
-            action=action,
-            target_type="user",
-            target_id=user.id,
-            target_label=label,
-            reason=reason,
-            details=details,
-        )
-
-    if was_admin != user.is_admin:
-        await write("user.admin_granted" if user.is_admin else "user.admin_revoked")
-        covered.add("roles")
-    if was_active != user.is_active:
-        # The suspension's reason is the row's reason, not a changed field.
-        if user.is_active:
-            await write("user.reinstated")
-        else:
-            await write("user.suspended", reason=user.rejection_reason)
-        covered.update(("is_active", "rejection_reason"))
-    fields = sorted(
-        name
-        for name, old in before.items()
-        if name not in covered and getattr(user, name) != old
-    )
-    if fields:
-        await write("user.updated", details={"fields": fields})
 
 
 @router.patch("/{user_id}", response_model=UserRead)
@@ -300,9 +247,36 @@ async def update_user(
     admin: CurrentSuperuser,
     background_tasks: BackgroundTasks,
 ) -> User:
-    user = await _managed_user(session, user_id)
-    was_active = user.is_active
-    was_admin = user.is_admin
+    """Change an account's ordinary fields, or the message a suspended account
+    reads (``rejection_reason``).
+
+    A body that would suspend, reinstate, or grant or revoke the platform role
+    is refused with ``422 user.critical_field``: those go through the
+    ``/admin/users`` routes, behind the password confirmation. Sending the
+    current value is no change and passes, so a form that sends the whole
+    object keeps working; an explicit ``null`` for either is a change and is
+    refused too (neither column can be empty). Refused rather than ignored: a
+    dropped field would look like success.
+
+    So is a new address for an account holding the platform role, the
+    caller's own included: whoever controls the address can reset the
+    password, and with it pass every confirmation. Revoke the role first
+    (behind the password), then change the address.
+    """
+    user = await managed_user(session, user_id)
+    sent = user_in.model_fields_set
+    if "is_active" in sent and user_in.is_active != user.is_active:
+        _refuse_critical_field()
+    if "roles" in sent and (
+        user_in.roles is None or (ADMIN_ROLE in user_in.roles) != user.is_admin
+    ):
+        _refuse_critical_field()
+    if (
+        user.is_admin
+        and "email" in sent
+        and (user_in.email or "").lower() != (user.email or "").lower()
+    ):
+        _refuse_critical_field()
     old_rejection = user.rejection_reason
     old_email = user.email
     # Every field the body sets, as it was; copied, so the roles list is not
@@ -317,30 +291,31 @@ async def update_user(
     ):
         logger.info(f"Address of user {updated.id} changed; marked unverified")
 
-    # Suspension controls. With open signup, is_active is a moderation switch
-    # rather than an approval gate — flipping it back on is a reinstatement.
-    from app.logic.notifications.triggers import (
-        dispatch_user_reinstated,
-        dispatch_user_suspended,
-    )
+    # A suspended account given its first message is told about the
+    # suspension now, as when the message comes with it.
+    if not updated.is_active and not old_rejection and updated.rejection_reason:
+        from app.logic.notifications.triggers import dispatch_user_suspended
 
-    if not was_active and updated.is_active:
-        background_tasks.add_task(dispatch_user_reinstated, user_id=updated.id)
-    elif not old_rejection and updated.rejection_reason:
         background_tasks.add_task(
             dispatch_user_suspended,
             user_id=updated.id,
             reason=updated.rejection_reason,
         )
 
-    await _audit_user_update(
-        session,
-        admin=admin,
-        user=updated,
-        before=before,
-        was_admin=was_admin,
-        was_active=was_active,
+    # One row for every changed field, by name only, never with its value.
+    fields = sorted(
+        name for name, old in before.items() if getattr(updated, name) != old
     )
+    if fields:
+        _ = await audit.record(
+            session,
+            actor=admin,
+            action="user.updated",
+            target_type="user",
+            target_id=updated.id,
+            target_label=labels.person_label(updated.name, updated.id),
+            details={"fields": fields},
+        )
     return updated
 
 
@@ -359,7 +334,7 @@ async def approve_user(
     """
     from app.logic.notifications.triggers import dispatch_user_approved
 
-    user = await _managed_user(session, user_id)
+    user = await managed_user(session, user_id)
     if user.approval_status == "approved":
         return user
     user.approval_status = "approved"
@@ -398,7 +373,7 @@ async def reject_user(
     """
     from app.logic.notifications.triggers import dispatch_user_rejected
 
-    user = await _managed_user(session, user_id)
+    user = await managed_user(session, user_id)
     if user.approval_status != "pending":
         raise_problem(
             status.HTTP_409_CONFLICT,
@@ -575,59 +550,11 @@ async def delete_current_user(
     CASCADE), so what other volunteers earned on them is settled first; the
     account's own bookings, ledger and earnings go with it.
     """
-    await _settle_created_tasks(session, user.id)
+    await settle_created_tasks(session, user.id)
     await session.delete(user)
     await session.commit()
 
     logger.info("User account deleted: %s", user.id)
-
-
-async def _settle_created_tasks(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Freeze what volunteers earned on the tasks ``user_id`` created.
-
-    Deleting the account cascades to those tasks, and with them their shifts,
-    which would take the vouchers earned there back. Earned is earned
-    (``app.logic.vouchers.settle_earnings``).
-    """
-    by_zone = await crud_task.ids_created_by_zone(session, user_id=user_id)
-    for zone, task_ids in by_zone.items():
-        await vouchers.settle_earnings(
-            session, now=clock.wall_clock_now(zone), task_ids=task_ids
-        )
-
-
-async def _get_valid_transfer_target(
-    session: AsyncSession,
-    *,
-    source_user_id: uuid.UUID,
-    target_user_id: uuid.UUID,
-) -> User:
-    """Validate that ``target_user_id`` may take over ownership from the source."""
-    if source_user_id == target_user_id:
-        raise_problem(
-            400,
-            code="user.transfer_same_user",
-            detail="Ownership cannot be transferred to the same user",
-        )
-    target = await crud_user.get(session, id=target_user_id)
-    # A sandbox visitor is invisible here, and its TTL purge would take every
-    # event handed to it along (``events.created_by_id`` cascades). A list
-    # guest is no account that can run an event, and its name must not reach
-    # the audit row's ``to_label``.
-    if not target or target.is_sandbox or target.is_list_guest:
-        raise_problem(
-            404,
-            code="user.transfer_target_not_found",
-            detail="Transfer target user not found",
-        )
-    # A pending or rejected account cannot sign in to use what it would own.
-    if not target.is_active or target.approval_status != "approved":
-        raise_problem(
-            400,
-            code="user.transfer_target_inactive",
-            detail="Transfer target user is not active",
-        )
-    return target
 
 
 @router.get("/{user_id}/owned-content", response_model=UserOwnedContent)
@@ -641,7 +568,7 @@ async def get_user_owned_content(
     Used before deleting a user to decide whether ownership must be
     transferred first.
     """
-    _ = await _managed_user(session, user_id)
+    _ = await managed_user(session, user_id)
     owned_events = await crud_event.count_owned_by(session, user_id=user_id)
     owned_tasks = await crud_task.count_owned_by(session, user_id=user_id)
     return UserOwnedContent(
@@ -649,146 +576,3 @@ async def get_user_owned_content(
         tasks=owned_tasks,
         total=owned_events + owned_tasks,
     )
-
-
-@router.post("/{user_id}/transfer-ownership", response_model=OwnershipTransferResult)
-async def transfer_user_ownership(
-    user_id: uuid.UUID,
-    body: OwnershipTransferRequest,
-    session: DBDep,
-    admin: CurrentSuperuser,
-) -> OwnershipTransferResult:
-    """Admin-only: reassign all events and tasks created by one user to another.
-
-    The target user must exist, be active, and differ from the source user.
-    """
-    source = await _managed_user(session, user_id)
-    target = await _get_valid_transfer_target(
-        session, source_user_id=user_id, target_user_id=body.target_user_id
-    )
-    events_transferred, owned_event_ids = await crud_event.reassign_owner(
-        session, from_user_id=user_id, to_user_id=body.target_user_id
-    )
-    # The source account survives but has left every one of those events (its
-    # owner row moved to the target), so what hung off that membership goes,
-    # as when anyone leaves: team rows, being in charge of a task, and the
-    # bookings on shifts still to come (which would otherwise go on earning
-    # hours and vouchers). Otherwise re-inviting the person would quietly
-    # restore the first two.
-    zones = await crud_event.zones_by_id(session, owned_event_ids)
-    for event_id in owned_event_ids:
-        await crud_team.remove_user_from_event_teams(
-            session, user_id=user_id, event_id=event_id
-        )
-        await crud_task_manager.remove_user_from_event_tasks(
-            session, user_id=user_id, event_id=event_id
-        )
-        await crud_booking.cancel_unfinished_bookings_in_event(
-            session,
-            user_id=user_id,
-            event_id=event_id,
-            now=clock.wall_clock_now(zones.get(event_id)),
-        )
-    tasks_transferred = await crud_task.reassign_owner(
-        session, from_user_id=user_id, to_user_id=body.target_user_id
-    )
-    logger.info(
-        "Transferred ownership from user %s to user %s (%d events, %d tasks)",
-        user_id,
-        body.target_user_id,
-        events_transferred,
-        tasks_transferred,
-    )
-    _ = await audit.record(
-        session,
-        actor=admin,
-        action="user.content_transferred",
-        target_type="user",
-        target_id=source.id,
-        target_label=labels.person_label(source.name, source.id),
-        details={
-            "to_user_id": str(target.id),
-            "to_label": labels.person_label(target.name, target.id),
-            "events": events_transferred,
-            "tasks": tasks_transferred,
-        },
-    )
-    return OwnershipTransferResult(
-        events_transferred=events_transferred,
-        tasks_transferred=tasks_transferred,
-    )
-
-
-@router.delete("/{user_id}", response_model=UserRead)
-async def delete_user(
-    user_id: uuid.UUID,
-    session: DBDep,
-    admin: CurrentSuperuser,
-    transfer_to_user_id: uuid.UUID | None = None,
-) -> User:
-    """Admin-only: delete a user by ID from the database.
-
-    If the user still owns events or tasks, deletion is refused with a 409
-    (code ``user.owns_content``) unless ``transfer_to_user_id`` is provided.
-    When a transfer target is given, all owned events and tasks are reassigned
-    to that user in the same transaction before the account is deleted.
-    """
-    # The E2E cleanup deletes only ordinary accounts, so a sandbox visitor or a
-    # list guest can answer 404 here like on every other ``/users/{id}`` route.
-    user = await _managed_user(session, user_id)
-
-    owned_events = await crud_event.count_owned_by(session, user_id=user_id)
-    owned_tasks = await crud_task.count_owned_by(session, user_id=user_id)
-    if owned_events or owned_tasks:
-        if transfer_to_user_id is None:
-            raise_problem(
-                409,
-                code="user.owns_content",
-                detail=(
-                    f"User still owns {owned_events} event(s) and "
-                    f"{owned_tasks} task(s). Provide transfer_to_user_id to "
-                    "reassign them before deletion."
-                ),
-            )
-        await _get_valid_transfer_target(
-            session, source_user_id=user_id, target_user_id=transfer_to_user_id
-        )
-        await crud_event.reassign_owner(
-            session, from_user_id=user_id, to_user_id=transfer_to_user_id
-        )
-        await crud_task.reassign_owner(
-            session, from_user_id=user_id, to_user_id=transfer_to_user_id
-        )
-        logger.info(
-            "Reassigned %d event(s) and %d task(s) from user %s to user %s "
-            "before deletion",
-            owned_events,
-            owned_tasks,
-            user_id,
-            transfer_to_user_id,
-        )
-
-    # A no-op today: the tasks this user created were handed over above, or
-    # the delete was refused. It stays so that earned vouchers survive if
-    # that refusal ever goes.
-    await _settle_created_tasks(session, user_id)
-    # Before the delete, while the name is still there to snapshot; the
-    # commit below carries the row, and no foreign key ties it to the user.
-    _ = await audit.record(
-        session,
-        actor=admin,
-        action="user.deleted",
-        target_type="user",
-        target_id=user.id,
-        target_label=labels.person_label(user.name, user.id),
-        details={
-            "transferred_to": (
-                str(transfer_to_user_id)
-                if transfer_to_user_id is not None and (owned_events or owned_tasks)
-                else None
-            )
-        },
-    )
-    await session.delete(user)
-    await session.commit()
-    return user

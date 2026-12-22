@@ -1,0 +1,315 @@
+{
+    "activity": {
+        "feed": {
+            "empty": "Noch nichts passiert.",
+            "intro": "Gäste und Demo-Konten nur als Anzahl.",
+            "loadMore": "Ältere laden",
+            "title": "Plattform-Aktivität",
+            "truncated": "An diesem Tag war mehr los, als hier hineinpasst. Ein Teil fehlt."
+        },
+        "items": {
+            "accountsPending": "{count} wartet auf Freigabe | {count} warten auf Freigabe",
+            "accountsRegistered": "{count} neues Konto registriert | {count} neue Konten registriert",
+            "eventCreated": "Veranstaltung {event} angelegt",
+            "eventCreatedOwner": "Veranstaltung {event} angelegt · Eigentümer:in {owner}",
+            "helpReached": "niemand erreicht | 1 Person erreicht | {count} Personen erreicht",
+            "helpRequest": "Hilferuf aus {event}",
+            "listGuests": "davon {count} von einem Gast | davon {count} von Gästen",
+            "listSignups": "{count} Eintragung über die Liste {list} | {count} Eintragungen über die Liste {list}",
+            "membersJoined": "{count} Person ist {event} beigetreten | {count} Personen sind {event} beigetreten",
+            "unnamed": "einer Veranstaltung"
+        },
+        "kinds": {
+            "accounts": {
+                "registered": "Konten"
+            },
+            "event": {
+                "created": "Veranstaltung",
+                "members_joined": "Mitglieder"
+            },
+            "help_request": {
+                "created": "Hilferuf"
+            },
+            "shared_list": {
+                "signups": "Geteilte Liste"
+            }
+        },
+        "sections": "Abschnitte",
+        "title": "Aktivität & Admin-Protokoll"
+    },
+    "audit": {
+        "actions": {
+            "event": {
+                "deleted": "Veranstaltung gelöscht",
+                "featured": "Auf der Startseite hervorgehoben",
+                "owner_assigned": "Eigentümer:in bestimmt",
+                "unfeatured": "Nicht mehr hervorgehoben"
+            },
+            "list_guest": {
+                "erased": "Gastdaten gelöscht",
+                "mail_suppression_lifted": "Mail-Sperre für Gäste aufgehoben"
+            },
+            "personal_data": {
+                "viewed": "Personendaten angesehen"
+            },
+            "reauth": {
+                "confirmed": "Passwort bestätigt",
+                "failed": "Falsches Passwort"
+            },
+            "user": {
+                "admin_granted": "Admin-Rechte vergeben",
+                "admin_revoked": "Admin-Rechte entzogen",
+                "approved": "Registrierung freigegeben",
+                "content_transferred": "Inhalte übertragen",
+                "created": "Konto angelegt",
+                "deleted": "Konto gelöscht",
+                "reinstated": "Konto entsperrt",
+                "rejected": "Registrierung abgelehnt",
+                "suspended": "Konto gesperrt",
+                "updated": "Konto geändert"
+            }
+        },
+        "allActions": "Alle Aktionen",
+        "columns": {
+            "action": "Aktion",
+            "admin": "Admin",
+            "confirmed": "Bestätigt",
+            "reason": "Grund",
+            "target": "Betrifft",
+            "time": "Zeit"
+        },
+        "confirmed": {
+            "grace": "✓ innerhalb von 10 Minuten",
+            "password": "✓ Passwort"
+        },
+        "empty": "Noch keine Einträge.",
+        "emptyFiltered": "Keine Einträge für diese Aktion.",
+        "filter": "Aktion",
+        "intro": "Jede Änderung und jeder Blick auf Personendaten durch einen Superadmin. Nur lesbar, nicht löschbar.",
+        "noReason": "kein Grund angegeben",
+        "notConfirmed": "nicht abgefragt",
+        "scopes": {
+            "list_guest_export": "Export von Gastdaten",
+            "list_guest_search": "Gästesuche",
+            "owner_candidates": "Mögliche Eigentümer:innen",
+            "reporting_export": "Export der Berichte",
+            "reporting_overview": "Berichte",
+            "user_list": "Kontenliste",
+            "user_profile": "Profil"
+        },
+        "target": {
+            "event": "Veranstaltung {name}",
+            "guest": "ein Gast",
+            "handedTo": "{from} → {to}",
+            "report": "die Berichte",
+            "session": "Passwort-Bestätigung",
+            "someEvent": "eine Veranstaltung",
+            "someUser": "ein Konto",
+            "user": "Konto {label}",
+            "userList": "die Kontenliste"
+        },
+        "title": "Admin-Protokoll"
+    },
+    "common": {
+        "loadError": "Das ließ sich gerade nicht laden.",
+        "off": "aus",
+        "on": "an",
+        "quoted": "„{name}“",
+        "retry": "Erneut versuchen"
+    },
+    "events": {
+        "actions": {
+            "assignOwner": "Neue:n Eigentümer:in bestimmen …",
+            "delete": "Veranstaltung löschen …",
+            "feature": "Auf der Startseite hervorheben",
+            "featurePrivate": "Geht nur bei öffentlichen Veranstaltungen",
+            "menu": "Aktionen für {name}",
+            "open": "Veranstaltung öffnen",
+            "unfeature": "Nicht mehr auf der Startseite zeigen"
+        },
+        "assign": {
+            "back": "Zurück",
+            "confirm": "Bestätigen und übertragen",
+            "confirmDescription": "Du überträgst {event} an {owner}. Das wird mit Grund im Admin-Protokoll vermerkt.",
+            "description": "Für {event}. Die Person, die du wählst, ist danach die einzige Eigentümer:in. Bisherige Eigentümer:innen bleiben als Admins dabei.",
+            "next": "Weiter",
+            "noResults": "Niemand gefunden für {query}.",
+            "notify": "Die Person benachrichtigen",
+            "results": "Treffer",
+            "roles": {
+                "admin": "schon Mitglied als Admin",
+                "member": "schon Mitglied",
+                "none": "noch kein Mitglied",
+                "owner": "schon Eigentümer:in"
+            },
+            "search": "Name oder E-Mail-Adresse",
+            "searchHint": "Mindestens 3 Zeichen.",
+            "searching": "Suche läuft …",
+            "title": "Neue:n Eigentümer:in bestimmen"
+        },
+        "booked": "{booked} von {total} Plätzen belegt",
+        "columns": {
+            "actions": "Aktionen",
+            "booked": "Schichten belegt",
+            "dates": "Zeitraum",
+            "event": "Veranstaltung",
+            "lastActive": "Zuletzt aktiv",
+            "members": "Personen",
+            "owner": "Eigentümer:in",
+            "visibility": "Sichtbar"
+        },
+        "delete": {
+            "confirm": "Endgültig löschen",
+            "description": "{event} wird gelöscht. Aufgaben und Schichten bleiben ohne Veranstaltung erhalten.",
+            "title": "Veranstaltung löschen"
+        },
+        "empty": "Noch keine Veranstaltungen.",
+        "emptyFilter": "In dieser Auswahl ist gerade keine Veranstaltung.",
+        "emptySearch": "Nichts gefunden für {query}.",
+        "featured": "Auf der Startseite hervorgehoben",
+        "filters": {
+            "all": "Alle",
+            "label": "Auswahl",
+            "no_owner": "Ohne Eigentümer:in",
+            "past": "Vorbei",
+            "running": "Laufen",
+            "upcoming": "Kommend"
+        },
+        "inactiveOwner": "{name}, Konto nicht aktiv",
+        "noActiveOwner": "Keine aktive Eigentümer:in",
+        "noSlots": "Keine Plätze",
+        "range": "{from}–{to} von {total}",
+        "search": {
+            "clear": "Suche leeren",
+            "label": "Veranstaltungen suchen",
+            "placeholder": "Veranstaltung suchen"
+        },
+        "status": {
+            "archived": "Archiviert",
+            "draft": "Entwurf"
+        },
+        "summary": {
+            "all": "{count} Veranstaltung | {count} Veranstaltungen",
+            "noOwner": "{count} ohne Eigentümer:in",
+            "running": "{count} läuft | {count} laufen",
+            "upcoming": "{count} kommt noch | {count} kommen noch"
+        },
+        "timeStatus": {
+            "past": "vorbei",
+            "running": "läuft",
+            "upcoming": "kommend"
+        },
+        "toasts": {
+            "deleted": "{event} wurde gelöscht.",
+            "featured": "{event} steht jetzt auf der Startseite.",
+            "ownerAssigned": "{event} gehört jetzt {owner}.",
+            "unfeatured": "{event} steht nicht mehr auf der Startseite."
+        },
+        "visibility": {
+            "private": "privat",
+            "public": "öffentlich"
+        }
+    },
+    "nav": {
+        "activity": "Aktivität & Protokoll",
+        "events": "Alle Veranstaltungen",
+        "overview": "Plattform-Übersicht",
+        "pending": "{count} Registrierung wartet | {count} Registrierungen warten"
+    },
+    "overview": {
+        "attention": {
+            "andMore": "und {count} weitere",
+            "mailLimit": "Mail-Limit für Gäste erreicht",
+            "mailLimitLine": "{event} · {sent} von {limit} Mails in den letzten 24 Stunden",
+            "noOwner": "{count} Veranstaltung ohne aktive Eigentümer:in | {count} Veranstaltungen ohne aktive Eigentümer:in",
+            "noOwnerHint": "Niemand kann sie gerade verwalten",
+            "none": "Gerade ist nichts offen.",
+            "oldest": "Älteste: {ago}",
+            "openItems": "nichts offen | 1 offener Punkt | {count} offene Punkte",
+            "pending": "{count} Registrierung wartet auf Freigabe | {count} Registrierungen warten auf Freigabe",
+            "registrationMode": "Registrierung {mode}",
+            "review": "Prüfen",
+            "sandbox": "Demo-Veranstaltungen: {active} von {max} aktiv",
+            "sandboxHint": "Ab {max} lässt sich keine neue Demo mehr starten.",
+            "storage": "{count} Datei wartet darauf, gelöscht zu werden | {count} Dateien warten darauf, gelöscht zu werden",
+            "storageBackend": "Speicher: {backend}",
+            "title": "Braucht Aufmerksamkeit",
+            "view": "Ansehen"
+        },
+        "chart": {
+            "empty": "In den letzten 12 Wochen kamen keine neuen Konten dazu.",
+            "footnote": "Ohne Demo-Konten und Gäste.",
+            "hint": "Zeig auf eine Säule, um die Zahl der Woche zu sehen.",
+            "range": "letzte 12 Wochen",
+            "summary": "Säulendiagramm: neue Konten pro Kalenderwoche, KW {first} bis KW {last}, zwischen {min} und {max} pro Woche",
+            "tip": "KW {week}: keine neuen Konten | KW {week}: 1 neues Konto | KW {week}: {count} neue Konten",
+            "title": "Neue Konten pro Woche",
+            "week": "KW {week}"
+        },
+        "kpis": {
+            "accounts": "Konten",
+            "accountsNew": "neu in {days} Tagen",
+            "active": "Aktiv",
+            "activeNote": "mind. 1 Anmeldung",
+            "bookings": "Buchungen",
+            "eventsRunning": "Veranstaltungen laufen",
+            "eventsUpcoming": "{count} kommt noch | {count} kommen noch",
+            "heading": "Kennzahlen",
+            "listSignups": "Listen-Eintragungen",
+            "noComparison": "kein Vergleich möglich",
+            "sandboxes": "Demo-Veranstaltungen aktiv",
+            "sandboxesOf": "von {max}",
+            "sandboxesOff": "Demos sind aus",
+            "vsPreviousDays": "zu den {days} Tagen davor",
+            "vsPreviousWeek": "zur Woche davor"
+        },
+        "period": {
+            "days": "{days} Tage",
+            "label": "Zeitraum"
+        },
+        "recent": {
+            "all": "Alle Aktivität",
+            "empty": "Noch nichts passiert.",
+            "title": "Zuletzt passiert"
+        },
+        "registrationModes": {
+            "approval": "mit Freigabe",
+            "invite": "nur mit Einladung",
+            "open": "offen für alle"
+        },
+        "storageBackends": {
+            "postgres": "Datenbank",
+            "s3": "S3-Speicher"
+        },
+        "system": {
+            "botProtection": "Bot-Schutz",
+            "database": "Datenbank",
+            "databaseBehind": "nicht auf dem neuesten Stand",
+            "databaseCurrent": "auf dem neuesten Stand",
+            "databaseUnknown": "unbekannt",
+            "emails": "Mailversand",
+            "emailsOff": "nicht eingerichtet",
+            "emailsOn": "eingerichtet",
+            "errorReports": "Fehlerberichte",
+            "registration": "Registrierung",
+            "sandbox": "Demo-Veranstaltungen",
+            "sandboxOn": "an · {minutes} Min.",
+            "sharedLists": "Geteilte Listen",
+            "storage": "Dateispeicher",
+            "title": "System",
+            "version": "Version"
+        }
+    },
+    "reauth": {
+        "checking": "Wir prüfen, ob dein Passwort noch bestätigt ist …",
+        "confirm": "Bestätigen",
+        "graceHolds": "Dein Passwort ist noch bestätigt.",
+        "password": "Dein Passwort",
+        "passwordHint": "Danach fragen wir 10 Minuten lang nicht erneut.",
+        "reason": "Grund",
+        "reasonCount": "{count} / {max}",
+        "reasonHint": "Mindestens {min} Zeichen. Wird mit deinem Namenskürzel im Admin-Protokoll vermerkt.",
+        "reasonInvalid": "Bitte schreib zwischen 3 und 500 Zeichen.",
+        "title": "Passwort bestätigen"
+    }
+}

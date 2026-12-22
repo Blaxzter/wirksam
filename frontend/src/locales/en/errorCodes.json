@@ -2,7 +2,8 @@
     "admin": {
         "owner_target_unapproved": "This account has not been approved yet.",
         "password_incorrect": "That password is not correct.",
-        "reauth_required": "Please confirm your password to continue."
+        "reauth_required": "Please confirm your password to continue.",
+        "self_target": "You cannot deactivate, remove admin rights from or delete your own account here. Another admin has to do that."
     },
     "auth": {
         "account_pending": "Your account is still waiting for approval.",
@@ -175,6 +176,7 @@
         "requirements_need_approval": "A team with checks has to approve who joins. Turn on approval or remove the checks."
     },
     "user": {
+        "critical_field": "Deactivating, activating and admin rights need your password to be confirmed. An admin’s email address can only be changed once their admin rights are removed.",
         "not_found": "That user could not be found.",
         "not_pending": "This registration is no longer waiting for approval.",
         "owns_content": "This member still has events or tasks they created. Choose who should take them over first.",

@@ -94,6 +94,61 @@ test.describe('a11y – admin routes', () => {
     await expect(page.getByTestId('users-table')).toBeVisible()
     await expectNoA11yViolations(page, { label: 'admin users (/app/admin/users)' })
   })
+
+  test('platform overview', async ({ adminPage: page }) => {
+    await page.goto('/app/admin')
+    await expect(page.getByTestId('overview-system')).toBeVisible()
+    await expect(page.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'false')
+    await expectNoA11yViolations(page, { label: 'platform overview (/app/admin)' })
+  })
+
+  test('platform activity and admin log', async ({ adminPage: page }) => {
+    await page.goto('/app/admin/activity')
+    await expect(page.getByTestId('audit-log').getByRole('heading', { level: 2 })).toBeVisible()
+    // Both halves load on their own; scan once neither shows its skeleton.
+    await expect(
+      page.getByTestId('audit-log-table').or(page.getByTestId('audit-log-empty')),
+    ).toBeVisible()
+    await expect(
+      page.getByTestId('activity-item').first().or(page.getByTestId('activity-feed-empty')),
+    ).toBeVisible()
+    await expectNoA11yViolations(page, { label: 'platform activity (/app/admin/activity)' })
+  })
+
+  test('platform events, with a row menu and the owner dialog open', async ({
+    adminPage: page,
+  }) => {
+    const name = uniqueName('A11y platform events')
+    const event = await createEvent(page, name, 'published', 'public')
+    try {
+      await page.goto('/app/admin/events')
+      const listed = page.waitForResponse(
+        (r) => r.url().includes('/admin/events?') && r.url().includes('q=') && r.ok(),
+      )
+      await page.getByTestId('platform-events-search').fill(name)
+      await listed
+      const row = page.getByTestId(`platform-event-row-${event.id}`)
+      await expect(row).toBeVisible()
+      await expectNoA11yViolations(page, { label: 'platform events (/app/admin/events)' })
+
+      await row.getByTestId('platform-event-actions').click()
+      // The page itself was scanned above; while the menu is open the rest of
+      // the page is hidden from assistive tech, so look at the menu alone, once
+      // it has faded in (`settleOverlays` waits for dialogs, not menus).
+      const menu = page.getByRole('menu')
+      await expect(menu).toHaveCSS('opacity', '1')
+      await expectNoA11yViolations(page, {
+        include: '[role="menu"]',
+        label: 'platform events row menu',
+      })
+
+      await page.getByTestId('platform-event-assign-owner').click()
+      await expect(page.getByTestId('assign-owner-search')).toBeVisible()
+      await expectNoA11yViolations(page, { label: 'platform events owner dialog' })
+    } finally {
+      await deleteEvent(page, event.id).catch(() => {})
+    }
+  })
 })
 
 // The Teams page with something on it: a team with a requirement and a waiting
