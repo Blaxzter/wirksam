@@ -20,9 +20,15 @@ type ChangelogEntry = { title: string; version: string; date: string; html: stri
  * the mocked module has to stay stable — each scenario refills it in place
  * rather than assigning a new array.
  */
-const changelog = vi.hoisted(() => ({ entries: [] as ChangelogEntry[] }))
+const changelog = vi.hoisted(() => ({
+  entries: [] as ChangelogEntry[],
+  german: [] as ChangelogEntry[],
+  locale: { value: 'en' },
+}))
 
 vi.mock('../../changelog/generated/en.json', () => ({ default: changelog.entries }))
+vi.mock('../../changelog/generated/de.json', () => ({ default: changelog.german }))
+vi.mock('@/locales/i18n', () => ({ default: { global: { locale: changelog.locale } } }))
 
 const STORAGE_KEY = 'wirksam-last-seen-changelog'
 
@@ -49,6 +55,8 @@ async function load(entries: ChangelogEntry[], lastSeen: string | null = null) {
 
 beforeEach(() => {
   localStorage.clear()
+  changelog.german.length = 0
+  changelog.locale.value = 'en'
 })
 
 describe('useChangelogStatus', () => {
@@ -60,7 +68,7 @@ describe('useChangelogStatus', () => {
         entry('0.8.0', '2025-12-01T12:00:00'),
       ])
       expect(status.latestVersion).toBe('0.10.0')
-      expect(status.latestTitle).toBe('Newest')
+      expect(status.latestTitle.value).toBe('Newest')
     })
 
     it('sorts strictly by date even when that yields a lower version number', async () => {
@@ -69,29 +77,70 @@ describe('useChangelogStatus', () => {
         entry('1.0.0', '2026-06-01T12:00:00', 'Late hotfix'),
       ])
       expect(status.latestVersion).toBe('1.0.0')
-      expect(status.latestTitle).toBe('Late hotfix')
+      expect(status.latestTitle.value).toBe('Late hotfix')
     })
 
     it('reports no latest version for an empty changelog', async () => {
       const status = await load([])
       expect(status.latestVersion).toBeNull()
-      expect(status.latestTitle).toBeNull()
+      expect(status.latestTitle.value).toBeNull()
       expect(status.hasNewVersions.value).toBe(false)
       expect(status.newVersionCount.value).toBe(0)
     })
   })
 
   describe('with nothing seen yet', () => {
-    it('flags every version as new', async () => {
+    it('flags nothing: a first visit has missed nothing', async () => {
       const status = await load([
         entry('1.0.0', '2026-01-01T12:00:00'),
         entry('1.1.0', '2026-02-01T12:00:00'),
         entry('1.2.0', '2026-03-01T12:00:00'),
       ])
+      expect(status.hasNewVersions.value).toBe(false)
+      expect(status.newVersionCount.value).toBe(0)
+      expect(status.isNewVersion('1.2.0')).toBe(false)
+    })
+
+    it('starts counting from the version of the first visit', async () => {
+      const status = await load([entry('1.2.0', '2026-03-01T12:00:00')])
+      status.startTracking()
+      await status.nextTick()
+      expect(localStorage.getItem(STORAGE_KEY)).toBe('1.2.0')
+      expect(status.isNewVersion('1.3.0')).toBe(true)
+    })
+
+    it('leaves the marker of a returning visitor alone', async () => {
+      const status = await load([entry('1.2.0', '2026-03-01T12:00:00')], '1.1.0')
+      status.startTracking()
+      await status.nextTick()
+      expect(localStorage.getItem(STORAGE_KEY)).toBe('1.1.0')
       expect(status.hasNewVersions.value).toBe(true)
-      expect(status.newVersionCount.value).toBe(3)
-      expect(status.isNewVersion('1.0.0')).toBe(true)
-      expect(status.isNewVersion('0.0.1')).toBe(true)
+    })
+  })
+
+  describe('latestTitle in German', () => {
+    const english = [entry('1.2.0', '2026-03-01T12:00:00', 'Teams')]
+
+    it('is the German headline once it is loaded, never the English one before', async () => {
+      changelog.locale.value = 'de'
+      changelog.german.push(entry('1.2.0', '2026-03-01T12:00:00', 'Gruppen'))
+      const status = await load(english)
+      expect(status.latestTitle.value).toBeNull()
+      await status.loadTitles()
+      expect(status.latestTitle.value).toBe('Gruppen')
+    })
+
+    it('falls back to English for a release nobody translated', async () => {
+      changelog.locale.value = 'de'
+      const status = await load(english)
+      await status.loadTitles()
+      expect(status.latestTitle.value).toBe('Teams')
+    })
+
+    it('has nothing to load in English', async () => {
+      const status = await load(english)
+      await status.loadTitles()
+      expect(status.latestTitle.value).toBe('Teams')
     })
   })
 
@@ -203,10 +252,10 @@ describe('useChangelogStatus', () => {
 
   describe('markAsSeen', () => {
     it('persists the latest version and clears the new-version flags', async () => {
-      const status = await load([
-        entry('1.0.0', '2026-01-01T12:00:00'),
-        entry('1.1.0', '2026-02-01T12:00:00'),
-      ])
+      const status = await load(
+        [entry('1.0.0', '2026-01-01T12:00:00'), entry('1.1.0', '2026-02-01T12:00:00')],
+        '0.9.0',
+      )
       expect(status.hasNewVersions.value).toBe(true)
       expect(status.newVersionCount.value).toBe(2)
 
@@ -228,7 +277,10 @@ describe('useChangelogStatus', () => {
     })
 
     it('shares the last seen marker across every call site', async () => {
-      const { useChangelogStatus } = await loadModule([entry('3.0.0', '2026-02-01T12:00:00')], null)
+      const { useChangelogStatus } = await loadModule(
+        [entry('3.0.0', '2026-02-01T12:00:00')],
+        '2.0.0',
+      )
       const a = useChangelogStatus()
       const b = useChangelogStatus()
 
@@ -251,9 +303,9 @@ describe('useChangelogStatus', () => {
 
     it('treats an empty-string marker as never seen', async () => {
       const status = await load([entry('1.0.0', '2026-01-01T12:00:00')], '')
-      expect(status.hasNewVersions.value).toBe(true)
-      expect(status.newVersionCount.value).toBe(1)
-      expect(status.isNewVersion('0.0.1')).toBe(true)
+      expect(status.hasNewVersions.value).toBe(false)
+      status.startTracking()
+      expect(status.isNewVersion('1.0.1')).toBe(true)
     })
   })
 })

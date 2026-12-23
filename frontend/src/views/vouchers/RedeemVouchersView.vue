@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import {
+  Camera,
   ChevronDown,
   CircleAlert,
   Info,
@@ -45,6 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 import EventMemberPicker from '@/components/events/EventMemberPicker.vue'
 import { joinNames } from '@/components/events/teams/teamHelpers'
+import LoadError from '@/components/utils/LoadError.vue'
 import VoucherRedeemConfirm, {
   type RedeemSubject,
 } from '@/components/vouchers/VoucherRedeemConfirm.vue'
@@ -58,7 +60,9 @@ import type {
   VoucherPointRead,
 } from '@/client/types.gen'
 import { getApiErrorMessage, normalizeApiError, toastApiError } from '@/lib/api-errors'
+import { focusIsLost } from '@/lib/focus'
 import { parseServerDate } from '@/lib/server-time'
+import { focusHeading } from '@/lib/utils'
 import {
   codeUsedDetails,
   createDetectionGate,
@@ -89,6 +93,8 @@ const eventId = computed(
 
 const points = ref<VoucherPointRead[]>([])
 const loading = ref(false)
+/** The places could not be read: not the same as "nowhere you may take vouchers". */
+const loadFailed = ref(false)
 const pointId = ref('')
 
 const redeemable = computed(() => points.value.filter((p) => p.can_redeem))
@@ -145,6 +151,7 @@ async function loadPoints() {
   const id = eventId.value
   points.value = []
   pointId.value = ''
+  loadFailed.value = false
   if (!id) return
   loading.value = true
   try {
@@ -152,11 +159,19 @@ async function loadPoints() {
     if (eventId.value !== id) return
     points.value = res.data
     choosePoint(id)
-  } catch (error) {
-    toastApiError(error)
+  } catch {
+    if (eventId.value === id) loadFailed.value = true
   } finally {
     loading.value = false
   }
+}
+
+const heading = useTemplateRef<HTMLElement>('heading')
+
+/** The button goes with the message, so focus waits at the title. */
+function retryPoints() {
+  focusHeading(heading.value)
+  void loadPoints()
 }
 
 watch(eventId, loadPoints, { immediate: true })
@@ -216,17 +231,20 @@ const gate = createDetectionGate()
 const pickOpen = ref(false)
 
 /**
- * Why the last code went nowhere, shown under the camera until the next code
- * or the next keystroke. A toast is gone in four seconds, often before anyone
- * at a busy counter has looked down at the phone.
+ * Why the last code went nowhere, shown until the next code or the next
+ * keystroke. A toast is gone in four seconds, often before anyone at a busy
+ * counter has looked down at the phone. It stands under whatever the code came
+ * from, the camera or the field: above the field, it pushed the field away
+ * from the finger that was typing.
  */
-const checkProblem = ref<{ kind: 'used' | 'error'; text: string } | null>(null)
+type CheckProblem = { kind: 'used' | 'error'; text: string; typed?: boolean }
+const checkProblem = ref<CheckProblem | null>(null)
 
 function timeOfDay(d: Date | null): string {
   return d ? d.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' }) : ''
 }
 
-async function check(body: { code: string } | { user_id: string }) {
+async function check(body: { code: string } | { user_id: string }, wasTyped = false) {
   const id = eventId.value
   const p = point.value
   if (!id || !p || busy.value) return
@@ -248,7 +266,7 @@ async function check(body: { code: string } | { user_id: string }) {
     confirmOpen.value = true
   } catch (error) {
     const used = codeUsedDetails(error)
-    const problem: { kind: 'used' | 'error'; text: string } = used
+    const problem: CheckProblem = used
       ? {
           kind: 'used',
           text: t(
@@ -264,7 +282,7 @@ async function check(body: { code: string } | { user_id: string }) {
       await loadPoints()
       await nextTick()
     }
-    checkProblem.value = problem
+    checkProblem.value = { ...problem, typed: wasTyped }
     busy.value = false
   }
 }
@@ -309,9 +327,23 @@ const scannerMessage = computed(() => {
   }
 })
 
-function onScannerError(kind: ScannerError) {
+const camera = useTemplateRef<HTMLElement>('camera')
+
+async function onScannerError(kind: ScannerError) {
+  const wasRetried = !!camera.value?.contains(document.activeElement)
   scannerError.value = kind
   typeOpen.value = true
+  if (!wasRetried) return
+  // It failed again, and the camera focus had moved to is gone: back to the button.
+  await nextTick()
+  document.getElementById('voucher-camera-retry')?.focus()
+}
+
+/** The permission can be given in the browser's settings while this page is open. */
+async function retryCamera() {
+  scannerError.value = null
+  await nextTick()
+  focusHeading(camera.value)
 }
 
 // --- Typing the code ---
@@ -326,12 +358,22 @@ watch(typed, () => {
 function submitTyped() {
   const code = normalizeVoucherCode(typed.value)
   if (!code) {
-    checkProblem.value = { kind: 'error', text: t('vouchers.redeem.notAVoucher') }
+    checkProblem.value = {
+      kind: 'error',
+      text: t('vouchers.redeem.notAVoucher'),
+      typed: true,
+    }
     return
   }
   gate.accept(code, Date.now())
-  void check({ code }).then(() => {
-    if (confirmOpen.value) typed.value = ''
+  void check({ code }, true).then(async () => {
+    if (confirmOpen.value) {
+      typed.value = ''
+      return
+    }
+    // "Continue" was off while the code was checked, which drops its focus.
+    await nextTick()
+    if (focusIsLost()) document.getElementById('voucher-code-input')?.focus()
   })
 }
 
@@ -440,7 +482,7 @@ watch(eventId, () => {
 <template>
   <div class="mx-auto max-w-xl space-y-5">
     <div class="space-y-1">
-      <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
+      <h1 ref="heading" data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
         {{ t('vouchers.redeem.title') }}
       </h1>
     </div>
@@ -450,10 +492,16 @@ watch(eventId, () => {
       <Skeleton class="aspect-square w-full rounded-lg" />
     </div>
 
+    <LoadError
+      v-else-if="loadFailed"
+      :message="t('vouchers.redeem.loadFailed')"
+      @retry="retryPoints"
+    />
+
     <!-- Nowhere this person may take vouchers right now -->
-    <Card v-else-if="redeemable.length === 0" data-testid="voucher-redeem-empty">
+    <Card v-else-if="redeemable.length === 0" class="gap-2" data-testid="voucher-redeem-empty">
       <CardHeader>
-        <CardTitle class="text-lg">{{ t('vouchers.redeem.noPlacesTitle') }}</CardTitle>
+        <CardTitle as="h2" class="text-lg">{{ t('vouchers.redeem.noPlacesTitle') }}</CardTitle>
       </CardHeader>
       <CardContent class="space-y-2">
         <p
@@ -490,7 +538,7 @@ watch(eventId, () => {
       </div>
 
       <!-- The camera: always mounted while it works, never hidden -->
-      <div v-if="!scannerError" class="mx-auto w-full space-y-2 sm:max-w-sm">
+      <div v-if="!scannerError" ref="camera" class="mx-auto w-full space-y-2 sm:max-w-sm">
         <VoucherScanner :paused="busy || pickOpen" @detect="onDetect" @error="onScannerError" />
         <p class="flex items-center gap-1.5 text-sm text-muted-foreground">
           <ScanLine class="size-4 shrink-0" aria-hidden="true" />
@@ -498,12 +546,26 @@ watch(eventId, () => {
         </p>
       </div>
       <Alert v-else data-testid="voucher-scanner-error">
-        <AlertDescription>{{ scannerMessage }}</AlertDescription>
+        <AlertDescription class="space-y-2">
+          <p>{{ scannerMessage }}</p>
+          <!-- An insecure address stays one; everything else can be put right. -->
+          <Button
+            v-if="scannerError !== 'insecure'"
+            id="voucher-camera-retry"
+            variant="outline"
+            size="sm"
+            data-testid="btn-voucher-camera-retry"
+            @click="retryCamera"
+          >
+            <Camera />
+            {{ t('vouchers.redeem.cameraRetry') }}
+          </Button>
+        </AlertDescription>
       </Alert>
 
-      <!-- What became of the last code: stays until the next one -->
+      <!-- What became of the last code or person: stays until the next one -->
       <div
-        v-if="checkProblem"
+        v-if="checkProblem && !checkProblem.typed"
         role="alert"
         class="flex items-start gap-2 rounded-md border p-3 text-sm"
         :class="
@@ -542,7 +604,7 @@ watch(eventId, () => {
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <form class="flex items-end gap-2 px-4 pb-4" @submit.prevent="submitTyped">
+          <form class="flex flex-wrap items-end gap-2 px-4 pb-4" @submit.prevent="submitTyped">
             <div class="min-w-0 flex-1 space-y-1.5">
               <Label for="voucher-code-input">{{ t('vouchers.redeem.codeLabel') }}</Label>
               <Input
@@ -554,6 +616,8 @@ watch(eventId, () => {
                 autocapitalize="characters"
                 spellcheck="false"
                 maxlength="12"
+                :aria-invalid="checkProblem?.typed || undefined"
+                :aria-describedby="checkProblem?.typed ? 'voucher-code-problem' : undefined"
                 data-testid="voucher-code-input"
               />
             </div>
@@ -565,6 +629,26 @@ watch(eventId, () => {
             >
               {{ t('vouchers.redeem.continue') }}
             </Button>
+            <p
+              v-if="checkProblem?.typed"
+              id="voucher-code-problem"
+              role="alert"
+              class="flex w-full items-start gap-1.5 text-sm"
+              :class="
+                checkProblem.kind === 'used'
+                  ? 'text-amber-800 dark:text-amber-200'
+                  : 'text-destructive'
+              "
+              data-testid="voucher-check-problem"
+            >
+              <Info
+                v-if="checkProblem.kind === 'used'"
+                class="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <CircleAlert v-else class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{{ checkProblem.text }}</span>
+            </p>
           </form>
         </CollapsibleContent>
       </Collapsible>
@@ -595,10 +679,10 @@ watch(eventId, () => {
       </p>
 
       <!-- Redeemed here recently -->
-      <Card v-if="recent" data-testid="voucher-recent">
-        <CardHeader class="pb-2">
+      <Card v-if="recent" class="gap-2" data-testid="voucher-recent">
+        <CardHeader>
           <div class="flex items-baseline justify-between gap-2">
-            <CardTitle class="text-base">
+            <CardTitle as="h2" class="text-base">
               {{ seesAllEntries ? t('vouchers.redeem.recent') : t('vouchers.redeem.recentOwn') }}
             </CardTitle>
             <span

@@ -8,6 +8,7 @@ import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { avatarUrlFor } from '@/composables/useAvatarUrl'
+import { useDialog } from '@/composables/useDialog'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import Button from '@/components/ui/button/Button.vue'
@@ -73,10 +74,15 @@ const props = defineProps<{
   reusableChecks?: TeamCheckRead[] | null
 }>()
 
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{
+  done: []
+  /** The dialog has gone and is about to give focus back; `preventDefault` to send it elsewhere. */
+  closeAutoFocus: [event: Event]
+}>()
 
 const { t, locale } = useI18n()
 const { post, put } = useAuthenticatedClient()
+const { confirmDestructive } = useDialog()
 
 const requirements = computed<TeamRequirementRead[]>(() => props.team.requirements ?? [])
 const today = todayIso()
@@ -131,6 +137,24 @@ const canApprove = computed(() =>
     : requirements.value.every(isReady),
 )
 
+/** Ticked, but the date it was issued on is still to come: the last thing missing. */
+function lacksDate(req: TeamRequirementRead): boolean {
+  return !!ticked[req.id] && req.ask_issue_date && !issued[req.id]
+}
+
+/**
+ * What still keeps the button off. Nothing for a date that is refused: that is
+ * said at the date itself.
+ */
+const hint = computed(() => {
+  if (canApprove.value) return ''
+  const anyTicked = requirements.value.some((r) => ticked[r.id])
+  if (props.mode === 'recheck' && !anyTicked) return t('teams.review.tickToSave')
+  if (props.mode !== 'recheck' && requirements.value.some((r) => !ticked[r.id]))
+    return t('teams.review.tickToApprove')
+  return requirements.value.some(lacksDate) ? t('teams.review.dateToAdd') : ''
+})
+
 const checks = computed<TeamCheckIn[]>(() =>
   requirements.value
     .filter((r) => ticked[r.id])
@@ -141,6 +165,11 @@ const checks = computed<TeamCheckIn[]>(() =>
 )
 
 const hasNoCopyRequirement = computed(() => requirements.value.some((r) => !r.accepts_document))
+const noCopyText = computed(() =>
+  requirements.value.some((r) => r.ask_issue_date)
+    ? t('teams.review.noCopyDate')
+    : t('teams.review.noCopy'),
+)
 const documents = computed(() => props.row?.documents ?? [])
 const shortName = computed(() => firstName(props.person.name))
 
@@ -234,6 +263,12 @@ async function approve() {
 
 async function decline() {
   if (busy.value) return
+  const ok = await confirmDestructive({
+    title: t('teams.requests.declineConfirm', { name: props.person.name }),
+    text: t('teams.requests.declineHint'),
+    confirmText: t('teams.requests.decline'),
+  })
+  if (!ok) return
   busy.value = 'decline'
   try {
     await post({ url: `${base.value}/${props.person.user_id}/decide`, body: { approve: false } })
@@ -250,7 +285,11 @@ async function decline() {
 
 <template>
   <ResponsiveDialog v-model:open="open">
-    <ResponsiveDialogContent dialog-class="sm:max-w-xl" data-testid="team-review-dialog">
+    <ResponsiveDialogContent
+      dialog-class="sm:max-w-xl"
+      data-testid="team-review-dialog"
+      @close-auto-focus="emit('closeAutoFocus', $event)"
+    >
       <ResponsiveDialogHeader>
         <div class="flex items-start gap-3">
           <Avatar class="size-11 shrink-0">
@@ -338,7 +377,7 @@ async function decline() {
                     class="text-xs"
                     :class="
                       currentCheckFor(req)!.expired
-                        ? 'text-amber-700 dark:text-amber-300'
+                        ? 'text-amber-800 dark:text-amber-300'
                         : 'text-muted-foreground'
                     "
                   >
@@ -357,16 +396,14 @@ async function decline() {
               </div>
 
               <div v-if="req.ask_issue_date" class="space-y-1 sm:w-44 sm:shrink-0">
-                <Label :id="`team-issued-label-${req.id}`" class="text-xs">
+                <Label :for="`team-issued-date-${req.id}`" class="text-xs">
                   {{ t('teams.review.issuedOn') }}
                 </Label>
-                <div
-                  role="group"
-                  :aria-labelledby="`team-issued-label-${req.id}`"
-                  :aria-invalid="problemFor(req) !== null || undefined"
-                  :data-testid="`team-issued-${req.id}`"
-                >
+                <div :data-testid="`team-issued-${req.id}`">
                   <DatePicker
+                    :id="`team-issued-date-${req.id}`"
+                    :aria-invalid="problemFor(req) !== null || lacksDate(req) || undefined"
+                    :aria-describedby="lacksDate(req) ? 'team-review-hint' : undefined"
                     :model-value="issuedValue(req)"
                     :max-value="latestIssue"
                     :placeholder="t('teams.review.issuedPlaceholder')"
@@ -424,7 +461,7 @@ async function decline() {
             data-testid="team-review-no-copy"
           >
             <ShieldCheck class="mt-px size-3.5 shrink-0" />
-            {{ t('teams.review.noCopy') }}
+            {{ noCopyText }}
           </p>
           <p
             v-if="documents.length > 0 && mode === 'request'"
@@ -439,11 +476,13 @@ async function decline() {
            two buttons share the next one (Decline narrower than Approve). -->
       <ResponsiveDialogFooter layout="row" class="flex-wrap border-t">
         <p
-          v-if="!canApprove"
+          v-if="hint"
+          id="team-review-hint"
           class="text-muted-foreground w-full text-xs md:mr-auto md:w-auto"
+          role="status"
           data-testid="team-review-hint"
         >
-          {{ mode === 'recheck' ? t('teams.review.tickToSave') : t('teams.review.tickToApprove') }}
+          {{ hint }}
         </p>
         <div class="flex w-full gap-2 md:ml-auto md:w-auto">
           <Button

@@ -4,20 +4,24 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Loader2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
+import type { StaffingFilter } from '@/stores/eventFilters'
+
 import type { FeedTaskItem } from '@/client/types.gen'
+import { localIsoDate } from '@/lib/availability-grid'
 
 import TaskQuickViewCard from './TaskQuickViewCard.vue'
+import { staffingMatcher } from './staffing'
 
 const PAGE_SIZE = 8
 
 const props = defineProps<{
   tasks: FeedTaskItem[]
-  focusMode?: 'today' | 'first-available'
   hideFullShifts?: boolean
+  /** Only shifts nobody is on, or that are short of people. */
+  staffing?: StaffingFilter | null
 }>()
 
 const emit = defineEmits<{
-  navigate: [task: FeedTaskItem]
   delete: [task: FeedTaskItem]
   clickShift: [slotId: string, task: FeedTaskItem]
   teamJoined: []
@@ -31,7 +35,7 @@ const sentinelRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 
 const sortedTasks = computed(() => {
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = localIsoDate(new Date())
   return [...props.tasks].sort((a, b) => {
     const nextA = a.slot_window_start ?? a.start_date
     const nextB = b.slot_window_start ?? b.start_date
@@ -90,18 +94,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="tasks.length === 0" class="py-12 text-center text-muted-foreground">
-    {{ t('duties.tasks.empty') }}
-  </div>
-
-  <div v-else data-testid="task-list" class="space-y-3">
+  <div data-testid="task-list" class="space-y-3">
     <TaskQuickViewCard
       v-for="item in visibleTasks"
       :key="item.id"
       :task="item"
       :visible-days="5"
       :hide-full-shifts="hideFullShifts"
-      @navigate="emit('navigate', $event)"
+      :shift-filter="staffing ? staffingMatcher(staffing, item.event_timezone) : undefined"
       @delete="emit('delete', $event)"
       @click-shift="(slotId, ev) => emit('clickShift', slotId, ev)"
       @team-joined="emit('teamJoined')"

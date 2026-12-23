@@ -35,6 +35,7 @@
         "label": "Places",
         "mine": "You have a shift here",
         "noPlaces": "No places yet.",
+        "noneLeft": "Nothing left to book here on this day",
         "notOnMap": "Not on the map",
         "openSlots": "{count} slot still open | {count} slots still open",
         "overviewOn": "Staffing · {day}",

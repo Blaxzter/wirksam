@@ -1,8 +1,8 @@
 <template>
   <Card>
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
-        <EditIcon class="h-5 w-5" />
+      <CardTitle as="h2" class="flex items-center gap-2">
+        <UserIcon class="h-5 w-5" />
         {{ $t('user.settings.profile.edit.title') }}
       </CardTitle>
       <CardDescription>
@@ -13,14 +13,23 @@
       <div class="mb-6">
         <AvatarPicker />
       </div>
+      <ProfileEmail
+        v-if="user?.email"
+        class="mb-6"
+        :email="user.email"
+        :verified="!!user.email_verified"
+      />
 
-      <form @submit="onSubmit" class="space-y-6">
+      <form class="space-y-6" data-testid="edit-profile-form" @submit="onSubmit">
         <FormField v-slot="{ componentField }" name="name">
           <FormItem>
             <FormLabel>{{ $t('user.settings.profile.edit.fields.displayName.label') }}</FormLabel>
             <FormControl>
               <Input
+                ref="nameInput"
                 type="text"
+                autocomplete="name"
+                data-testid="input-profile-name"
                 :placeholder="$t('user.settings.profile.edit.fields.displayName.placeholder')"
                 v-bind="componentField"
               />
@@ -83,8 +92,13 @@
           </FormItem>
         </FormField>
 
-        <div class="flex items-center gap-4 pt-4">
-          <Button type="submit" :disabled="isSubmitting" class="flex items-center gap-2">
+        <div class="flex flex-col gap-2 pt-4 sm:flex-row sm:gap-4">
+          <Button
+            ref="submitButton"
+            type="submit"
+            :disabled="isSubmitting"
+            data-testid="btn-update-profile"
+          >
             <LoaderIcon v-if="isSubmitting" class="h-4 w-4 animate-spin" />
             <SaveIcon v-else class="h-4 w-4" />
             {{
@@ -103,13 +117,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
-import { EditIcon, LoaderIcon, SaveIcon } from '@lucide/vue'
+import { LoaderIcon, SaveIcon, UserIcon } from '@lucide/vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { z } from 'zod'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 
@@ -130,8 +145,10 @@ import type { UserProfileUpdate } from '@/client/types.gen'
 import { zUserProfileUpdate } from '@/client/zod.gen'
 import { toastApiError } from '@/lib/api-errors'
 import type { AuthUser } from '@/lib/auth-session'
+import { focusIsLost } from '@/lib/focus'
 
 import AvatarPicker from './AvatarPicker.vue'
+import ProfileEmail from './ProfileEmail.vue'
 
 interface Props {
   user: AuthUser | undefined
@@ -149,7 +166,25 @@ const { patch } = useAuthenticatedClient()
 
 const isSubmitting = ref(false)
 
-const profileSchema = toTypedSchema(zUserProfileUpdate)
+const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
+const submitButton = useTemplateRef<InstanceType<typeof Button>>('submitButton')
+
+/**
+ * The name is required here because rosters fall back to the email address:
+ * emptying it would show that to everybody. Rebuilt against `t` so the message
+ * follows a language switch.
+ */
+const profileSchema = computed(() =>
+  toTypedSchema(
+    zUserProfileUpdate.extend({
+      name: z
+        .string()
+        .trim()
+        .min(1, t('user.settings.profile.edit.fields.displayName.required'))
+        .max(100),
+    }),
+  ),
+)
 
 const form = useForm({
   validationSchema: profileSchema,
@@ -170,20 +205,30 @@ const form = useForm({
  */
 const seedFromUser = () => {
   if (!props.user) return
-  form.setValues({
-    name: props.user.name || '',
-    nickname: props.user.nickname || '',
-    bio: props.user.bio || '',
-    phone_number: props.user.phone_number || '',
+  form.resetForm({
+    values: {
+      name: props.user.name || '',
+      nickname: props.user.nickname || '',
+      bio: props.user.bio || '',
+      phone_number: props.user.phone_number || '',
+    },
   })
 }
 
 // Watched rather than seeded once on mount: the identity is filled in by the
 // profile load, which can land after this form is created — and a form seeded
 // from an absent user stays blank and then saves those blanks over real data.
-watch(() => props.user, seedFromUser, { immediate: true })
+// It fires for every later profile load too (a new picture causes one), which
+// must not throw away what somebody has typed and not saved yet.
+watch(
+  () => props.user,
+  () => {
+    if (!form.meta.value.dirty) seedFromUser()
+  },
+  { immediate: true },
+)
 
-const onSubmit = form.handleSubmit(async (values) => {
+const save = async (values: UserProfileUpdate) => {
   if (!props.user) {
     toast.error(t('user.settings.profile.edit.authError'))
     return
@@ -195,16 +240,25 @@ const onSubmit = form.handleSubmit(async (values) => {
       name: values.name,
       nickname: values.nickname,
       bio: values.bio,
-      phone_number: values.phone_number || undefined,
+      // Left out it would keep the saved number, so clearing one sends the empty text.
+      phone_number: values.phone_number || (props.user.phone_number ? '' : undefined),
     }
     await patch({ url: '/users/me', body: updateData })
     toast.success(t('user.settings.profile.edit.success'))
+    form.resetForm({ values: { ...values, name: values.name ?? '' } })
     emit('profile-updated', values)
   } catch (error) {
     toastApiError(error, t('user.settings.profile.edit.error'))
   } finally {
     isSubmitting.value = false
   }
+  // The button was disabled while saving, which dropped the focus it had.
+  await nextTick()
+  if (focusIsLost()) submitButton.value?.$el?.focus?.({ preventScroll: true })
+}
+
+const onSubmit = form.handleSubmit(save, ({ errors }) => {
+  if (errors.name) nameInput.value?.$el?.focus?.()
 })
 
 const resetForm = () => {

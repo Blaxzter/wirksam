@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, List } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@/components/ui/button/Button.vue'
@@ -11,9 +12,10 @@ import ScrollRow from '@/components/utils/ScrollRow.vue'
 
 import ShiftCalendarDay from './ShiftCalendarDay.vue'
 import ShiftCalendarMonth from './ShiftCalendarMonth.vue'
+import ShiftCalendarMonthPhone from './ShiftCalendarMonthPhone.vue'
 import ShiftCalendarWeek from './ShiftCalendarWeek.vue'
+import ShiftCalendarWeekPhone from './ShiftCalendarWeekPhone.vue'
 import type {
-  BookingCalendarItem,
   CalendarDay as CalendarDayType,
   CalendarEvent,
   CalendarTask,
@@ -22,36 +24,29 @@ import type {
   ViewMode,
 } from './types'
 import { EMPTY_DAY, computeEventBars, computeTaskBars, dateToStr } from './types'
+import { useCalendarShifts } from './useCalendarShifts'
 
 const props = withDefaults(
   defineProps<{
     tasks?: CalendarTask[]
     events?: CalendarEvent[]
-    bookings?: BookingCalendarItem[]
-    showTasks?: boolean
-    showGroups?: boolean
-    showBookings?: boolean
-    defaultView?: ViewMode
+    /** The tasks for the dates on screen are on their way. */
+    loading?: boolean
     calendarViewMode?: ViewMode
     calendarDate?: string // YYYY-MM-DD, controls the focused date
   }>(),
   {
     tasks: () => [],
     events: () => [],
-    bookings: () => [],
-    showTasks: true,
-    showGroups: true,
-    showBookings: true,
-    defaultView: 'month',
-    calendarViewMode: undefined,
+    loading: false,
+    calendarViewMode: 'month',
     calendarDate: undefined,
   },
 )
 
 const emit = defineEmits<{
   navigateTask: [task: CalendarTask]
-  navigateGroup: [event: CalendarEvent]
-  navigateBooking: [booking: BookingCalendarItem]
+  navigateEvent: [event: CalendarEvent]
   'update:dateRange': [range: DateRange]
   'update:calendarViewMode': [mode: ViewMode]
   'update:calendarDate': [date: string]
@@ -59,7 +54,11 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 
-const viewMode = ref<ViewMode>(props.calendarViewMode ?? props.defaultView)
+// Tailwind's `sm`: below it a day column is too narrow for a name, so month
+// and week are other components there rather than the same ones with parts hidden.
+const isPhone = useMediaQuery('(max-width: 639px)')
+
+const viewMode = ref<ViewMode>(props.calendarViewMode)
 const calendarDate = ref(
   props.calendarDate ? new Date(props.calendarDate + 'T00:00:00') : new Date(),
 )
@@ -78,13 +77,8 @@ function buildDay(date: Date): CalendarDayType {
   return {
     date,
     dateStr,
-    tasks: props.showTasks
-      ? props.tasks.filter((e) => e.start_date <= dateStr && e.end_date >= dateStr)
-      : [],
-    events: props.showGroups
-      ? props.events.filter((g) => g.start_date <= dateStr && g.end_date >= dateStr)
-      : [],
-    bookings: props.showBookings ? props.bookings.filter((b) => b.date === dateStr) : [],
+    tasks: props.tasks.filter((e) => e.start_date <= dateStr && e.end_date >= dateStr),
+    events: props.events.filter((g) => g.start_date <= dateStr && g.end_date >= dateStr),
   }
 }
 
@@ -156,41 +150,49 @@ const currentDay = computed<CalendarDayType>(() => buildDay(calendarDate.value))
 
 const headerTitle = computed(() => {
   const d = calendarDate.value
-  if (viewMode.value === 'month') {
-    return d.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' })
-  }
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale.value, options)
+
+  // Between the two arrows a phone has room for the short form only.
+  const width = isPhone.value ? 'short' : 'long'
+  if (viewMode.value === 'month') return format({ month: width, year: 'numeric' }).format(d)
+
+  const start = viewMode.value === 'week' ? getWeekStart(d) : d
+  const end = new Date(start)
+  if (viewMode.value === 'week') end.setDate(start.getDate() + 6)
+  const thisYear = new Date().getFullYear()
+  const year =
+    !isPhone.value || (start.getFullYear() !== thisYear && end.getFullYear() !== thisYear)
+      ? 'numeric'
+      : undefined
   if (viewMode.value === 'week') {
-    const start = getWeekStart(d)
-    const end = new Date(start)
-    end.setDate(start.getDate() + 6)
-    const opts: Intl.DateTimeFormatOptions =
-      start.getMonth() === end.getMonth() ? { day: 'numeric' } : { month: 'short', day: 'numeric' }
-    const startStr = start.toLocaleDateString(locale.value, { month: 'short', day: 'numeric' })
-    const endStr = end.toLocaleDateString(locale.value, { ...opts, year: 'numeric' })
-    return `${startStr} – ${endStr}`
+    const range = format({ day: 'numeric', month: 'short', year })
+    // `formatRange` writes both years over New Year, asked for or not, and a
+    // phone has no room for them.
+    if (isPhone.value && start.getFullYear() !== end.getFullYear()) {
+      const day = format({ day: 'numeric', month: 'short' })
+      return `${day.format(start)} – ${day.format(end)}`
+    }
+    return range.formatRange(start, end)
   }
-  return d.toLocaleDateString(locale.value, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return format({ weekday: width, day: 'numeric', month: width, year }).format(d)
 })
 
-const navigatePrev = () => {
-  const d = new Date(calendarDate.value)
-  if (viewMode.value === 'month') d.setMonth(d.getMonth() - 1)
-  else if (viewMode.value === 'week') d.setDate(d.getDate() - 7)
-  else d.setDate(d.getDate() - 1)
-  calendarDate.value = d
+/** `date` moved to another month, on its last day where that month is shorter. */
+function inMonth(date: Date, year: number, month: number): Date {
+  const lastDay = new Date(year, month + 1, 0).getDate()
+  return new Date(year, month, Math.min(date.getDate(), lastDay))
 }
 
-const navigateNext = () => {
-  const d = new Date(calendarDate.value)
-  if (viewMode.value === 'month') d.setMonth(d.getMonth() + 1)
-  else if (viewMode.value === 'week') d.setDate(d.getDate() + 7)
-  else d.setDate(d.getDate() + 1)
-  calendarDate.value = d
+function navigate(step: 1 | -1) {
+  const d = calendarDate.value
+  if (viewMode.value === 'month') {
+    calendarDate.value = inMonth(d, d.getFullYear(), d.getMonth() + step)
+    return
+  }
+  const next = new Date(d)
+  next.setDate(d.getDate() + step * (viewMode.value === 'week' ? 7 : 1))
+  calendarDate.value = next
 }
 
 const goToToday = () => {
@@ -241,10 +243,7 @@ const monthPickerItems = computed<MonthPickerEntry[]>(() => {
 })
 
 const selectMonth = (year: number, month: number) => {
-  const d = new Date(calendarDate.value)
-  d.setFullYear(year)
-  d.setMonth(month)
-  calendarDate.value = d
+  calendarDate.value = inMonth(calendarDate.value, year, month)
   pickerOpen.value = false
 }
 
@@ -258,6 +257,11 @@ const goToDay = (day: CalendarDayType) => {
   if (!day.date) return
   calendarDate.value = new Date(day.date)
   viewMode.value = 'day'
+}
+
+/** On a phone the month lists the tapped day under its grid instead of leaving. */
+const selectInMonth = (day: CalendarDayType) => {
+  if (day.date) calendarDate.value = new Date(day.date)
 }
 
 // ── Visible date range (emitted for parent to fetch data) ──
@@ -281,6 +285,13 @@ const visibleRange = computed<DateRange>(() => {
   // day
   const ds = dateToStr(d)
   return { from: ds, to: ds }
+})
+
+const { plansOn } = useCalendarShifts({
+  tasks: () => props.tasks,
+  range: () => visibleRange.value,
+  loading: () => props.loading,
+  enabled: () => isPhone.value || viewMode.value === 'day',
 })
 
 watch(visibleRange, (range) => emit('update:dateRange', range), { immediate: true })
@@ -312,27 +323,29 @@ watch(calendarDate, (d) => emit('update:calendarDate', dateToStr(d)))
     </Tabs>
 
     <!-- Date navigation -->
-    <div class="flex items-center gap-2">
-      <Button variant="outline" size="sm" @click="goToToday">
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <Button variant="outline" size="sm" class="h-11 px-2.5 sm:h-8 sm:px-3" @click="goToToday">
         {{ t('duties.tasks.calendar.today') }}
       </Button>
       <Button
         variant="outline"
         size="icon"
-        class="hidden h-8 w-8 sm:inline-flex"
+        class="h-11 w-10 shrink-0 sm:size-8"
         :aria-label="t('duties.tasks.calendar.previous')"
-        @click="navigatePrev"
+        data-testid="btn-calendar-previous"
+        @click="navigate(-1)"
       >
         <ChevronLeft class="h-4 w-4" />
       </Button>
       <Button
         variant="outline"
         size="sm"
-        class="min-w-[160px] flex-1 justify-between gap-2 capitalize sm:flex-none"
+        class="h-11 min-w-0 flex-1 justify-between gap-1 px-2 sm:h-8 sm:min-w-[160px] sm:flex-none sm:gap-2 sm:px-3"
         :aria-expanded="pickerOpen"
+        data-testid="btn-calendar-date"
         @click="pickerOpen = !pickerOpen"
       >
-        <span>{{ headerTitle }}</span>
+        <span class="truncate" aria-live="polite">{{ headerTitle }}</span>
         <ChevronDown
           class="h-4 w-4 shrink-0 transition-transform duration-200"
           :class="pickerOpen ? 'rotate-180' : ''"
@@ -341,9 +354,10 @@ watch(calendarDate, (d) => emit('update:calendarDate', dateToStr(d)))
       <Button
         variant="outline"
         size="icon"
-        class="hidden h-8 w-8 sm:inline-flex"
+        class="h-11 w-10 shrink-0 sm:size-8"
         :aria-label="t('duties.tasks.calendar.next')"
-        @click="navigateNext"
+        data-testid="btn-calendar-next"
+        @click="navigate(1)"
       >
         <ChevronRight class="h-4 w-4" />
       </Button>
@@ -385,17 +399,32 @@ watch(calendarDate, (d) => emit('update:calendarDate', dateToStr(d)))
   </ScrollRow>
 
   <!-- View components -->
+  <ShiftCalendarMonthPhone
+    v-if="viewMode === 'month' && isPhone"
+    :weeks="calendarWeeks"
+    :weekday-names="weekdayNames"
+    :selected="dateToStr(calendarDate)"
+    :plans-on="plansOn"
+    @select-day="selectInMonth"
+  />
+
   <ShiftCalendarMonth
-    v-if="viewMode === 'month'"
+    v-else-if="viewMode === 'month'"
     :weeks="calendarWeeks"
     :weekday-names="weekdayNames"
     :hovered-event-id="hoveredEventId"
     :hovered-task-id="hoveredTaskId"
     @navigate-task="emit('navigateTask', $event)"
-    @navigate-event="emit('navigateGroup', $event)"
-    @navigate-booking="emit('navigateBooking', $event)"
+    @navigate-event="emit('navigateEvent', $event)"
     @hover-event="hoveredEventId = $event"
     @hover-task="hoveredTaskId = $event"
+    @select-day="goToDay"
+  />
+
+  <ShiftCalendarWeekPhone
+    v-else-if="viewMode === 'week' && isPhone"
+    :week="currentWeek"
+    :plans-on="plansOn"
     @select-day="goToDay"
   />
 
@@ -406,8 +435,7 @@ watch(calendarDate, (d) => emit('update:calendarDate', dateToStr(d)))
     :hovered-event-id="hoveredEventId"
     :hovered-task-id="hoveredTaskId"
     @navigate-task="emit('navigateTask', $event)"
-    @navigate-event="emit('navigateGroup', $event)"
-    @navigate-booking="emit('navigateBooking', $event)"
+    @navigate-event="emit('navigateEvent', $event)"
     @hover-event="hoveredEventId = $event"
     @hover-task="hoveredTaskId = $event"
     @select-day="goToDay"
@@ -416,8 +444,7 @@ watch(calendarDate, (d) => emit('update:calendarDate', dateToStr(d)))
   <ShiftCalendarDay
     v-else
     :day="currentDay"
-    @navigate-task="emit('navigateTask', $event)"
-    @navigate-event="emit('navigateGroup', $event)"
-    @navigate-booking="emit('navigateBooking', $event)"
+    :plans="plansOn(currentDay.dateStr!, { includeEmpty: true })"
+    @navigate-event="emit('navigateEvent', $event)"
   />
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { Check, Paperclip, ShieldCheck } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -7,12 +7,14 @@ import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { avatarUrlFor } from '@/composables/useAvatarUrl'
+import { useDialog } from '@/composables/useDialog'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import Button from '@/components/ui/button/Button.vue'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
+import TeamRequestMessage from '@/components/events/teams/TeamRequestMessage.vue'
 import TeamReviewDialog from '@/components/events/teams/TeamReviewDialog.vue'
 import {
   type ReviewPerson,
@@ -24,6 +26,8 @@ import {
 
 import type { EventTeamMemberRead, EventTeamRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusIsLost } from '@/lib/focus'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * Every waiting request the viewer may decide, across the event's teams.
@@ -43,6 +47,7 @@ const emit = defineEmits<{ updated: [] }>()
 
 const { t, locale } = useI18n()
 const { post } = useAuthenticatedClient()
+const { confirmDestructive } = useDialog()
 
 const busyId = ref<string | null>(null)
 const reviewOpen = ref(false)
@@ -72,6 +77,63 @@ function toCheck(row: EventTeamMemberRead): string {
   return t('teams.requests.toCheck', { list: joinNames(labels, locale.value) })
 }
 
+/** Where the request just decided stood, until focus has moved on from it. */
+let decidedIndex: number | null = null
+/** The list without the decided request is here. */
+let listRenewed = false
+/** The review dialog is on the page, its closing animation included. */
+let reviewShown = false
+
+function onDecided(row: EventTeamMemberRead) {
+  decidedIndex = props.requests.findIndex((r) => r.id === row.id)
+  listRenewed = false
+  emit('updated')
+}
+
+// The buttons went with the decided row. Working through a list, the next
+// stop is the request that took its place, not one of its buttons: a second
+// Enter must not decide that one too. (After the last one the whole list is
+// gone, and the page moves focus itself.)
+function focusNextRequest() {
+  if (decidedIndex === null || !listRenewed || reviewShown) return
+  const next = props.requests[Math.min(decidedIndex, props.requests.length - 1)]
+  decidedIndex = null
+  if (next && focusIsLost()) focusHeading(document.getElementById(`team-request-${next.id}`))
+}
+
+watch(
+  () => props.requests,
+  async () => {
+    if (decidedIndex === null) return
+    listRenewed = true
+    await nextTick()
+    focusNextRequest()
+  },
+)
+
+/**
+ * A dialog on its way out still takes focus back into itself (the question
+ * "Decline?" hands it to the button it came from), so the next request gets it
+ * only now. Without a decision, or before the new list is here, the dialog
+ * gives focus back to the row's button as usual.
+ */
+function onReviewClosed(event: Event) {
+  reviewShown = false
+  if (decidedIndex === null || !listRenewed) return
+  event.preventDefault()
+  focusNextRequest()
+}
+
+/** Declining tells the person and deletes their files, and nothing undoes it. */
+async function decline(row: EventTeamMemberRead) {
+  const ok = await confirmDestructive({
+    title: t('teams.requests.declineConfirm', { name: displayName(row) }),
+    text: t('teams.requests.declineHint'),
+    confirmText: t('teams.requests.decline'),
+  })
+  if (ok) await decide(row, false)
+}
+
 async function decide(row: EventTeamMemberRead, approve: boolean) {
   busyId.value = row.id
   try {
@@ -84,7 +146,7 @@ async function decide(row: EventTeamMemberRead, approve: boolean) {
         ? t('teams.requests.approved', { name: displayName(row), team: row.team_name ?? '' })
         : t('teams.requests.declined'),
     )
-    emit('updated')
+    onDecided(row)
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -94,6 +156,7 @@ async function decide(row: EventTeamMemberRead, approve: boolean) {
 
 function review(row: EventTeamMemberRead) {
   reviewing.value = row
+  reviewShown = true
   reviewOpen.value = true
 }
 </script>
@@ -101,7 +164,7 @@ function review(row: EventTeamMemberRead) {
 <template>
   <Card class="gap-3 py-4" data-testid="team-requests">
     <CardHeader class="px-4">
-      <CardTitle id="team-requests-title" class="text-base">
+      <CardTitle id="team-requests-title" as="h2" class="text-base">
         {{ t('teams.requests.title', { count: requests.length }, requests.length) }}
       </CardTitle>
     </CardHeader>
@@ -109,6 +172,7 @@ function review(row: EventTeamMemberRead) {
       <ul class="divide-y md:space-y-2 md:divide-y-0" aria-labelledby="team-requests-title">
         <li
           v-for="row in requests"
+          :id="`team-request-${row.id}`"
           :key="row.id"
           class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-start md:rounded-md md:border md:p-3 md:first:pt-3 md:last:pb-3"
           :data-testid="`team-request-${row.id}`"
@@ -138,15 +202,7 @@ function review(row: EventTeamMemberRead) {
                   {{ t('teams.requests.fileAttached', row.documents.length) }}
                 </template>
               </p>
-              <!-- Their own words, quoted, so a long note never pushes the
-                   buttons off a phone screen. -->
-              <blockquote
-                v-if="row.message"
-                class="line-clamp-3 rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line break-words"
-                :title="row.message"
-              >
-                {{ row.message }}
-              </blockquote>
+              <TeamRequestMessage v-if="row.message" :message="row.message" />
             </div>
           </div>
 
@@ -172,7 +228,7 @@ function review(row: EventTeamMemberRead) {
                   t('teams.requests.declineNamed', { name: displayName(row), team: row.team_name })
                 "
                 :data-testid="`btn-decline-team-request-${row.id}`"
-                @click="decide(row, false)"
+                @click="decline(row)"
               >
                 {{ t('teams.requests.decline') }}
               </Button>
@@ -202,7 +258,8 @@ function review(row: EventTeamMemberRead) {
       :person="reviewPerson"
       mode="request"
       :row="reviewing"
-      @done="emit('updated')"
+      @done="onDecided(reviewing)"
+      @close-auto-focus="onReviewClosed"
     />
   </Card>
 </template>

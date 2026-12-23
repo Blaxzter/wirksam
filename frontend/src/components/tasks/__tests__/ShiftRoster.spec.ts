@@ -237,3 +237,20 @@ describe('ShiftRoster, either layout', () => {
     )
   })
 })
+
+describe('ShiftRoster, the free places', () => {
+  it.each([false, true])(
+    'offer to find someone only to whoever can (compact: %s)',
+    async (compact) => {
+      const reader = mountRoster({ compact })
+      expect(reader.find('[data-testid="shift-roster-free"]').text()).toBe('1 place free')
+      expect(reader.find('[data-testid="btn-roster-fill"]').exists()).toBe(false)
+
+      const w = mountRoster({ compact, canFill: true })
+      const fill = w.find('[data-testid="btn-roster-fill"]')
+      expect(fill.text()).toContain('Find someone')
+      await fill.trigger('click')
+      expect(w.emitted('fill')).toHaveLength(1)
+    },
+  )
+})

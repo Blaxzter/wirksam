@@ -27,6 +27,18 @@ export const DAY_STRIP_END = 24
 /** The Tasks board narrowed to shifts with room, as goBrowseOpenShifts did. */
 export const OPEN_SHIFTS_ROUTE = { name: 'tasks', query: { hide_full: 'true' } } as const
 
+/**
+ * The shifts an attention line counts: those of the next `days` days with
+ * nobody on them (`empty`) or with places left (`short`). Always the list
+ * view, the only one that shows single shifts.
+ */
+export function attentionShiftsRoute(kind: 'empty' | 'short', days: number): RouteLocationRaw {
+  return {
+    name: 'tasks',
+    query: { view: 'list', staffing: kind === 'empty' ? 'nobody' : 'short', days: String(days) },
+  }
+}
+
 export interface TimedShift {
   /** YYYY-MM-DD */
   date: string

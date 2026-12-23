@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import {
   Calendar,
@@ -10,13 +10,14 @@ import {
   Plus,
   Printer,
   Search,
+  X,
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { type LocationQuery, RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
-import { useTaskFiltersStore } from '@/stores/eventFilters'
+import { type StaffingFilter, useTaskFiltersStore } from '@/stores/eventFilters'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 
@@ -32,12 +33,15 @@ import ShiftDetailDialog from '@/components/tasks/ShiftDetailDialog.vue'
 import TaskCalendarView from '@/components/tasks/TaskCalendarView.vue'
 import TaskFilterMenu from '@/components/tasks/TaskFilterMenu.vue'
 import TaskListView from '@/components/tasks/TaskListView.vue'
+import TasksEmptyState from '@/components/tasks/TasksEmptyState.vue'
 import { TaskQuickView } from '@/components/tasks/quick-view'
+import { tasksByStaffing } from '@/components/tasks/quick-view/staffing'
 import type { DateRange } from '@/components/tasks/shift-calendar'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
 import type { EventRead, FeedTaskItem, TaskFeedResponse } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusHeading } from '@/lib/utils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -57,6 +61,15 @@ type CalViewMode = (typeof CAL_VIEW_MODES)[number]
 const calViewMode = ref<CalViewMode | undefined>(undefined)
 const calDate = ref<string | undefined>(undefined)
 
+/** The dashboard's "17 shifts have nobody yet": `?staffing=nobody&days=7`. */
+function readStaffing(q: LocationQuery): StaffingFilter | null {
+  const kind = q.staffing
+  if (kind !== 'nobody' && kind !== 'short') return null
+  const days = Number(q.days)
+  // The feed reaches 31 days ahead, five of which the last strip needs.
+  return { kind, days: Number.isInteger(days) && days > 0 && days <= 26 ? days : 7 }
+}
+
 // On mount: seed store from URL query params (URL wins over localStorage)
 function readUrlIntoStore() {
   const q = route.query
@@ -70,6 +83,7 @@ function readUrlIntoStore() {
   // without it "Tasks" in the navigation kept the dashboard's "find a shift"
   // filter on, while the address bar said plain /tasks.
   filters.hideFullShifts = q.hide_full === 'true'
+  filters.staffing = readStaffing(q)
   if (q.bookable !== undefined) filters.bookableOnly = q.bookable === 'true'
   if (q.date_from && /^\d{4}-\d{2}-\d{2}$/.test(String(q.date_from)))
     filters.dateFrom = String(q.date_from)
@@ -107,6 +121,10 @@ const urlQuery = computed(() => {
   if (filters.searchQuery.trim()) q.search = filters.searchQuery.trim()
   if (filters.myBookingsOnly) q.my_bookings = 'true'
   if (filters.hideFullShifts) q.hide_full = 'true'
+  if (filters.staffing) {
+    q.staffing = filters.staffing.kind
+    q.days = String(filters.staffing.days)
+  }
   if (filters.bookableOnly) q.bookable = 'true'
   if (filters.dateFrom) q.date_from = filters.dateFrom
   if (filters.dateTo) q.date_to = filters.dateTo
@@ -119,9 +137,22 @@ const urlQuery = computed(() => {
   return q
 })
 
-watch(urlQuery, (q) => {
-  router.replace({ query: q })
+let mirroring = 0
+watch(urlQuery, async (q) => {
+  mirroring += 1
+  await router.replace({ query: q }).catch(() => {})
+  mirroring -= 1
 })
+
+// The other way round: a link to this page from this page ("Tasks" in the
+// navigation, a filtered one), where nothing mounts again to read it.
+watch(
+  () => route.query,
+  () => {
+    if (route.name === 'tasks' && !mirroring) readUrlIntoStore()
+  },
+  { flush: 'sync' },
+)
 
 // ── Data ──
 
@@ -142,17 +173,26 @@ const showDeleteDialog = ref(false)
 const deleteReason = ref('')
 const deleteTarget = ref<FeedTaskItem | null>(null)
 
-// Map frontend view names to backend feed view param
-function feedView(): 'list' | 'cards' | 'calendar' {
-  if (filters.viewMode === 'box') return 'cards'
-  return filters.viewMode
+/** Days of shifts to load per task: what the list shows, or what its filter looks through. */
+function feedDays(): number {
+  // The cards name no single shift, only what is open over the whole task.
+  if (filters.viewMode === 'box') return 1
+  return filters.staffing ? filters.staffing.days + 5 : 5
 }
 
+let lastLoad = 0
+
 const loadTasks = async () => {
+  // The calendar says which dates it shows as soon as it is there.
+  if (filters.viewMode === 'calendar' && !calendarRange.value) return
+  // Paging quickly must not end on the answer for the page before.
+  const id = ++lastLoad
   loading.value = true
   try {
     const query: Record<string, unknown> = {
-      view: feedView(),
+      // Cards take the list's feed: only that one says what is still open.
+      view: filters.viewMode === 'calendar' ? 'calendar' : 'list',
+      days: feedDays(),
       focus_mode: filters.focusMode === 'first-available' ? 'first_available' : 'today',
       limit: 100,
     }
@@ -170,13 +210,38 @@ const loadTasks = async () => {
     }
 
     const feedRes = await get<{ data: TaskFeedResponse }>({ url: '/tasks/feed', query })
+    if (id !== lastLoad) return
     feedItems.value = feedRes.data.items
     events.value = authStore.selectedEvent ? [authStore.selectedEvent] : []
   } catch (error) {
-    toastApiError(error)
+    if (id === lastLoad) toastApiError(error)
   } finally {
-    loading.value = false
+    if (id === lastLoad) loading.value = false
   }
+}
+
+const listStaffing = computed(() => (filters.viewMode === 'list' ? filters.staffing : null))
+const shownTasks = computed(() =>
+  listStaffing.value ? tasksByStaffing(feedItems.value, listStaffing.value) : feedItems.value,
+)
+
+const heading = useTemplateRef<HTMLElement>('heading')
+const searchField = useTemplateRef<HTMLElement>('searchField')
+/** The button that cleared goes with what it cleared, so focus moves to the search. */
+function focusSearch() {
+  searchField.value?.querySelector('input')?.focus()
+}
+function clearSearch() {
+  filters.searchQuery = ''
+  focusSearch()
+}
+function clearAll() {
+  filters.resetFilters()
+  focusSearch()
+}
+function clearStaffing() {
+  filters.staffing = null
+  focusSearch()
 }
 
 // Debounced search
@@ -199,6 +264,7 @@ watch(
     filters.dateFrom,
     filters.dateTo,
     filters.locationId,
+    filters.staffing,
   ],
   () => loadTasks(),
 )
@@ -216,8 +282,10 @@ const confirmDeleteTask = async () => {
     const query: Record<string, string> = {}
     if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
     await del({ url: `/tasks/${deleteTarget.value.id}`, query })
-    toast.success(t('duties.tasks.delete'))
+    toast.success(t('duties.tasks.deleted'))
     await loadTasks()
+    // The bin that had focus went with its task.
+    focusHeading(heading.value)
   } catch (error) {
     toastApiError(error)
   }
@@ -254,18 +322,21 @@ onMounted(loadTasks)
     <!-- Header -->
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="space-y-2">
-        <h1 data-testid="page-heading" class="text-2xl sm:text-3xl font-bold">
+        <h1 ref="heading" data-testid="page-heading" class="text-2xl sm:text-3xl font-bold">
           {{ t('duties.tasks.title') }}
         </h1>
         <p class="text-muted-foreground">{{ t('duties.tasks.subtitle') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <!-- Focus Mode Toggle -->
+        <!-- Focus Mode Toggle. On phones the choice is in the filter menu, in words.
+             Styled on `aria-pressed`: the tooltip around an item overwrites its `data-state`. -->
         <TooltipProvider v-if="filters.viewMode === 'list'">
           <ToggleGroup
             type="single"
             variant="outline"
             size="sm"
+            class="max-sm:hidden"
+            :aria-label="t('duties.tasks.filters.daysShown')"
             :model-value="filters.focusMode"
             @update:model-value="(v) => v && (filters.focusMode = v as typeof filters.focusMode)"
           >
@@ -273,6 +344,7 @@ onMounted(loadTasks)
               <TooltipTrigger as-child>
                 <ToggleGroupItem
                   value="today"
+                  class="aria-pressed:bg-primary/15 aria-pressed:text-primary"
                   data-testid="btn-focus-today"
                   :aria-label="t('duties.tasks.focusMode.today')"
                 >
@@ -287,6 +359,7 @@ onMounted(loadTasks)
               <TooltipTrigger as-child>
                 <ToggleGroupItem
                   value="first-available"
+                  class="aria-pressed:bg-primary/15 aria-pressed:text-primary"
                   data-testid="btn-focus-first-available"
                   :aria-label="t('duties.tasks.focusMode.firstAvailable')"
                 >
@@ -302,18 +375,18 @@ onMounted(loadTasks)
 
         <!-- View Toggle -->
         <Tabs v-model="filters.viewMode">
-          <TabsList>
+          <TabsList :aria-label="t('duties.tasks.views.label')">
             <TabsTrigger value="list" data-testid="btn-view-list">
               <List class="h-4 w-4" />
-              <span class="hidden sm:inline">{{ t('duties.tasks.views.list') }}</span>
+              <span class="sr-only sm:not-sr-only">{{ t('duties.tasks.views.list') }}</span>
             </TabsTrigger>
             <TabsTrigger value="box" data-testid="btn-view-cards">
               <Grid2x2 class="h-4 w-4" />
-              <span class="hidden sm:inline">{{ t('duties.tasks.views.box') }}</span>
+              <span class="sr-only sm:not-sr-only">{{ t('duties.tasks.views.box') }}</span>
             </TabsTrigger>
             <TabsTrigger value="calendar" data-testid="btn-view-calendar">
               <Calendar class="h-4 w-4" />
-              <span class="hidden sm:inline">{{ t('duties.tasks.views.calendar') }}</span>
+              <span class="sr-only sm:not-sr-only">{{ t('duties.tasks.views.calendar') }}</span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -350,56 +423,90 @@ onMounted(loadTasks)
     <StickyPageBar
       v-if="filters.viewMode !== 'calendar'"
       data-testid="task-board-filters"
-      class="flex flex-wrap items-center gap-4"
+      class="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2"
     >
-      <div class="relative flex-1">
-        <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div ref="searchField" class="relative min-w-40 flex-1">
+        <Search
+          class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
           v-model="filters.searchQuery"
           data-testid="input-search"
+          :aria-label="t('duties.tasks.search')"
           :placeholder="t('common.actions.search')"
-          class="pl-10"
+          class="px-10"
         />
+        <button
+          v-if="filters.searchQuery"
+          type="button"
+          class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          :aria-label="t('duties.tasks.clearSearch')"
+          data-testid="btn-clear-search"
+          @click="clearSearch"
+        >
+          <X class="size-4" />
+        </button>
       </div>
       <TaskFilterMenu />
+      <div v-if="listStaffing" class="flex basis-full">
+        <button
+          type="button"
+          class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-left text-sm font-medium text-primary outline-none hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:min-h-11"
+          data-testid="chip-staffing"
+          @click="clearStaffing"
+        >
+          {{
+            t(`duties.tasks.filters.staffing.${listStaffing.kind}`, { days: listStaffing.days })
+          }}
+          <X class="size-4 shrink-0" aria-hidden="true" />
+          <span class="sr-only">{{ t('duties.tasks.filters.remove') }}</span>
+        </button>
+      </div>
     </StickyPageBar>
 
-    <!-- Loading (only shown on initial load, not calendar refetches) -->
-    <div v-if="loading && feedItems.length === 0" class="py-12 text-center text-muted-foreground">
+    <!-- The calendar is there from the start: it says which dates to load. -->
+    <TaskCalendarView
+      v-if="filters.viewMode === 'calendar'"
+      :tasks="feedItems"
+      :events="events"
+      :loading="loading"
+      :calendar-view-mode="calViewMode"
+      :calendar-date="calDate"
+      @navigate="navigateToTask"
+      @navigate-event="navigateToEvent"
+      @update:date-range="handleCalendarDateRange"
+      @update:calendar-view-mode="calViewMode = $event"
+      @update:calendar-date="calDate = $event"
+    />
+
+    <!-- Loading (only shown on initial load, not when a filter loads again) -->
+    <div
+      v-else-if="loading && feedItems.length === 0"
+      class="py-12 text-center text-muted-foreground"
+    >
       {{ t('common.states.loading') }}
     </div>
 
-    <template v-else>
-      <TaskQuickView
-        v-if="filters.viewMode === 'list'"
-        :tasks="feedItems"
-        :focus-mode="filters.focusMode"
-        :hide-full-shifts="filters.hideFullShifts"
-        @navigate="navigateToTask"
-        @delete="handleDelete"
-        @click-shift="handleClickShift"
-        @team-joined="loadTasks"
-      />
-      <TaskListView
-        v-else-if="filters.viewMode === 'box'"
-        :tasks="feedItems"
-        @navigate="navigateToTask"
-        @delete="handleDelete"
-        @team-joined="loadTasks"
-      />
-      <TaskCalendarView
-        v-else
-        :tasks="feedItems"
-        :events="events"
-        :calendar-view-mode="calViewMode"
-        :calendar-date="calDate"
-        @navigate="navigateToTask"
-        @navigate-group="navigateToEvent"
-        @update:date-range="handleCalendarDateRange"
-        @update:calendar-view-mode="calViewMode = $event"
-        @update:calendar-date="calDate = $event"
-      />
-    </template>
+    <TasksEmptyState
+      v-else-if="shownTasks.length === 0"
+      :narrowed="filters.isNarrowed"
+      :search="filters.searchQuery"
+      :can-create="authStore.isManager"
+      @clear="clearAll"
+      @create="openCreateTask"
+    />
+
+    <TaskQuickView
+      v-else-if="filters.viewMode === 'list'"
+      :tasks="shownTasks"
+      :hide-full-shifts="filters.hideFullShifts"
+      :staffing="listStaffing"
+      @delete="handleDelete"
+      @click-shift="handleClickShift"
+      @team-joined="loadTasks"
+    />
+    <TaskListView v-else :tasks="shownTasks" @delete="handleDelete" @team-joined="loadTasks" />
 
     <!-- Shift Detail Dialog -->
     <ShiftDetailDialog
@@ -418,6 +525,7 @@ onMounted(loadTasks)
     <DeleteConfirmationDialog
       v-model:open="showDeleteDialog"
       v-model:reason="deleteReason"
+      :title="deleteTarget ? t('duties.tasks.deleteTitle', { name: deleteTarget.name }) : undefined"
       :message="t('duties.tasks.deleteConfirm')"
       @confirm="confirmDeleteTask"
     />

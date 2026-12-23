@@ -14,6 +14,7 @@ import {
   createTaskWithShifts,
   deleteEvent,
   futureDate,
+  setSelectedEvent,
   uniqueName,
 } from '../../helpers/api.js'
 import { pickDate } from '../../helpers/ui.js'
@@ -21,6 +22,7 @@ import { pickDate } from '../../helpers/ui.js'
 test.describe('Event time zone', () => {
   test('an event created with a chosen zone shows it again in the settings', async ({
     adminPage: page,
+    workerEvent,
   }) => {
     await page.goto('/app/events/create')
 
@@ -49,6 +51,8 @@ test.describe('Event time zone', () => {
     await expect(page.getByTestId('timezone-picker-value')).toHaveText('Asia/Tokyo')
 
     await deleteEvent(created.id).catch(() => {})
+    // Creating an event selects it.
+    await setSelectedEvent(page, workerEvent.id)
   })
 
   test('changing the zone says what happens before it is saved', async ({ adminPage: page }) => {

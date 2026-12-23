@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
 import { millisUntil } from '@/lib/server-time'
-import { requestTour } from '@/tour/offer'
+import { endTour, requestTour } from '@/tour/offer'
 
 /**
  * The strip that admits the whole app is make-believe.
@@ -147,6 +147,8 @@ function restartTour() {
 }
 
 async function exit() {
+  // A running tour lies over the question and takes the clicks from its buttons.
+  endTour()
   const confirmed = await dialogStore.confirm({
     title: t('sandbox.exit.title'),
     text: t('sandbox.exit.message'),

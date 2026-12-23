@@ -5,6 +5,12 @@ import { defineStore } from 'pinia'
 export type ViewMode = 'list' | 'box' | 'calendar'
 export type FocusMode = 'today' | 'first-available'
 
+/** Shifts of the next `days` days with nobody on them, or with places left beside someone. */
+export interface StaffingFilter {
+  kind: 'nobody' | 'short'
+  days: number
+}
+
 const STORAGE_KEY = 'wirksam:tasks:filters'
 
 interface PersistedFilters {
@@ -40,6 +46,11 @@ export const useTaskFiltersStore = defineStore('eventFilters', () => {
    * dashboard's "find a shift" link turned it on for good.
    */
   const hideFullShifts = ref(false)
+  /**
+   * The organiser's "17 shifts have nobody yet", from the dashboard. In the URL
+   * only, like `hideFullShifts`, and it applies to the list view.
+   */
+  const staffing = ref<StaffingFilter | null>(null)
   /** Leave out tasks reserved for a team the user is not in. Off by default. */
   const bookableOnly = ref(saved.bookableOnly ?? false)
   /** Custom start date for task filtering. null = today (default). */
@@ -69,17 +80,25 @@ export const useTaskFiltersStore = defineStore('eventFilters', () => {
   /** Whether a custom (non-default) date range is active. */
   const hasCustomDateRange = computed(() => dateFrom.value !== null || dateTo.value !== null)
 
-  /** Number of active content filters (excludes view/focus mode). */
+  /**
+   * Number of active content filters, for the filter button's badge. The search
+   * text is not one of them: it stands in its own field, not in the menu. Nor
+   * is a filter on single shifts outside the list, which is all that shows them.
+   */
   const activeFilterCount = computed(() => {
+    const isList = viewMode.value === 'list'
     let count = 0
     if (myBookingsOnly.value) count++
-    if (hideFullShifts.value) count++
+    if (isList && hideFullShifts.value) count++
     if (bookableOnly.value) count++
     if (hasCustomDateRange.value) count++
-    if (searchQuery.value.trim()) count++
     if (locationId.value) count++
+    if (isList && staffing.value) count++
     return count
   })
+
+  /** Something narrows the feed, so an empty one may only look empty. */
+  const isNarrowed = computed(() => activeFilterCount.value > 0 || !!searchQuery.value.trim())
 
   function resetFilters() {
     searchQuery.value = ''
@@ -89,6 +108,7 @@ export const useTaskFiltersStore = defineStore('eventFilters', () => {
     dateFrom.value = null
     dateTo.value = null
     locationId.value = null
+    staffing.value = null
   }
 
   /**
@@ -112,12 +132,14 @@ export const useTaskFiltersStore = defineStore('eventFilters', () => {
     focusMode,
     myBookingsOnly,
     hideFullShifts,
+    staffing,
     bookableOnly,
     dateFrom,
     dateTo,
     locationId,
     hasCustomDateRange,
     activeFilterCount,
+    isNarrowed,
     resetFilters,
     setLocationEvent,
     clearDateRange,

@@ -1,4 +1,10 @@
 {
+    "calendar": {
+        "month": "Month",
+        "nextMonth": "Next month",
+        "previousMonth": "Previous month",
+        "year": "Year"
+    },
     "dateRangePicker": {
         "clear": "Clear date range"
     },

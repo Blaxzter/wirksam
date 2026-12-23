@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { ClipboardCheck, Crown, EllipsisVertical, TriangleAlert, UserMinus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -38,6 +38,8 @@ import type {
   TeamCheckRead,
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusIsLost } from '@/lib/focus'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * A team's members, for its leads and the event admins: add someone from the
@@ -132,7 +134,28 @@ watch(
   () => void load(),
 )
 
-async function act(userId: string, run: () => Promise<unknown>, message: string) {
+const membersHeading = useTemplateRef<HTMLElement>('membersHeading')
+
+/** The search field, ready for the next person. */
+function focusSearch() {
+  if (focusIsLost()) document.getElementById(`team-add-person-${props.team.id}`)?.focus()
+}
+
+/** The menu button of someone's row, or the list's heading once the row is gone. */
+function focusRow(userId: string) {
+  if (!focusIsLost()) return
+  const button = document.getElementById(`team-member-actions-${userId}`)
+  if (button) button.focus()
+  else focusHeading(membersHeading.value)
+}
+
+/** `refocus`: the field or button pressed was disabled meanwhile, which drops its focus. */
+async function act(
+  userId: string,
+  run: () => Promise<unknown>,
+  message: string,
+  refocus: (userId: string) => void,
+) {
   busyUserId.value = userId
   try {
     await run()
@@ -144,6 +167,8 @@ async function act(userId: string, run: () => Promise<unknown>, message: string)
   } finally {
     busyUserId.value = null
   }
+  await nextTick()
+  refocus(userId)
 }
 
 function personOf(member: EventMemberRead): ReviewPerson {
@@ -181,6 +206,9 @@ async function pick(member: EventMemberRead) {
     } finally {
       busyUserId.value = null
     }
+    // The dialog gives focus back to whatever has it now.
+    await nextTick()
+    focusSearch()
     reviewMode.value = 'add'
     reviewPerson.value = personOf(member)
     reviewRow.value = null
@@ -191,6 +219,7 @@ async function pick(member: EventMemberRead) {
     member.user_id,
     () => post({ url: base.value, body: { user_id: member.user_id, role: 'member' } }),
     t('teams.roster.added', { name: personOf(member).name }),
+    focusSearch,
   )
 }
 
@@ -208,6 +237,7 @@ function toggleLead(row: EventTeamMemberRead) {
     row.user_id,
     () => patch({ url: `${base.value}/${row.user_id}`, body: { role } }),
     t('teams.roster.roleChanged'),
+    focusRow,
   )
 }
 
@@ -222,6 +252,7 @@ async function remove(row: EventTeamMemberRead) {
     row.user_id,
     () => del({ url: `${base.value}/${row.user_id}` }),
     t('teams.roster.removed'),
+    focusRow,
   )
 }
 
@@ -276,7 +307,7 @@ function onReviewed() {
     />
 
     <div class="space-y-2">
-      <h3 class="text-sm font-semibold">
+      <h3 ref="membersHeading" class="text-sm font-semibold">
         {{ t('teams.roster.membersTitle') }}
         <span v-if="approved.length" class="text-muted-foreground font-normal">
           · {{ approved.length }}
@@ -342,6 +373,7 @@ function onReviewed() {
           <DropdownMenu v-if="hasActions(row)">
             <DropdownMenuTrigger as-child>
               <Button
+                :id="`team-member-actions-${row.user_id}`"
                 variant="ghost"
                 size="icon"
                 class="size-8 shrink-0"

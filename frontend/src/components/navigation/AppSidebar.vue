@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 
 import {
   BarChart3,
@@ -22,6 +22,7 @@ import {
   Users,
   UsersRound,
 } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -36,7 +37,6 @@ import { useChangelogStatus } from '@/composables/useChangelogStatus'
 import type { SidebarProps } from '@/components/ui/sidebar'
 import {
   Sidebar,
-  SidebarContent,
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
@@ -54,6 +54,7 @@ import NavUser from '@/components/navigation/NavUser.vue'
 import SidebarBrand from '@/components/navigation/SidebarBrand.vue'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
+import { shiftHeadline } from '@/lib/dashboard'
 import { canUseSharedLists } from '@/lib/shared-lists'
 
 interface AppSidebarProps extends SidebarProps {
@@ -90,6 +91,39 @@ const { hasNewVersions } = useChangelogStatus()
 onMounted(() => {
   sidebarStore.fetch()
 })
+
+/**
+ * The task and booking lists start folded out, except for whoever runs an
+ * event on a short screen: there the two of them pushed Teams, the map and the
+ * management pages out of the menu's visible part.
+ */
+const tallScreen = useMediaQuery('(min-height: 1000px)')
+const listsStartOpen = computed(() => !authStore.isManager || tallScreen.value)
+
+/**
+ * Bring the entry of the page you are on into view, once the menu knows it.
+ * By `scrollTop`, not `scrollIntoView()`: that also moves the point the next
+ * Tab starts from, and the keyboard would begin every page mid-menu, past the
+ * skip link.
+ */
+const menu = useTemplateRef<HTMLElement>('menu')
+const EDGE = 32
+watch(
+  [() => route.fullPath, () => sidebarStore.loaded],
+  async () => {
+    await nextTick()
+    const entries = menu.value?.querySelectorAll('[data-active="true"]')
+    const current = entries?.[entries.length - 1]
+    if (!menu.value || !current) return
+    const frame = menu.value.getBoundingClientRect()
+    const box = current.getBoundingClientRect()
+    if (box.top < frame.top + EDGE) menu.value.scrollTop += box.top - frame.top - EDGE
+    else if (box.bottom > frame.bottom - EDGE) {
+      menu.value.scrollTop += box.bottom - frame.bottom + EDGE
+    }
+  },
+  { immediate: true },
+)
 
 useAdminBadgeAutoRefresh()
 
@@ -227,7 +261,9 @@ const navMain = computed(() => {
   }))
 
   const bookingItems: NavSubItem[] = sidebarStore.bookings.map((b) => ({
-    title: b.slot_title,
+    // The date stands beside it, and a generated title ends in the shift's
+    // times, which cut off the part that tells one booking from another.
+    title: shiftHeadline(b.slot_title, '').headline,
     routeName: 'booking-detail',
     routeParams: { bookingId: b.id },
     badge: {
@@ -242,7 +278,7 @@ const navMain = computed(() => {
       titleKey: 'navigation.sidebar.items.tasks.label',
       icon: CalendarDays,
       routeName: 'tasks',
-      isActive: eventItems.length > 0,
+      isActive: listsStartOpen.value,
       items: eventItems,
     },
     {
@@ -250,7 +286,7 @@ const navMain = computed(() => {
       titleKey: 'navigation.sidebar.items.myBookings.label',
       icon: BookCheck,
       routeName: 'my-bookings',
-      isActive: bookingItems.length > 0,
+      isActive: listsStartOpen.value,
       items: bookingItems,
     },
     ...(showVouchers.value
@@ -316,18 +352,32 @@ const joinRequestCount = computed(() => authStore.selectedEvent?.pending_request
 /**
  * The selected event's settings, for whoever runs it: the entry opens the
  * page and folds out to its tabs, so no detour through "Manage events" or the
- * task list. The links carry no event id and follow the selected event. The
- * tabs are the ones `EventSettingsView` shows an event admin.
+ * task list. The links carry no event id and follow the selected event, except
+ * while the open settings name one in their address (from the list of events):
+ * there they stay with it. Without another event's id a click on People would
+ * quietly change the wrong event, and without the selected one's the page would
+ * ask about unsaved changes as if you were leaving it. The tabs are the ones
+ * `EventSettingsView` shows an event admin.
  */
+const openEventId = computed(() => {
+  if (route.name !== 'event-settings') return null
+  const id = route.params.eventId
+  return typeof id === 'string' && id ? id : null
+})
 const eventSettingsItem = computed<NavItem | null>(() => {
   const event = authStore.selectedEvent
   if (!event || !authStore.canManageEvent(event.id)) return null
-  const waiting = joinRequestCount.value
+  const openId = openEventId.value
+  const routeParams = openId ? { eventId: openId } : undefined
+  const isOther = !!openId && openId !== event.id
+  // The count, and whether there are vouchers, is only known of the selected event.
+  const waiting = isOther ? 0 : joinRequestCount.value
   const waitingLabel = t('teams.nav.waiting', { count: waiting }, waiting)
   const tab = (titleKey: string, name?: string, badge?: NavSubItem['badge']): NavSubItem => ({
     title: titleKey,
     titleKey,
     routeName: 'event-settings',
+    routeParams,
     // `undefined` is Details, the tab the page opens on without a query.
     routeQuery: { tab: name },
     badge,
@@ -337,6 +387,7 @@ const eventSettingsItem = computed<NavItem | null>(() => {
     titleKey: 'navigation.sidebar.items.eventSettings.label',
     icon: CalendarCog,
     routeName: 'event-settings',
+    routeParams,
     isActive: route.name === 'event-settings',
     badge: waiting,
     badgeLabel: waitingLabel,
@@ -349,7 +400,7 @@ const eventSettingsItem = computed<NavItem | null>(() => {
           ? { text: String(waiting), label: waitingLabel, variant: 'default' }
           : undefined,
       ),
-      ...(showVouchers.value ? [tab('vouchers.eventSettings.tab', 'vouchers')] : []),
+      ...(showVouchers.value && !isOther ? [tab('vouchers.eventSettings.tab', 'vouchers')] : []),
       tab('locations.settings.tab', 'locations'),
       tab('mapEditor.settings.tab', 'map'),
     ],
@@ -427,128 +478,155 @@ const navAdmin = computed(() => {
     :collapsible="props.collapsible"
     :class="props.class"
   >
-    <SidebarHeader>
-      <SidebarBrand :collapsed="state === 'collapsed'" :event="authStore.selectedEvent" />
-      <EventSwitcherMenu v-if="showEventSwitcher">
-        <template #default="{ open }">
-          <button
-            type="button"
-            data-testid="sidebar-event-switcher"
-            class="group flex items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :class="[
-              state === 'collapsed' ? 'justify-center px-0 py-2' : '',
-              open ? 'bg-accent' : '',
-            ]"
-            :aria-label="state === 'collapsed' ? switcherLabel : undefined"
-          >
-            <!-- The popover owns the button as its trigger, so the hint sits on
+    <!-- One landmark around all of it, so a screen reader can jump to the menu. -->
+    <nav class="flex min-h-0 flex-1 flex-col" :aria-label="t('navigation.sidebar.label')">
+      <SidebarHeader>
+        <SidebarBrand :collapsed="state === 'collapsed'" :event="authStore.selectedEvent" />
+        <EventSwitcherMenu v-if="showEventSwitcher">
+          <template #default="{ open }">
+            <button
+              type="button"
+              data-testid="sidebar-event-switcher"
+              class="group flex items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              :class="[
+                state === 'collapsed' ? 'justify-center px-0 py-2' : '',
+                open ? 'bg-accent' : '',
+              ]"
+              :aria-label="state === 'collapsed' ? switcherLabel : undefined"
+            >
+              <!-- The popover owns the button as its trigger, so the hint sits on
                  the icon, which is all the collapsed button shows. -->
-            <HintTooltip v-if="state === 'collapsed'" :label="switcherLabel" side="right">
-              <span class="flex w-full justify-center">
-                <EventLogo
-                  v-if="authStore.selectedEvent"
-                  :event="authStore.selectedEvent"
-                  size="xs"
-                />
-                <CalendarRange v-else class="size-4 shrink-0 text-muted-foreground" />
-              </span>
-            </HintTooltip>
-            <EventLogo
-              v-else-if="authStore.selectedEvent"
-              :event="authStore.selectedEvent"
-              size="xs"
-            />
-            <CalendarRange v-else class="size-4 shrink-0 text-muted-foreground" />
-            <div v-if="state !== 'collapsed'" class="min-w-0 flex-1">
-              <p class="truncate font-medium leading-tight">
-                {{ selectedEventName || t('navigation.sidebar.eventSwitcher.empty') }}
-              </p>
-              <p class="text-xs text-muted-foreground leading-tight">
-                {{ t('navigation.sidebar.eventSwitcher.hint') }}
-              </p>
-            </div>
-            <ChevronsUpDown
-              v-if="state !== 'collapsed'"
-              class="size-3.5 shrink-0 text-muted-foreground"
-            />
-          </button>
-        </template>
-      </EventSwitcherMenu>
-    </SidebarHeader>
-    <SidebarContent>
-      <!-- Home link above the Platform section -->
-      <SidebarMenu class="px-2 pt-1">
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            :tooltip="t('navigation.sidebar.items.home.label')"
-            :is-active="route.name === 'home'"
-            as-child
-          >
-            <RouterLink :to="{ name: 'home' }" data-testid="sidebar-link-home">
-              <House />
-              <span>{{ t('navigation.sidebar.items.home.label') }}</span>
-              <span
-                v-if="route.name === 'home'"
-                class="ml-auto size-1.5 rounded-full bg-foreground"
+              <HintTooltip v-if="state === 'collapsed'" :label="switcherLabel" side="right">
+                <span class="flex w-full justify-center">
+                  <EventLogo
+                    v-if="authStore.selectedEvent"
+                    :event="authStore.selectedEvent"
+                    size="xs"
+                  />
+                  <CalendarRange v-else class="size-4 shrink-0 text-muted-foreground" />
+                </span>
+              </HintTooltip>
+              <EventLogo
+                v-else-if="authStore.selectedEvent"
+                :event="authStore.selectedEvent"
+                size="xs"
               />
-            </RouterLink>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            :tooltip="t('notifications.inboxTitle')"
-            :is-active="route.name === 'notifications'"
-            as-child
-          >
-            <RouterLink :to="{ name: 'notifications' }" data-testid="sidebar-link-notifications">
-              <Bell />
-              <span>{{ t('notifications.inboxTitle') }}</span>
-              <span
-                v-if="notificationStore.hasUnread"
-                class="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-bold text-white"
-              >
-                {{ notificationDisplayCount }}
-              </span>
-              <span
-                v-else-if="route.name === 'notifications'"
-                class="ml-auto size-1.5 rounded-full bg-foreground"
+              <CalendarRange v-else class="size-4 shrink-0 text-muted-foreground" />
+              <div v-if="state !== 'collapsed'" class="min-w-0 flex-1">
+                <p class="truncate font-medium leading-tight">
+                  {{ selectedEventName || t('navigation.sidebar.eventSwitcher.empty') }}
+                </p>
+                <p class="text-xs text-muted-foreground leading-tight">
+                  {{ t('navigation.sidebar.eventSwitcher.hint') }}
+                </p>
+              </div>
+              <ChevronsUpDown
+                v-if="state !== 'collapsed'"
+                class="size-3.5 shrink-0 text-muted-foreground"
               />
-            </RouterLink>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-      <NavMain :items="navMain" :open="props.open" />
-    </SidebarContent>
-    <NavMain
-      v-if="navManager.length > 0"
-      :items="navManager"
-      :open="props.open"
-      group-label-key="navigation.sidebar.items.management.label"
-      class="shrink-0 px-2 pb-2"
-    />
-    <NavMain
-      v-if="navAdmin.length > 0"
-      :items="navAdmin"
-      :open="props.open"
-      group-label-key="admin.sidebar.section"
-      class="shrink-0 px-2 pb-2"
-    />
-    <SidebarFooter class="flex flex-col gap-1 p-2 pb-1">
-      <NavUser />
-      <RouterLink
-        :to="{ name: 'changelog' }"
-        data-testid="sidebar-version-link"
-        class="inline-flex items-center justify-center gap-1 w-full text-[10px] text-muted-foreground hover:text-foreground transition-colors pb-1 group-data-[collapsible=icon]:hidden"
+            </button>
+          </template>
+        </EventSwitcherMenu>
+      </SidebarHeader>
+      <!--
+      One scroller for every group. Not `SidebarContent`: its scroll area is a
+      tab stop without a name and draws its bar only under the mouse, so what
+      lay below the edge looked as if it did not exist.
+    -->
+      <div
+        ref="menu"
+        data-slot="sidebar-content"
+        data-sidebar="content"
+        class="flex min-h-0 flex-1 scroll-py-8 flex-col gap-2 overflow-x-hidden overflow-y-auto [scrollbar-width:thin] group-data-[collapsible=icon]:scrollbar-none"
       >
-        <span>WirkSam {{ appVersion }}</span>
-        <span v-if="hasNewVersions" class="size-1.5 rounded-full bg-primary" />
-      </RouterLink>
-    </SidebarFooter>
-    <!--
+        <!-- Home link above the Platform section -->
+        <SidebarMenu class="px-2 pt-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              :tooltip="t('navigation.sidebar.items.home.label')"
+              :is-active="route.name === 'home'"
+              as-child
+            >
+              <RouterLink :to="{ name: 'home' }" data-testid="sidebar-link-home">
+                <House />
+                <span>{{ t('navigation.sidebar.items.home.label') }}</span>
+                <span
+                  v-if="route.name === 'home'"
+                  class="ml-auto size-1.5 rounded-full bg-foreground"
+                />
+              </RouterLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              :tooltip="t('notifications.inboxTitle')"
+              :is-active="route.name === 'notifications'"
+              as-child
+            >
+              <RouterLink :to="{ name: 'notifications' }" data-testid="sidebar-link-notifications">
+                <Bell />
+                <span>{{ t('notifications.inboxTitle') }}</span>
+                <span
+                  v-if="notificationStore.hasUnread"
+                  class="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-bold text-white"
+                >
+                  {{ notificationDisplayCount }}
+                </span>
+                <span
+                  v-else-if="route.name === 'notifications'"
+                  class="ml-auto size-1.5 rounded-full bg-foreground"
+                />
+              </RouterLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <NavMain
+          :items="navMain"
+          :open="props.open"
+          :group-label="selectedEventName"
+          class="shrink-0"
+        />
+        <!-- At the foot of the menu while there is room to spare. -->
+        <div class="mt-auto">
+          <NavMain
+            v-if="navManager.length > 0"
+            :items="navManager"
+            :open="props.open"
+            group-label-key="navigation.sidebar.items.management.label"
+            class="shrink-0 px-2 pb-2"
+          />
+          <NavMain
+            v-if="navAdmin.length > 0"
+            :items="navAdmin"
+            :open="props.open"
+            group-label-key="admin.sidebar.section"
+            class="shrink-0 px-2 pb-2"
+          />
+        </div>
+        <!-- Fades the menu out at the lower edge while more of it follows; at its
+           end this is only empty space under the last entry. -->
+        <div
+          aria-hidden="true"
+          class="pointer-events-none sticky bottom-0 z-10 h-6 shrink-0 bg-linear-to-t from-sidebar to-transparent"
+        />
+      </div>
+      <SidebarFooter class="flex flex-col gap-1 p-2 pb-1">
+        <NavUser />
+        <RouterLink
+          :to="{ name: 'changelog' }"
+          data-testid="sidebar-version-link"
+          class="inline-flex items-center justify-center gap-1 w-full text-[10px] text-muted-foreground hover:text-foreground transition-colors pb-1 group-data-[collapsible=icon]:hidden"
+        >
+          <span>WirkSam {{ appVersion }}</span>
+          <span v-if="hasNewVersions" class="size-1.5 rounded-full bg-primary" />
+        </RouterLink>
+      </SidebarFooter>
+      <!--
       No native `title` (shadcn ships an English one): the resize cursor is the
       hint here, and a tooltip anchored to a full-height strip would float
       mid-screen over the menu. The header's toggle carries the tooltip.
     -->
-    <SidebarRail title="" :aria-label="t('navigation.sidebar.toggle')" />
+      <SidebarRail title="" :aria-label="t('navigation.sidebar.toggle')" />
+    </nav>
   </Sidebar>
 </template>

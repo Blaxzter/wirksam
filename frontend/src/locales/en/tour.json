@@ -59,7 +59,7 @@
             "title": "Everything you said yes to"
         },
         "myHours": {
-            "body": "wirksam adds up the time you've given to this event, and how much is still ahead of you. Open the breakdown to see which shifts the hours came from.",
+            "body": "WirkSam adds up the time you've given to this event, and how much is still ahead of you. Open the breakdown to see which shifts the hours came from.",
             "next": "Open my availability",
             "title": "Your hours"
         },
@@ -123,7 +123,7 @@
             "title": "Take it with you"
         },
         "finish": {
-            "body": "Describe a job once, let wirksam split it into shifts, keep an eye on the ones short of people, and check afterwards how it went. Everything you've seen works the same way in a real event, and the person who asked to join may still be waiting. Feel free to look around; the demo is yours until the timer runs out.",
+            "body": "Describe a job once, let WirkSam split it into shifts, keep an eye on the ones short of people, and check afterwards how it went. Everything you've seen works the same way in a real event, and the person who asked to join may still be waiting. Feel free to look around; the demo is yours until the timer runs out.",
             "title": "That is the whole loop"
         },
         "formIntro": {
@@ -172,7 +172,7 @@
             "title": "Make it real"
         },
         "shiftLength": {
-            "body": "How long one shift lasts. wirksam cuts the window above into shifts of this length, on every day you picked, so you don't type forty rows by hand. Change it and watch the count in the preview change.",
+            "body": "How long one shift lasts. WirkSam cuts the window above into shifts of this length, on every day you picked, so you don't type forty rows by hand. Change it and watch the count in the preview change.",
             "title": "This is where shifts come from"
         },
         "shiftPreview": {

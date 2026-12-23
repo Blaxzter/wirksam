@@ -930,6 +930,26 @@ function placePins({
       blocking.reduce((sum, { edges, weight }) => sum + (covers(spot, edges) ? weight : 0), 0) +
       placed.filter(([x, y]) => Math.hypot(spot[0] - x, spot[1] - y) < radius * 2 + 2).length * 10
     const free = spots.find((spot) => onScreen(spot) && cost(spot) === 0)
+
+    // Options under each other stand closer than a number is tall. With no free
+    // spot for the second, both numbers go left of their option, moved apart by
+    // half of what is missing each.
+    const above = parts[index - 1]
+    if (!free && above && pins[index - 1] && Math.abs(above[0] - left) < 4) {
+      const x = left - gap - radius
+      const lineAbove = above[1] + Math.min((above[3] - above[1]) / 2, radius)
+      const apart = (radius * 2 + 2 - (line - lineAbove)) / 2
+      const pair: [number, number][] = [
+        [x, lineAbove - apart],
+        [x, line + apart],
+      ]
+      if (line > lineAbove && apart > 0 && pair.every(onScreen)) {
+        pins[index - 1] = pair[0]!
+        pins.push(pair[1]!)
+        continue
+      }
+    }
+
     pins.push(
       free ??
         spots

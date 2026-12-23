@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useColorMode } from '@vueuse/core'
 import { Monitor, Moon, Palette as PaletteIcon, Sun } from '@lucide/vue'
-import { toast } from 'vue-sonner'
+import { useColorMode } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -66,7 +66,7 @@ const previewMode = computed<'light' | 'dark'>(() => {
 <template>
   <Card>
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <PaletteIcon class="h-5 w-5" />
         {{ t('user.settings.appearance.title') }}
       </CardTitle>

@@ -68,6 +68,7 @@ const dirty = computed(
     manual.value !== savedManual.value ||
     managersEditShifts.value !== savedManagersEditShifts.value,
 )
+defineExpose({ dirty })
 
 /** The radio group's model is a plain string; only our two values come back. */
 function setManual(value: unknown) {
@@ -115,9 +116,9 @@ async function save() {
 </script>
 
 <template>
-  <Card class="rounded-[20px] sm:rounded-[22px]" data-testid="section-event-voucher-rules">
+  <Card data-testid="section-event-voucher-rules">
     <CardHeader>
-      <CardTitle class="text-[17px] leading-snug font-bold sm:text-lg">
+      <CardTitle as="h2">
         {{ t('vouchers.eventSettings.title') }}
       </CardTitle>
       <CardDescription class="max-sm:hidden">
@@ -232,8 +233,8 @@ async function save() {
           {{ t('vouchers.admin.afterEventHint') }}
         </p>
         <Button
-          class="h-11 rounded-xl px-5 font-bold max-sm:h-12 max-sm:w-full"
-          :disabled="!dirty || saving"
+          class="ml-auto aria-disabled:opacity-50"
+          :aria-disabled="!dirty || saving || undefined"
           data-testid="btn-save-voucher-rules"
           @click="save"
         >

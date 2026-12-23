@@ -5,7 +5,7 @@ import { Filter, RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { useAuthStore } from '@/stores/auth'
-import { useTaskFiltersStore } from '@/stores/eventFilters'
+import { type FocusMode, useTaskFiltersStore } from '@/stores/eventFilters'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useLocations } from '@/composables/useLocations'
@@ -15,6 +15,7 @@ import Button from '@/components/ui/button/Button.vue'
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -38,7 +39,13 @@ const locationValue = computed({
   set: (v: string) => (filters.locationId = v === ALL_LOCATIONS ? null : v),
 })
 
-const showHideFullShifts = computed(() => filters.viewMode === 'list')
+/** What only the list view has: single shifts, and a day its strips start on. */
+const isList = computed(() => filters.viewMode === 'list')
+
+const FOCUS_OPTIONS: { value: FocusMode; label: string }[] = [
+  { value: 'today', label: 'duties.tasks.focusMode.today' },
+  { value: 'first-available', label: 'duties.tasks.focusMode.firstAvailable' },
+]
 
 // Fetch active dates for the visible month in the date picker
 const markedDays = ref<Set<string>>(new Set())
@@ -71,22 +78,27 @@ async function handleVisibleMonth(range: { from: string; to: string }) {
     <!-- Filter menu popover -->
     <Popover>
       <PopoverTrigger as-child>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" class="max-sm:h-9" data-testid="btn-task-filters">
           <Filter class="h-4 w-4" />
-          <span class="hidden sm:inline">{{ t('duties.tasks.filters.title') }}</span>
+          <span class="sr-only sm:not-sr-only">{{ t('duties.tasks.filters.title') }}</span>
           <Badge
             v-if="filters.activeFilterCount > 0"
             variant="secondary"
-            class="ml-1 shrink-0 px-1.5 py-0 text-[10px] leading-4"
+            class="ml-1 shrink-0 px-1.5 py-0 text-[11px] leading-4"
           >
             {{ filters.activeFilterCount }}
           </Badge>
         </Button>
       </PopoverTrigger>
-      <PopoverContent class="w-72" align="end">
+      <PopoverContent
+        class="w-72"
+        align="end"
+        :collision-padding="8"
+        :aria-label="t('duties.tasks.filters.title')"
+      >
         <div class="space-y-4">
           <div class="flex items-center justify-between">
-            <h4 class="text-sm font-medium">{{ t('duties.tasks.filters.title') }}</h4>
+            <h2 class="text-sm font-medium">{{ t('duties.tasks.filters.title') }}</h2>
             <Button
               v-if="filters.activeFilterCount > 0"
               variant="ghost"
@@ -100,6 +112,36 @@ async function handleVisibleMonth(range: { from: string; to: string }) {
           </div>
 
           <Separator />
+
+          <!-- Two icons in the page header from `sm` up; here there is room for words. -->
+          <template v-if="isList">
+            <RadioGroup
+              v-model="filters.focusMode"
+              class="gap-0 sm:hidden"
+              :aria-label="t('duties.tasks.filters.daysShown')"
+            >
+              <div
+                class="mb-1 text-xs font-medium text-muted-foreground"
+                aria-hidden="true"
+              >
+                {{ t('duties.tasks.filters.daysShown') }}
+              </div>
+              <div
+                v-for="option in FOCUS_OPTIONS"
+                :key="option.value"
+                class="flex min-h-11 items-center gap-2.5"
+              >
+                <RadioGroupItem :id="`focus-${option.value}`" :value="option.value" />
+                <Label
+                  :for="`focus-${option.value}`"
+                  class="flex-1 cursor-pointer self-stretch text-sm font-normal"
+                >
+                  {{ t(option.label) }}
+                </Label>
+              </div>
+            </RadioGroup>
+            <Separator class="sm:hidden" />
+          </template>
 
           <div class="space-y-3">
             <!-- My Bookings Only -->
@@ -115,7 +157,7 @@ async function handleVisibleMonth(range: { from: string; to: string }) {
             </div>
 
             <!-- Hide Fully Booked (list view only) -->
-            <div v-if="showHideFullShifts" class="flex items-center justify-between">
+            <div v-if="isList" class="flex items-center justify-between">
               <Label for="filter-hide-full" class="text-sm font-normal cursor-pointer">
                 {{ t('duties.tasks.hideFullShifts') }}
               </Label>

@@ -11,6 +11,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import { useReportNumbers } from '@/components/admin/reporting/useReportNumbers'
+
 import type { TopVolunteer } from '@/client/types.gen'
 
 defineProps<{
@@ -18,12 +20,13 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+const { formatCount } = useReportNumbers()
 </script>
 
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('admin.reporting.topVolunteers.title') }}</CardTitle>
+      <CardTitle as="h2">{{ t('admin.reporting.topVolunteers.title') }}</CardTitle>
       <CardDescription>{{ t('admin.reporting.topVolunteers.description') }}</CardDescription>
     </CardHeader>
     <CardContent>
@@ -46,7 +49,7 @@ const { t } = useI18n()
               </div>
             </TableCell>
             <TableCell class="text-right tabular-nums font-medium">
-              {{ vol.booking_count }}
+              {{ formatCount(vol.booking_count) }}
             </TableCell>
           </TableRow>
         </TableBody>

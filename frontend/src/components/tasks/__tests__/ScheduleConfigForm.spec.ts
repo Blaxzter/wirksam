@@ -19,7 +19,11 @@ vi.mock('@/composables/useFormatters', () => ({
 
 const stub = { template: '<div />' }
 
-function mountForm(event: [string, string] | null, task: [string, string]) {
+function mountForm(
+  event: [string, string] | null,
+  task: [string, string],
+  props: Record<string, unknown> = {},
+) {
   return mount(ScheduleConfigForm, {
     props: {
       hasRemainder: false,
@@ -32,6 +36,7 @@ function mountForm(event: [string, string] | null, task: [string, string]) {
       peoplePerShift: 1,
       remainderMode: 'drop',
       overrides: [],
+      ...props,
     },
     global: {
       plugins: [i18n],
@@ -73,5 +78,35 @@ describe('ScheduleConfigForm, outside the event window', () => {
   it('names the window in the hint', () => {
     const w = mountForm(['18:00:00', '02:00:00'], ['12:00', '14:00'])
     expect(w.text()).toContain('18:00–02:00')
+  })
+})
+
+describe('ScheduleConfigForm, what the server would refuse', () => {
+  const has = (w: ReturnType<typeof mountForm>, id: string) =>
+    w.find(`[data-testid="${id}"]`).exists()
+
+  it('asks for at least one person per shift', () => {
+    const day: [string, string] = ['10:00', '18:00']
+    expect(has(mountForm(null, day), 'people-per-shift-error')).toBe(false)
+    const w = mountForm(null, day, { peoplePerShift: '' })
+    expect(has(w, 'people-per-shift-error')).toBe(true)
+    const input = w.find('input[type="number"]')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(w.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+  })
+
+  it('says when the shift is longer than the day', () => {
+    expect(has(mountForm(null, ['10:00', '11:00']), 'task-no-shift-fits')).toBe(true)
+    expect(has(mountForm(null, ['10:00', '12:00']), 'task-no-shift-fits')).toBe(false)
+  })
+
+  it('says when an exception ends before it starts', () => {
+    const at = (startTime: string, endTime: string) => ({
+      overrides: [{ date: '2026-07-18', startTime, endTime }],
+      showOverrides: true,
+    })
+    const text = 'The end has to be after the start.'
+    expect(mountForm(null, ['10:00', '18:00'], at('14:00', '12:00')).text()).toContain(text)
+    expect(mountForm(null, ['10:00', '18:00'], at('12:00', '14:00')).text()).not.toContain(text)
   })
 })

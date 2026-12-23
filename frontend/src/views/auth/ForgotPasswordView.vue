@@ -9,7 +9,7 @@
  * into a membership oracle — type an address, learn whether that person uses
  * the service.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { KeyRoundIcon, LoaderIcon, MailCheckIcon } from '@lucide/vue'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -17,6 +17,7 @@ import { useForm } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 
 import AuthShell from '@/components/auth/AuthShell.vue'
+import { refocusSubmit } from '@/components/auth/form-focus'
 import { Button } from '@/components/ui/button'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -32,6 +33,7 @@ const busy = ref(false)
 /** The address the confirmation is about — never a claim that it was found. */
 const submittedEmail = ref<string | null>(null)
 const formRef = ref<HTMLFormElement | null>(null)
+const shellRef = ref<InstanceType<typeof AuthShell> | null>(null)
 /** The server's refusal of the last attempt, shown above the submit button. */
 const submitError = ref<string | null>(null)
 
@@ -82,11 +84,15 @@ const onSubmit = handleSubmit(
         throwOnError: true,
       })
       submittedEmail.value = formValues.email
+      // The form is gone, and the button that had focus with it.
+      await nextTick()
+      shellRef.value?.focusTitle()
     } catch (error) {
       // Reached by a rate limit or an outage — never by "no such address".
       submitError.value = toastApiError(error).message
     } finally {
       busy.value = false
+      void refocusSubmit(formRef.value)
     }
   },
   ({ errors: invalid }) => {
@@ -94,14 +100,17 @@ const onSubmit = handleSubmit(
   },
 )
 
-function startOver() {
+async function startOver() {
   submittedEmail.value = null
   resetForm()
+  await nextTick()
+  formRef.value?.querySelector<HTMLElement>('[name="email"]')?.focus()
 }
 </script>
 
 <template>
   <AuthShell
+    ref="shellRef"
     hero="forgotPassword"
     :icon="submittedEmail ? MailCheckIcon : KeyRoundIcon"
     :title="submittedEmail ? t('auth.forgotPassword.sent.title') : t('auth.forgotPassword.title')"
@@ -137,6 +146,7 @@ function startOver() {
       <form
         ref="formRef"
         class="space-y-4"
+        novalidate
         data-testid="forgot-password-form"
         @submit="onSubmit"
       >

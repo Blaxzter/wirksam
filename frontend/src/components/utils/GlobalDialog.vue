@@ -1,5 +1,10 @@
 <template>
-  <ResponsiveDialog v-model:open="dialogStore.dialog.isOpen">
+  <!-- The X, Escape and a tap outside answer the question with "no". Closing the
+       dialog without telling the store would leave the caller waiting for ever. -->
+  <ResponsiveDialog
+    :open="dialogStore.dialog.isOpen"
+    @update:open="(open) => !open && dialogStore.close()"
+  >
     <ResponsiveDialogContent
       dialog-class="sm:max-w-md"
       priority
@@ -15,16 +20,14 @@
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
 
-      <ResponsiveDialogFooter class="sm:justify-start">
+      <ResponsiveDialogFooter>
         <template v-if="dialogStore.dialog.type === 'confirm'">
           <Button
             v-if="dialogStore.dialog.onCancel"
             variant="outline"
             data-testid="btn-dialog-cancel"
             @click="handleCancel"
-            class="flex items-center gap-2"
           >
-            <component :is="cancelIcon" v-if="cancelIcon" class="h-4 w-4" />
             {{ cancelText }}
           </Button>
           <Button
@@ -32,9 +35,7 @@
             :variant="dialogStore.dialog.variant"
             data-testid="btn-dialog-confirm"
             @click="handleConfirm"
-            class="flex items-center gap-2"
           >
-            <component :is="confirmIcon" v-if="confirmIcon" class="h-4 w-4" />
             {{ confirmText }}
           </Button>
         </template>
@@ -44,9 +45,7 @@
             v-if="dialogStore.dialog.onConfirm"
             :variant="dialogStore.dialog.variant"
             @click="handleConfirm"
-            class="flex items-center gap-2"
           >
-            <component :is="confirmIcon" v-if="confirmIcon" class="h-4 w-4" />
             {{ okText }}
           </Button>
         </template>
@@ -58,7 +57,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 
-import { AlertCircleIcon, AlertTriangleIcon, CheckIcon, InfoIcon, XIcon } from '@lucide/vue'
+import { AlertCircleIcon, AlertTriangleIcon, InfoIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { useDialogStore } from '@/stores/dialog'
@@ -75,15 +74,6 @@ import {
 
 const { t } = useI18n()
 const dialogStore = useDialogStore()
-
-// Icon mappings
-const iconMap = {
-  check: CheckIcon,
-  x: XIcon,
-  'alert-triangle': AlertTriangleIcon,
-  info: InfoIcon,
-  'alert-circle': AlertCircleIcon,
-}
 
 // Computed properties for dynamic content
 const dialogTitle = computed(() => {
@@ -110,29 +100,6 @@ const cancelText = computed(() => {
 const okText = computed(() => {
   const config = dialogStore.dialog
   return t(`common.dialog.${config.type}.okText`)
-})
-
-// Icon computations
-const confirmIcon = computed(() => {
-  const config = dialogStore.dialog
-  if (config.confirmIcon && iconMap[config.confirmIcon as keyof typeof iconMap]) {
-    return iconMap[config.confirmIcon as keyof typeof iconMap]
-  }
-
-  // Default icons based on type and variant
-  if (config.type === 'confirm') {
-    return config.variant === 'destructive' ? AlertTriangleIcon : CheckIcon
-  }
-  return CheckIcon
-})
-
-const cancelIcon = computed(() => {
-  const config = dialogStore.dialog
-  if (config.cancelIcon && iconMap[config.cancelIcon as keyof typeof iconMap]) {
-    return iconMap[config.cancelIcon as keyof typeof iconMap]
-  }
-
-  return XIcon
 })
 
 const titleIcon = computed(() => {

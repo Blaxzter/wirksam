@@ -35,7 +35,7 @@ import type {
   TaskListResponse,
   TaskRead,
 } from '@/client/types.gen'
-import { toastApiError } from '@/lib/api-errors'
+import { normalizeApiError, toastApiError } from '@/lib/api-errors'
 import { formatDate } from '@/lib/format'
 import { type SheetShift, fromShift } from '@/lib/print-sheet'
 import { eventListTitle } from '@/lib/shared-list-print'
@@ -57,6 +57,8 @@ const tasks = ref<TaskRead[]>([])
 const shiftsByTask = shallowRef<ReadonlyMap<string, ShiftRead[]>>(new Map())
 const batchesByTask = shallowRef<ReadonlyMap<string, ShiftBatchRead[]>>(new Map())
 const loading = ref(true)
+/** Nothing here by this id, or nothing this person may see. Any other error is the page's. */
+const missing = ref(false)
 
 /** The list behind the QR codes, and the shifts it offers per task. */
 const list = ref<SharedListDetail | null>(null)
@@ -191,6 +193,9 @@ onMounted(async () => {
     if (listId) await loadList(listId)
     sheet.reset(groups(), taskIds())
     if (!listId) await chooseList(eventRes.data)
+  } catch (error) {
+    if (![404, 422].includes(normalizeApiError(error).status ?? 0)) throw error
+    missing.value = true
   } finally {
     loading.value = false
   }
@@ -198,37 +203,49 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="print-page mx-auto max-w-5xl w-full space-y-4 p-4 print:p-0">
+  <div
+    class="print-page mx-auto w-full max-w-5xl max-lg:pb-24 lg:flex lg:max-w-[82rem] lg:flex-row-reverse lg:items-start lg:gap-6 print:block"
+  >
     <PrintToolbar
       ref="toolbar"
       data-testid="print-toolbar"
-      :disabled="loading || sheet.bookingsLoading.value || (!!list && !listLive)"
+      :disabled="loading || missing || sheet.bookingsLoading.value || (!!list && !listLive)"
+      :back-to="{ name: 'event-print' }"
+      :has-options="mode === 'all' && !missing"
       @print="print"
     >
-      <template v-if="mode === 'all'">
-        <PrintListStatus v-if="list" :list="list" :locked="locked" @changed="refreshList" />
-        <PrintSheetOptions
-          v-model:show-title="sheet.showTitle.value"
-          v-model:show-location="sheet.showLocation.value"
-          v-model:repeat-header="sheet.repeatHeader.value"
-          v-model:show-map="sheet.showMap.value"
-          v-model:paper-lines="sheet.paperLines.value"
-          v-model:selected-dates="sheet.selectedDates.value"
-          :include-names="sheet.includeNames.value"
-          :dates="sheet.dates.value"
-          :has-map="false"
-          :listed="listed"
-          :bookings-loading="sheet.bookingsLoading.value"
-          @update:include-names="sheet.setIncludeNames"
-        />
+      <template v-if="list" #status>
+        <PrintListStatus :list="list" :locked="locked" @changed="refreshList" />
       </template>
+      <PrintSheetOptions
+        v-model:show-title="sheet.showTitle.value"
+        v-model:show-location="sheet.showLocation.value"
+        v-model:repeat-header="sheet.repeatHeader.value"
+        v-model:show-map="sheet.showMap.value"
+        v-model:paper-lines="sheet.paperLines.value"
+        v-model:selected-dates="sheet.selectedDates.value"
+        :include-names="sheet.includeNames.value"
+        :dates="sheet.dates.value"
+        :has-map="false"
+        :listed="listed"
+        :bookings-loading="sheet.bookingsLoading.value"
+        @update:include-names="sheet.setIncludeNames"
+      />
     </PrintToolbar>
 
-    <p v-if="loading" class="py-12 text-center text-muted-foreground">
+    <p v-if="loading" class="flex-1 py-12 text-center text-muted-foreground">
       {{ t('common.states.loading') }}
     </p>
 
-    <div v-else-if="event" data-testid="print-content">
+    <p
+      v-else-if="missing"
+      class="flex-1 py-12 text-center text-muted-foreground"
+      data-testid="print-event-missing"
+    >
+      {{ t('print.eventNotFound') }}
+    </p>
+
+    <div v-else-if="event" class="min-w-0 flex-1" data-testid="print-content">
       <PrintEventOverview v-if="mode === 'overview'" ref="overview" :event="event" :tasks="tasks" />
 
       <template v-else>

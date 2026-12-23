@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { CalendarRange, QrCode, ScanLine, Ticket } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -14,11 +14,13 @@ import Button from '@/components/ui/button/Button.vue'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
+import LoadError from '@/components/utils/LoadError.vue'
 import VoucherBalanceSummary from '@/components/vouchers/VoucherBalanceSummary.vue'
 import VoucherCodeDialog from '@/components/vouchers/VoucherCodeDialog.vue'
 import VoucherHistory from '@/components/vouchers/VoucherHistory.vue'
 
 import type { EventRead, VoucherAccount, VoucherPointRead } from '@/client/types.gen'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * "My vouchers": what the volunteer can use now, where it came from, and the
@@ -82,6 +84,14 @@ async function load() {
   }
 }
 
+const heading = useTemplateRef<HTMLElement>('heading')
+
+/** The button goes with the message, so focus waits at the title. */
+function retry() {
+  focusHeading(heading.value)
+  void load()
+}
+
 async function reloadAccount() {
   if (!eventId.value) return
   try {
@@ -99,12 +109,9 @@ watch(eventId, load, { immediate: true })
     One column on a phone; from about 56rem of room the numbers sit on the
     left at most 26rem wide and the history takes the rest.
   -->
-  <div class="@container mx-auto flex max-w-[65rem] flex-col gap-4 sm:gap-6">
+  <div class="@container mx-auto flex max-w-6xl flex-col gap-4 sm:gap-6">
     <header>
-      <h1
-        data-testid="page-heading"
-        class="text-[1.625rem] leading-tight font-bold tracking-tight sm:text-[2rem]"
-      >
+      <h1 ref="heading" data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
         {{ t('vouchers.myTitle') }}
       </h1>
       <p v-if="event" class="mt-0.5 text-sm text-muted-foreground sm:mt-1 sm:text-[15px]">
@@ -134,9 +141,7 @@ watch(eventId, load, { immediate: true })
       <Skeleton class="h-64 w-full rounded-[20px] sm:rounded-[22px]" />
     </div>
 
-    <Alert v-else-if="failed" variant="destructive">
-      <AlertDescription>{{ t('vouchers.loadFailed') }}</AlertDescription>
-    </Alert>
+    <LoadError v-else-if="failed" :message="t('vouchers.loadFailed')" @retry="retry" />
 
     <template v-else-if="account">
       <Alert v-if="expired" data-testid="my-vouchers-expired">

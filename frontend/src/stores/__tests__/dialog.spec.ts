@@ -45,8 +45,6 @@ describe('useDialogStore', () => {
         text: 'This cannot be undone.',
         confirmText: 'Delete',
         cancelText: 'Keep',
-        confirmIcon: 'trash',
-        cancelIcon: 'x',
         type: 'info',
         variant: 'destructive',
       })
@@ -54,8 +52,6 @@ describe('useDialogStore', () => {
       expect(store.dialog.title).toBe('Danger')
       expect(store.dialog.confirmText).toBe('Delete')
       expect(store.dialog.cancelText).toBe('Keep')
-      expect(store.dialog.confirmIcon).toBe('trash')
-      expect(store.dialog.cancelIcon).toBe('x')
       expect(store.dialog.type).toBe('info')
       expect(store.dialog.variant).toBe('destructive')
 
@@ -101,6 +97,18 @@ describe('useDialogStore', () => {
       firstCancel?.()
       await expect(first).resolves.toBe(false)
     })
+
+    it('answers the first question with no when a second one takes its place', async () => {
+      const store = useDialogStore()
+      const first = store.confirm({ text: 'First' })
+      const firstConfirm = store.dialog.onConfirm
+      void store.confirm({ text: 'Second' })
+
+      await expect(first).resolves.toBe(false)
+      // A late answer to the first must not close the second.
+      firstConfirm?.()
+      expect(store.dialog.isOpen).toBe(true)
+    })
   })
 
   describe('alert', () => {
@@ -135,17 +143,24 @@ describe('useDialogStore', () => {
   })
 
   describe('close', () => {
-    it('closes an open dialog', () => {
+    it('closes an open question as answered with no', () => {
       const store = useDialogStore()
       const pending = store.confirm({ text: 'Sure?' })
 
       store.close()
 
       expect(store.dialog.isOpen).toBe(false)
-      // The promise stays pending until a handler runs — resolve it so the
-      // test does not leave a dangling promise behind.
-      store.dialog.onCancel?.()
       return expect(pending).resolves.toBe(false)
+    })
+
+    it('settles an alert too', () => {
+      const store = useDialogStore()
+      const pending = store.alert({ text: 'Saved.' })
+
+      store.close()
+
+      expect(store.dialog.isOpen).toBe(false)
+      return expect(pending).resolves.toBeUndefined()
     })
 
     it('is idempotent when nothing is open', () => {

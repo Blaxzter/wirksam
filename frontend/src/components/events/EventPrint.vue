@@ -24,7 +24,7 @@ const router = useRouter()
   <div data-testid="section-print" class="space-y-3">
     <Card>
       <CardHeader>
-        <CardTitle class="flex items-center gap-2">
+        <CardTitle as="h2" class="flex items-center gap-2">
           <Printer class="h-5 w-5" />
           {{ t('print.printButton') }}
         </CardTitle>
@@ -44,7 +44,7 @@ const router = useRouter()
             })
           "
         >
-          <List class="mr-2 h-4 w-4" />
+          <List />
           {{ t('print.overview') }}
         </Button>
         <Button
@@ -58,7 +58,7 @@ const router = useRouter()
             })
           "
         >
-          <Printer class="mr-2 h-4 w-4" />
+          <Printer />
           {{ t('print.allTasks') }}
         </Button>
       </CardContent>

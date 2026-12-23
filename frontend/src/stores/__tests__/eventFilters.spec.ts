@@ -196,19 +196,48 @@ describe('useTaskFiltersStore', () => {
       store.myBookingsOnly = true
       store.hideFullShifts = true
       store.dateFrom = '2026-08-01'
-      store.searchQuery = 'bar'
+      store.staffing = { kind: 'nobody', days: 7 }
       store.locationId = 'loc-1'
       store.bookableOnly = true
 
       expect(store.activeFilterCount).toBe(6)
     })
 
-    it('ignores a whitespace-only search query', () => {
+    it.each(['box', 'calendar'] as const)(
+      'leaves out the filters on single shifts in the %s view, which shows none',
+      (viewMode) => {
+        const store = useTaskFiltersStore()
+        store.staffing = { kind: 'nobody', days: 7 }
+        store.hideFullShifts = true
+        expect(store.activeFilterCount).toBe(2)
+
+        store.viewMode = viewMode
+        expect(store.activeFilterCount).toBe(0)
+        expect(store.isNarrowed).toBe(false)
+
+        store.viewMode = 'list'
+        expect(store.activeFilterCount).toBe(2)
+      },
+    )
+
+    it('leaves the search text out, which narrows the list all the same', () => {
       const store = useTaskFiltersStore()
 
       store.searchQuery = '   '
+      expect(store.isNarrowed).toBe(false)
 
+      store.searchQuery = 'bar'
       expect(store.activeFilterCount).toBe(0)
+      expect(store.isNarrowed).toBe(true)
+    })
+
+    it('narrows the list with a filter alone', () => {
+      const store = useTaskFiltersStore()
+      store.staffing = { kind: 'short', days: 7 }
+      expect(store.isNarrowed).toBe(true)
+      store.resetFilters()
+      expect(store.staffing).toBeNull()
+      expect(store.isNarrowed).toBe(false)
     })
 
     it('ignores view and focus mode', () => {

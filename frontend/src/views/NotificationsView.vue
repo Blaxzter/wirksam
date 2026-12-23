@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 
 import { Bell, CheckCheck, Ellipsis, Loader2, Settings, Trash2 } from '@lucide/vue'
 import { useNow } from '@vueuse/core'
@@ -30,7 +30,9 @@ import StickyPageBar from '@/components/layout/StickyPageBar.vue'
 import NotificationRow from '@/components/notifications/NotificationRow.vue'
 import ScrollRow from '@/components/utils/ScrollRow.vue'
 
+import { focusIsLost } from '@/lib/focus'
 import { groupByDay } from '@/lib/notifications'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * The inbox: every notice as a card, newest first, under "Today",
@@ -99,8 +101,31 @@ function pluralKey(c: NotificationClassification): string {
   )[c]
 }
 
+/** An empty category says so, not that the whole inbox is empty. */
+const emptyText = computed(() =>
+  activeFilter.value === 'all' || !hasAny.value
+    ? t('notifications.empty')
+    : t(`notifications.emptyCategory.${pluralKey(activeFilter.value)}`),
+)
+
+const pageHeading = useTemplateRef<HTMLElement>('pageHeading')
+
+/**
+ * "Mark read" and "Dismiss" go with what they did, and focus with them. The
+ * next stop is the notice at `index`, not one of its buttons: a second Enter
+ * must not dismiss that one too. The title when no notice is left.
+ */
+async function focusNotice(index: number) {
+  await nextTick()
+  if (!focusIsLost()) return
+  const next = filtered.value[Math.min(index, filtered.value.length - 1)]
+  focusHeading((next && document.getElementById(`inbox-notice-${next.id}`)) || pageHeading.value)
+}
+
 async function handleMarkAllAsRead() {
   await notificationStore.markAllAsRead()
+  await nextTick()
+  if (focusIsLost()) focusHeading(pageHeading.value)
 }
 
 /**
@@ -125,10 +150,13 @@ async function handleDismissAll() {
 
 async function handleMarkAsRead(id: string) {
   await notificationStore.markAsRead(id)
+  await focusNotice(filtered.value.findIndex((n) => n.id === id))
 }
 
 async function handleDismiss(id: string) {
+  const index = filtered.value.findIndex((n) => n.id === id)
   await notificationStore.dismissNotification(id)
+  await focusNotice(index)
 }
 
 /** A card was clicked: it opens by itself when it is a link; reading it is ours. */
@@ -245,10 +273,11 @@ onMounted(() => {
 <template>
   <div class="mx-auto max-w-2xl space-y-4">
     <!-- Header: the title, "Mark all read", and the rarer actions in a menu -->
-    <div class="flex items-end justify-between gap-3">
+    <div class="flex items-center justify-between gap-3">
       <h1
+        ref="pageHeading"
         data-testid="page-heading"
-        class="text-[26px] leading-tight font-bold tracking-tight sm:text-3xl"
+        class="text-2xl font-bold tracking-tight sm:text-3xl"
       >
         {{ t('notifications.inboxTitle') }}
       </h1>
@@ -299,13 +328,12 @@ onMounted(() => {
 
     <!-- Classification pills (horizontal scroll, no wrap), pinned under the top bar -->
     <StickyPageBar>
-      <ScrollRow role="tablist" content-class="gap-1.5">
+      <ScrollRow role="group" :aria-label="t('notifications.filterLabel')" content-class="gap-1.5">
         <button
           v-for="pill in filterPills"
           :key="pill.key"
           type="button"
-          role="tab"
-          :aria-selected="activeFilter === pill.key"
+          :aria-pressed="activeFilter === pill.key"
           class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors"
           :class="
             activeFilter === pill.key
@@ -353,7 +381,7 @@ onMounted(() => {
       class="bg-card border-border rounded-2xl border px-4 py-12 text-center"
     >
       <Bell class="text-muted-foreground mx-auto mb-2 h-8 w-8" />
-      <p class="text-muted-foreground text-sm">{{ t('notifications.empty') }}</p>
+      <p class="text-muted-foreground text-sm">{{ emptyText }}</p>
     </div>
 
     <!-- The notices, under the day they came -->
@@ -371,7 +399,12 @@ onMounted(() => {
           {{ t(`notifications.groups.${group.key}`) }}
         </h2>
         <ul class="space-y-2">
-          <li v-for="n in group.items" :key="n.id" class="relative overflow-hidden rounded-2xl">
+          <li
+            v-for="n in group.items"
+            :id="`inbox-notice-${n.id}`"
+            :key="n.id"
+            class="relative overflow-hidden rounded-2xl"
+          >
             <!-- What a swipe does, revealed under the card -->
             <div
               v-if="swipingId === n.id"
@@ -419,10 +452,7 @@ onMounted(() => {
       </Button>
     </div>
 
-    <div
-      v-else-if="notifications.length > 0"
-      class="text-muted-foreground pt-1 text-center text-xs"
-    >
+    <div v-else-if="filtered.length > 0" class="text-muted-foreground pt-1 text-center text-xs">
       {{ t('notifications.allLoaded') }}
     </div>
   </div>

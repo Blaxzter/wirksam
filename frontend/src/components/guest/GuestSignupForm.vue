@@ -14,10 +14,14 @@
  * The checks before sending mirror the server's (`lib/guest-signup.ts`). Every
  * refused field shows its reason under it, and focus goes to the first of them
  * in the order the form reads, so a keyboard user lands on the problem.
+ *
+ * A shift that cannot be had (just filled up, taken already, overlapping) turns
+ * the submit button into "Pick another shift". What was typed is still there
+ * when the next one is picked.
  */
 import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
 
-import { ChevronLeftIcon, LoaderIcon, Ticket } from '@lucide/vue'
+import { CalendarSearchIcon, ChevronLeftIcon, LoaderIcon, Ticket } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { useGuestSignupStore } from '@/stores/guestSignup'
@@ -38,8 +42,8 @@ import type { PublicSharedList, PublicShift } from '@/client/types.gen'
 import {
   type FieldProblems,
   type GuestField,
-  type RetentionVariant,
   LONG_DAY,
+  type RetentionVariant,
   checkGuestFields,
   dayAndTime,
   retentionVariant,
@@ -68,6 +72,9 @@ const form = useTemplateRef<HTMLFormElement>('form')
 const heading = useTemplateRef<HTMLElement>('heading')
 const busy = ref(false)
 const submitError = ref<string | null>(null)
+/** The server refused this shift itself, so sending it again cannot help. */
+const pickAnother = ref(false)
+const pickAnotherButton = useTemplateRef<{ $el: HTMLElement }>('pickAnotherButton')
 const errors = reactive<Partial<Record<GuestField, string>>>({})
 
 const asksEmail = computed(() => props.list.ask_email !== 'off')
@@ -127,7 +134,7 @@ async function focusFirstInvalid(): Promise<void> {
 }
 
 async function submit(): Promise<void> {
-  if (busy.value) return
+  if (busy.value || awaitingChallenge.value || pickAnother.value) return
   submitError.value = null
   const problems = checkGuestFields(store.fields, props.list.ask_email, props.list.ask_phone)
   showProblems(problems)
@@ -155,6 +162,11 @@ async function submit(): Promise<void> {
       await focusFirstInvalid()
     } else {
       submitError.value = outcome.message
+      if (outcome.pickAnother) {
+        pickAnother.value = true
+        await nextTick()
+        pickAnotherButton.value?.$el.focus()
+      }
     }
   } finally {
     busy.value = false
@@ -307,16 +319,31 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
 
     <div class="space-y-2">
       <Button
-        type="submit"
+        v-if="pickAnother"
+        ref="pickAnotherButton"
+        type="button"
         class="h-12 w-full text-base"
-        :disabled="busy || awaitingChallenge"
+        data-testid="btn-guest-pick-another"
+        @click="emit('back')"
+      >
+        <CalendarSearchIcon class="size-4" aria-hidden="true" />
+        {{ t('guestSignup.form.pickAnother') }}
+      </Button>
+      <!-- aria-disabled, not disabled: a refusal leaves focus on the button. -->
+      <Button
+        v-else
+        type="submit"
+        class="h-12 w-full text-base aria-disabled:opacity-50"
+        :aria-disabled="busy || awaitingChallenge || undefined"
+        :aria-describedby="awaitingChallenge ? 'guest-awaiting-check' : undefined"
         data-testid="btn-guest-submit"
       >
         <LoaderIcon v-if="busy" class="size-4 animate-spin" aria-hidden="true" />
         {{ busy ? t('guestSignup.form.submitting') : t('guestSignup.form.submit') }}
       </Button>
       <p
-        v-if="awaitingChallenge"
+        v-if="awaitingChallenge && !pickAnother"
+        id="guest-awaiting-check"
         class="text-center text-sm text-muted-foreground"
         aria-live="polite"
         data-testid="guest-awaiting-check"

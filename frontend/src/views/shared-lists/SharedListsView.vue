@@ -164,7 +164,14 @@ const TRIGGER_CLASS =
         <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
           {{ t('sharedLists.page.title') }}
         </h1>
-        <p class="text-muted-foreground">{{ t('sharedLists.page.lede') }}</p>
+        <!-- On a phone only until there is a list: it would push the lists off the screen. -->
+        <p
+          class="text-muted-foreground"
+          :class="store.overview?.summary.active_lists === 0 ? '' : 'max-sm:hidden'"
+          data-testid="shared-lists-lede"
+        >
+          {{ t('sharedLists.page.lede') }}
+        </p>
       </div>
       <template v-if="store.overview && !loadError">
         <p

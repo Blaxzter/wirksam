@@ -2,7 +2,7 @@
     "actions": {
         "done": "Fertig",
         "preview": "Vorschau",
-        "publish": "Liste öffnen",
+        "publish": "Link erstellen",
         "retry": "Nochmal versuchen"
     },
     "autoTitle": {
@@ -64,7 +64,8 @@
         "searchPlaceholder": "Aufgabe oder Ort…",
         "teamOnly": "Nur für das Team „{team}“, geht nicht ohne Konto",
         "unpick": "{name} abwählen",
-        "vouchers": "Gibt Marken, auch für alle ohne Konto."
+        "vouchers": "Für Aufgaben mit „Marken“ gibt es Marken, auch für alle ohne Konto.",
+        "vouchersBadge": "Marken"
     },
     "sections": {
         "settings": {
@@ -184,6 +185,7 @@
         "share": "Teilen",
         "tasks": "Aufgaben"
     },
+    "stepsLabel": "Schritte",
     "summary": {
         "onlyDays": "Nur an diesen Tagen: {days}",
         "places": "keinem freien Platz | einem freien Platz | {count} freien Plätzen",

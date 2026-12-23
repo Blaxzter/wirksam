@@ -55,6 +55,13 @@ describe('FilterChips', () => {
     expect(chip(w, 'ended').classes().join(' ')).not.toMatch(/amber/)
   })
 
+  it('warns of nothing when there is nothing to do', () => {
+    const chips = CHIPS.map((c) => (c.value === 'todo' ? { ...c, count: 0 } : c))
+    const w = mount(FilterChips, { props: { chips, label: 'Show lists', modelValue: 'active' } })
+    expect(chip(w, 'todo').text()).toBe('To do 0')
+    expect(chip(w, 'todo').classes().join(' ')).not.toMatch(/amber/)
+  })
+
   it('turns another chip on when clicked, and scrolls it into view', async () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView

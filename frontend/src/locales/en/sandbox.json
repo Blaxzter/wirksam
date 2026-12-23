@@ -12,7 +12,7 @@
         }
     },
     "cta": {
-        "note": "No sign-up, no email address.",
+        "note": "The demo needs no sign-up and no email address.",
         "picker": "Or look around a demo event first"
     },
     "exit": {
@@ -50,7 +50,7 @@
             "body": "You are at Riverside Summer Festival, a village festival over three weekends, run entirely by volunteers. You are one of the helpers: you can take shifts, hand them back, and say when you have time."
         },
         "manager": {
-            "body": "You are running Riverside Summer Festival, a village festival over three weekends, run entirely by volunteers. You describe the jobs, wirksam turns them into shifts, and you can see where people are still missing."
+            "body": "You are running Riverside Summer Festival, a village festival over three weekends, run entirely by volunteers. You describe the jobs, WirkSam turns them into shifts, and you can see where people are still missing."
         },
         "playground": "Try anything you like. The event is yours alone, and nobody else can see it. When the timer at the top runs out, it is deleted along with everything you did in it.",
         "question": "Shall I show you round first?",

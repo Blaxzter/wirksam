@@ -7,13 +7,15 @@ import i18n from '@/locales/i18n'
 import EventCreateView from '@/views/events/EventCreateView.vue'
 
 /**
- * Your role per event lives on the profile. Until it is read again it doesn't
- * know the event you just made, and the event's settings show only one tab.
+ * A new event becomes the one the app shows. Choosing it also reads the profile
+ * again, which holds your role per event: until then the profile doesn't know
+ * the event you just made, and the event's settings show only one tab.
  */
 
 const calls = vi.hoisted(() => [] as string[])
 const api = vi.hoisted(() => ({ post: vi.fn() }))
-const store = vi.hoisted(() => ({ loadProfile: vi.fn() }))
+const store = vi.hoisted(() => ({ loadProfile: vi.fn(), setSelectedEvent: vi.fn() }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('@/composables/useAuthenticatedClient', () => ({ useAuthenticatedClient: () => api }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => store }))
@@ -25,7 +27,8 @@ vi.mock('vue-router', async (importOriginal) => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => router,
 }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('vue-sonner', () => ({ toast }))
+vi.mock('@/composables/useUnsavedChanges', () => ({ useUnsavedChanges: vi.fn() }))
 vi.mock('@/lib/api-errors', () => ({ toastApiError: vi.fn() }))
 
 async function submitForm() {
@@ -42,29 +45,55 @@ async function submitForm() {
   vm.endDate = day
   await vm.handleSubmit()
   await flushPromises()
+  return vm
 }
 
 beforeEach(() => {
   calls.length = 0
   vi.clearAllMocks()
-  api.post.mockResolvedValue({ data: { id: 'e1' } })
+  api.post.mockResolvedValue({ data: { id: 'e1', name: 'Summer festival' } })
   router.replace.mockImplementation(async () => {
     calls.push('navigate')
   })
 })
 
 describe('EventCreateView', () => {
-  it('reads the profile again before leaving, so the new event counts as yours', async () => {
-    store.loadProfile.mockImplementation(async () => {
-      calls.push('loadProfile')
+  it('opens the new event in the app before leaving, and says so', async () => {
+    store.setSelectedEvent.mockImplementation(async () => {
+      calls.push('select')
     })
     await submitForm()
-    expect(calls).toEqual(['loadProfile', 'navigate'])
+    expect(store.setSelectedEvent).toHaveBeenCalledWith('e1')
+    expect(calls).toEqual(['select', 'navigate'])
+    expect(toast.success.mock.calls[0]![0]).toContain('Summer festival')
+    expect(toast.success.mock.calls[0]![0]).toContain(i18n.global.t('duties.events.nowShown'))
   })
 
-  it('still moves on if reading the profile fails, since the event exists', async () => {
-    store.loadProfile.mockRejectedValue(new Error('offline'))
+  it('still moves on if choosing it fails, since the event exists', async () => {
+    store.setSelectedEvent.mockRejectedValue(new Error('offline'))
+    store.loadProfile.mockResolvedValue(undefined)
     await submitForm()
     expect(calls).toEqual(['navigate'])
+    expect(store.loadProfile).toHaveBeenCalledOnce()
+    expect(toast.success.mock.calls[0]![0]).not.toContain(i18n.global.t('duties.events.nowShown'))
+  })
+
+  it('makes one event of a second press while the next page still loads', async () => {
+    store.setSelectedEvent.mockResolvedValue(undefined)
+    const vm = await submitForm()
+    await vm.handleSubmit()
+    expect(api.post).toHaveBeenCalledOnce()
+  })
+
+  it('says what is missing instead of sending it', async () => {
+    const w = shallowMount(EventCreateView, {
+      global: { plugins: [i18n] },
+    })
+    await (w.vm as unknown as { handleSubmit: () => Promise<void> }).handleSubmit()
+    await flushPromises()
+    expect(api.post).not.toHaveBeenCalled()
+    expect((w.vm as unknown as { missing: Record<string, unknown> }).missing).toMatchObject({
+      name: true,
+    })
   })
 })

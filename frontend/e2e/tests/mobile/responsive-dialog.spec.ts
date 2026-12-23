@@ -167,7 +167,7 @@ test.describe('Confirm prompts – as an action sheet', () => {
       // `GlobalDialog` is mounted at the app root, so this is a second sheet
       // opening while the first is still up — the case where two overlays and
       // two focus traps could fight.
-      const confirm = page.getByRole('dialog').filter({ hasText: 'Confirm Action' })
+      const confirm = page.getByRole('dialog').filter({ hasText: 'Cancel your booking' })
       await expect(confirm).toBeVisible()
       await expect(confirm).toHaveAttribute('data-slot', 'drawer-content')
       await settled(page, confirm)

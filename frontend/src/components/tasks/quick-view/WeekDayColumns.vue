@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { ChevronLeft, ChevronRight, Loader2, Lock } from '@lucide/vue'
+import { Check, ChevronLeft, ChevronRight, Loader2, Lock } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormatters } from '@/composables/useFormatters'
@@ -11,6 +11,8 @@ import Button from '@/components/ui/button/Button.vue'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
 import { shiftHasEnded, shiftHasStarted, wallClockIn } from '@/lib/shift-time'
+
+import type { ShiftFilter } from './staffing'
 
 export interface DayShiftEntry {
   slotId: string
@@ -36,6 +38,10 @@ const props = defineProps<{
   visibleDays?: number
   expanded?: boolean
   hideFullShifts?: boolean
+  /** Show only the shifts this lets through. */
+  shiftFilter?: ShiftFilter
+  /** Said before every chip's day and time, so a chip read on its own says what it is for. */
+  taskName: string
   /** More days exist after the last one shown; swiping there asks for them. */
   hasMoreNext?: boolean
   /** Likewise before the first one. */
@@ -61,7 +67,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
-const { formatTime } = useFormatters()
+const { formatTime, formatTimeRange, formatDateLabel } = useFormatters()
 
 const COLLAPSED_LIMIT = 4
 
@@ -70,8 +76,17 @@ const cols = computed(() => props.visibleDays ?? 5)
 const today = computed(() => wallClockIn(props.eventTimezone).date)
 
 function filteredShifts(day: DayColumn): DayShiftEntry[] {
-  if (!props.hideFullShifts) return day.shifts
-  return day.shifts.filter((s) => slotHasCapacity(s))
+  return day.shifts.filter(
+    (s) =>
+      (!props.hideFullShifts || slotHasCapacity(s)) &&
+      (props.shiftFilter?.(day.dateStr, {
+        start_time: s.startTime,
+        end_time: s.endTime,
+        current_bookings: s.currentBookings,
+        max_bookings: s.maxBookings,
+      }) ??
+        true),
+  )
 }
 
 const maxShiftCount = computed(() => {
@@ -111,20 +126,31 @@ function slotHasCapacity(shift: DayShiftEntry): boolean {
   return (shift.currentBookings ?? 0) < shift.maxBookings
 }
 
-function slotClasses(shift: DayShiftEntry): string {
+function isOver(day: DayColumn, shift: DayShiftEntry): boolean {
+  return shiftHasEnded(day.dateStr, shift.startTime, shift.endTime, props.eventTimezone)
+}
+
+/*
+ * An outline means "there is something to do here". What is over or full has
+ * none, on grey, with its text at full strength: organisers read those too.
+ */
+function slotClasses(day: DayColumn, shift: DayShiftEntry): string {
+  if (isOver(day, shift)) {
+    return 'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-muted'
+  }
   if (shift.isBookedByMe) {
-    return 'border-green-500/40 bg-green-500/15 text-green-700 dark:text-green-400 font-semibold hover:bg-green-500/25'
+    return 'border-green-700/50 bg-green-500/15 text-green-800 dark:text-green-300 font-semibold hover:bg-green-500/25 hover:text-green-800 dark:hover:text-green-300'
   }
   if (shift.lockedByTeam) {
     return 'border-dashed border-muted-foreground/40 text-muted-foreground hover:bg-muted/50'
   }
   if (shift.collidesWithMyBooking) {
-    return 'border-dashed border-destructive/50 text-destructive opacity-70 hover:opacity-90 hover:bg-destructive/10'
+    return 'border-dashed border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive'
   }
   if (slotHasCapacity(shift)) {
-    return 'border-primary/30 text-primary hover:bg-primary/10'
+    return 'border-primary/50 text-primary hover:bg-primary/10 hover:text-primary'
   }
-  return 'border-muted text-muted-foreground opacity-60 hover:opacity-80 hover:bg-muted/50'
+  return 'border-transparent bg-muted text-muted-foreground shadow-none hover:bg-muted'
 }
 
 /**
@@ -144,9 +170,7 @@ function tourBookable(day: DayColumn, shift: DayShiftEntry): 'true' | 'false' {
   if (shift.lockedByTeam) return 'false'
   if (!slotHasCapacity(shift)) return 'false'
   // The server refuses a shift that is over, and on a voucher task one that has begun.
-  if (shiftHasEnded(day.dateStr, shift.startTime, shift.endTime, props.eventTimezone)) {
-    return 'false'
-  }
+  if (isOver(day, shift)) return 'false'
   if (
     props.bookBeforeStart &&
     shiftHasStarted(day.dateStr, shift.startTime, props.eventTimezone)
@@ -157,19 +181,32 @@ function tourBookable(day: DayColumn, shift: DayShiftEntry): 'true' | 'false' {
 }
 
 /** Why a chip cannot be booked, for its tooltip and accessible name. */
-function chipTitle(shift: DayShiftEntry): string | undefined {
+function chipTitle(day: DayColumn, shift: DayShiftEntry): string | undefined {
+  if (isOver(day, shift)) return t('duties.tasks.quickView.over')
   if (shift.isBookedByMe) return undefined
   if (shift.lockedByTeam) return t('teamLocks.badge.locked', { name: props.teamName ?? '' })
   if (shift.collidesWithMyBooking) return t('duties.shifts.detail.clashesWithMine')
+  if (!slotHasCapacity(shift)) return t('duties.shifts.detail.fullyBooked')
   return undefined
 }
 
-function slotCountClasses(shift: DayShiftEntry): string {
-  if (shift.isBookedByMe) return 'text-green-600/70 dark:text-green-400/70'
-  if (shift.lockedByTeam) return 'text-muted-foreground'
-  if (shift.collidesWithMyBooking) return 'text-destructive/80'
-  if (slotHasCapacity(shift)) return 'text-primary'
-  return 'text-muted-foreground'
+/** "Welcome desk, Wed, Dec 23, 11:00 AM – 01:00 PM, 2 of 2 places taken, …" */
+function chipLabel(day: DayColumn, shift: DayShiftEntry): string {
+  return [
+    props.taskName,
+    formatDateLabel(day.dateStr),
+    formatTimeRange(shift.startTime, shift.endTime),
+    shift.maxBookings
+      ? t('duties.tasks.quickView.placesTaken', {
+          count: shift.currentBookings ?? 0,
+          max: shift.maxBookings,
+        })
+      : null,
+    shift.isBookedByMe ? t('duties.tasks.calendar.mine') : null,
+    chipTitle(day, shift),
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /*
@@ -328,34 +365,35 @@ defineExpose({ totalHidden, maxShiftCount })
               variant="outline"
               size="sm"
               class="h-auto w-full px-1.5 py-1 text-xs"
-              :class="slotClasses(shift)"
-              :title="chipTitle(shift)"
-              :aria-label="
-                chipTitle(shift)
-                  ? `${formatTime(shift.startTime) || '—'}, ${chipTitle(shift)}`
-                  : undefined
-              "
+              :class="slotClasses(day, shift)"
+              :title="chipTitle(day, shift)"
+              :aria-label="chipLabel(day, shift)"
               :data-team-locked="shift.lockedByTeam && !shift.isBookedByMe ? 'true' : undefined"
               @click="emit('clickShift', shift.slotId)"
             >
-              <div class="flex w-full flex-col items-center gap-0.5">
-                <span class="inline-flex items-center gap-1">
-                  {{ formatTime(shift.startTime) || '—' }}
-                  <Lock
-                    v-if="shift.lockedByTeam && !shift.isBookedByMe"
-                    class="size-2.5"
+              <span class="flex w-full flex-col items-center gap-0.5">
+                <span>{{ formatTime(shift.startTime) || '—' }}</span>
+                <span class="inline-flex items-center gap-1 text-[11px] leading-none">
+                  <Check
+                    v-if="shift.isBookedByMe"
+                    class="size-3"
+                    :stroke-width="3"
                     aria-hidden="true"
                   />
+                  <Lock v-else-if="shift.lockedByTeam" class="size-2.5" aria-hidden="true" />
+                  <template v-if="isOver(day, shift)">
+                    {{ t('duties.tasks.quickView.over') }}
+                  </template>
+                  <template v-else>
+                    {{ shift.currentBookings ?? 0 }}/{{ shift.maxBookings ?? '—' }}
+                  </template>
                 </span>
-                <span class="text-[10px] leading-none" :class="slotCountClasses(shift)">
-                  {{ shift.currentBookings ?? 0 }}/{{ shift.maxBookings ?? '—' }}
-                </span>
-              </div>
+              </span>
             </Button>
             <!-- Per-column show more -->
             <button
               v-if="columnHidden(day) > 0"
-              class="mt-0.5 rounded px-1 py-1 text-center text-[10px] font-medium text-primary hover:bg-primary/10"
+              class="mt-0.5 min-h-6 rounded px-1 py-1 text-center text-[11px] font-medium text-primary hover:bg-primary/10"
               @click="emit('toggleExpand')"
             >
               {{ t('duties.tasks.quickView.showMore', { count: columnHidden(day) }) }}
@@ -364,7 +402,7 @@ defineExpose({ totalHidden, maxShiftCount })
           <!-- Per-column show less -->
           <button
             v-if="expanded && filteredShifts(day).length > COLLAPSED_LIMIT"
-            class="mt-0.5 rounded px-1 py-1 text-center text-[10px] font-medium text-muted-foreground hover:bg-muted/50"
+            class="mt-0.5 min-h-6 rounded px-1 py-1 text-center text-[11px] font-medium text-muted-foreground hover:bg-muted/50"
             @click="emit('toggleExpand')"
           >
             {{ t('duties.tasks.quickView.showLess') }}

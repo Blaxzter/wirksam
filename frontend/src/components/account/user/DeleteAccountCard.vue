@@ -1,7 +1,7 @@
 <template>
   <Card class="border-destructive/50">
     <CardHeader>
-      <CardTitle class="flex items-center gap-2 text-destructive">
+      <CardTitle as="h2" class="flex items-center gap-2 text-destructive">
         <Trash2Icon class="h-5 w-5" />
         {{ $t('user.settings.deleteAccount.title') }}
       </CardTitle>

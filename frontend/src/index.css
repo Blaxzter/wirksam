@@ -604,7 +604,9 @@ html[data-app-header] {
   --destructive: oklch(0.46 0.13 17);
   --destructive-foreground: oklch(0.965 0.014 80);
   --border: oklch(0.87 0.025 80);
-  --input: oklch(0.87 0.025 80);
+  /* The outline of a field, a checkbox or a switched-off switch: 3:1 against
+     card and page (WCAG 1.4.11), unlike --border, which only divides. */
+  --input: oklch(0.625 0.03 80);
   --ring: oklch(0.55 0.06 145);
   --chart-1: oklch(0.40 0.072 145);
   --chart-2: oklch(0.62 0.135 45);
@@ -661,10 +663,11 @@ html[data-app-header] {
      signal has to come from a bright border rather than a saturated fill —
      see the chip classes in ShiftBoardConcept.vue. */
   --warning: oklch(0.86 0.12 88);
-  --destructive: oklch(0.62 0.18 17);
-  --destructive-foreground: oklch(0.93 0.010 155);
+  /* Light enough to be read as text on a card, a menu, today's column and its own 10% tint. */
+  --destructive: oklch(0.66 0.17 17);
+  --destructive-foreground: oklch(0.17 0.010 155);
   --border: oklch(0.29 0.014 155);
-  --input: oklch(0.29 0.014 155);
+  --input: oklch(0.52 0.014 155);
   --ring: oklch(0.55 0.06 145);
   --chart-1: oklch(0.65 0.10 145);
   --chart-2: oklch(0.70 0.13 45);
@@ -886,9 +889,9 @@ html[data-app-header] {
   --accent-foreground: oklch(0.205 0 0);
   --warning: oklch(0.58 0.14 55);
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --input: oklch(0.66 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -931,9 +934,9 @@ html[data-app-header] {
   --accent-foreground: oklch(0.985 0 0);
   --warning: oklch(0.78 0.13 65);
   --destructive: oklch(0.637 0.237 25.331);
-  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-foreground: oklch(0.145 0 0);
   --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
+  --input: oklch(0.5 0 0);
   --ring: oklch(0.439 0 0);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
@@ -1313,7 +1316,7 @@ html[data-app-header] {
   --muted: oklch(0.25 0.012 var(--event-primary-hue));
   --muted-foreground: oklch(0.71 0.014 var(--event-primary-hue));
   --border: oklch(0.29 0.014 var(--event-primary-hue));
-  --input: oklch(0.29 0.014 var(--event-primary-hue));
+  --input: oklch(0.52 0.014 var(--event-primary-hue));
   --sidebar: oklch(0.21 0.012 var(--event-primary-hue));
   --sidebar-foreground: oklch(0.93 0.01 var(--event-primary-hue));
   --sidebar-border: oklch(0.29 0.014 var(--event-primary-hue));
@@ -1343,7 +1346,7 @@ html[data-app-header] {
   --muted: oklch(0.91 calc(0.022 * var(--event-base-chroma)) var(--event-base-hue));
   --muted-foreground: oklch(0.43 calc(0.013 * var(--event-base-chroma)) var(--event-base-hue));
   --border: oklch(0.87 calc(0.025 * var(--event-base-chroma)) var(--event-base-hue));
-  --input: oklch(0.87 calc(0.025 * var(--event-base-chroma)) var(--event-base-hue));
+  --input: oklch(0.625 calc(0.03 * var(--event-base-chroma)) var(--event-base-hue));
   --sidebar: oklch(0.91 calc(0.022 * var(--event-base-chroma)) var(--event-base-hue));
   --sidebar-foreground: oklch(0.27 calc(0.012 * var(--event-base-chroma)) var(--event-base-hue));
   --sidebar-border: oklch(0.87 calc(0.025 * var(--event-base-chroma)) var(--event-base-hue));
@@ -1368,7 +1371,7 @@ html[data-app-header] {
   --muted: oklch(0.25 calc(0.012 * var(--event-base-chroma)) var(--event-base-hue));
   --muted-foreground: oklch(0.71 calc(0.014 * var(--event-base-chroma)) var(--event-base-hue));
   --border: oklch(0.29 calc(0.014 * var(--event-base-chroma)) var(--event-base-hue));
-  --input: oklch(0.29 calc(0.014 * var(--event-base-chroma)) var(--event-base-hue));
+  --input: oklch(0.52 calc(0.014 * var(--event-base-chroma)) var(--event-base-hue));
   --sidebar: oklch(0.21 calc(0.012 * var(--event-base-chroma)) var(--event-base-hue));
   --sidebar-foreground: oklch(0.93 calc(0.01 * var(--event-base-chroma)) var(--event-base-hue));
   --sidebar-border: oklch(0.29 calc(0.014 * var(--event-base-chroma)) var(--event-base-hue));
@@ -1451,6 +1454,16 @@ html[data-app-header] {
   [data-disabled]:not(svg *) {
     cursor: not-allowed;
   }
+}
+
+/* Unovis brings its own greys, set on :root when a chart loads and the same in
+   both themes, so its grid was nearly white in dark mode. */
+[data-vis-xy-container],
+[data-vis-single-container] {
+  --vis-axis-grid-color: var(--border);
+  --vis-axis-tick-color: var(--border);
+  --vis-axis-tick-label-color: var(--muted-foreground);
+  --vis-axis-label-color: var(--muted-foreground);
 }
 
 /* Print styles */
@@ -1696,14 +1709,8 @@ input:-webkit-autofill {
      Aufgaben") rather than the single word driver assumes, and Back, the label
      and the chapter-and-step counter share one footer row. At 21rem that row
      broke into three lines; two more rems is what it takes to keep it at two. */
-  max-width: 23rem;
-}
-
-/* …and on a narrow phone the card would then be wider than the screen. */
-@media (max-width: 26rem) {
-  .driver-popover.wirksam-tour {
-    max-width: calc(100vw - 1.5rem);
-  }
+  /* …and never wider than a narrow phone, with a gap on both sides. */
+  max-width: min(23rem, 100vw - 1.5rem);
 }
 
 /* A chapter card — a step with no anchor at all, which driver centres for us.
@@ -1712,7 +1719,7 @@ input:-webkit-autofill {
    lower overlay opacity: a card that dims the page while its own copy is about
    the page is a beat that contradicts itself. */
 .driver-popover.wirksam-tour.wirksam-tour-chapter {
-  max-width: 26rem;
+  max-width: min(26rem, 100vw - 1.5rem);
 }
 
 /* The arrow is a border triangle: the base rule paints all four borders, and

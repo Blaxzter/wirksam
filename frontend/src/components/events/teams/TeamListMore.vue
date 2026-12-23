@@ -186,8 +186,9 @@ function joinLabelNamed(team: EventTeamRead): string {
           </span>
           <Button
             size="sm"
+            :id="`team-focus-${team.id}`"
             class="col-start-3 row-span-2 row-start-1 w-28 md:col-start-auto md:row-span-1 md:row-start-auto"
-            :variant="team.requires_approval ? 'default' : 'outline'"
+            variant="outline"
             :disabled="busyTeamId === team.id"
             :aria-label="joinLabelNamed(team)"
             :data-testid="`btn-join-team-${team.id}`"
@@ -204,44 +205,49 @@ function joinLabelNamed(team: EventTeamRead): string {
             class="mt-1 size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <div class="min-w-0 flex-1 space-y-1.5">
-            <div class="flex flex-wrap items-start gap-x-3 gap-y-2">
-              <div class="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-6">
-                <p class="font-semibold sm:w-36 sm:shrink-0">{{ team.name }}</p>
-                <p class="text-sm text-muted-foreground">{{ summary(team) }}</p>
-              </div>
-              <Button
-                class="w-full sm:w-auto sm:min-w-28"
-                :variant="team.requires_approval ? 'default' : 'outline'"
-                :disabled="busyTeamId === team.id"
-                :aria-label="joinLabelNamed(team)"
-                :data-testid="`btn-join-team-${team.id}`"
-                @click="emit('join', team)"
-              >
-                {{ joinLabel(team) }}
-              </Button>
+          <div
+            class="grid min-w-0 flex-1 gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
+          >
+            <div class="min-w-0 sm:flex sm:items-baseline sm:gap-6">
+              <p class="font-semibold sm:w-36 sm:shrink-0">{{ team.name }}</p>
+              <p class="text-sm text-muted-foreground">{{ summary(team) }}</p>
             </div>
-            <p v-if="team.description" class="text-sm whitespace-pre-line">
-              {{ team.description }}
-            </p>
-            <p
-              v-if="team.requirements?.length"
-              class="flex items-start gap-1.5 text-sm text-muted-foreground"
+            <div class="min-w-0 space-y-1.5 sm:col-span-2">
+              <p v-if="team.description" class="text-sm whitespace-pre-line">
+                {{ team.description }}
+              </p>
+              <p
+                v-if="team.requirements?.length"
+                class="flex items-start gap-1.5 text-sm text-muted-foreground"
+              >
+                <ShieldCheck class="mt-0.5 size-4 shrink-0" />
+                {{
+                  t('teams.summary.needs', {
+                    list: joinNames(
+                      team.requirements.map((r) => r.label),
+                      locale,
+                    ),
+                  })
+                }}
+              </p>
+              <p class="text-xs text-muted-foreground">{{ details(team) }}</p>
+              <p v-if="team.my_status === 'declined'" class="text-xs text-muted-foreground">
+                {{ t('teams.more.declinedHint') }}
+              </p>
+            </div>
+            <!-- Last, so a phone (and a screen reader) says what the team is and
+                 needs before it asks; from `sm` on it sits beside the name. -->
+            <Button
+              :id="`team-focus-${team.id}`"
+              class="mt-1.5 w-full sm:col-start-2 sm:row-start-1 sm:mt-0 sm:w-auto sm:min-w-28"
+              variant="outline"
+              :disabled="busyTeamId === team.id"
+              :aria-label="joinLabelNamed(team)"
+              :data-testid="`btn-join-team-${team.id}`"
+              @click="emit('join', team)"
             >
-              <ShieldCheck class="mt-0.5 size-4 shrink-0" />
-              {{
-                t('teams.summary.needs', {
-                  list: joinNames(
-                    team.requirements.map((r) => r.label),
-                    locale,
-                  ),
-                })
-              }}
-            </p>
-            <p class="text-xs text-muted-foreground">{{ details(team) }}</p>
-            <p v-if="team.my_status === 'declined'" class="text-xs text-muted-foreground">
-              {{ t('teams.more.declinedHint') }}
-            </p>
+              {{ joinLabel(team) }}
+            </Button>
           </div>
         </div>
       </li>

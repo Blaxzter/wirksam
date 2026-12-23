@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { invalidateLocations } from '@/composables/useLocations'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 import Button from '@/components/ui/button/Button.vue'
 import Input from '@/components/ui/input/Input.vue'
@@ -63,6 +64,17 @@ const saving = ref(false)
 
 const isEdit = computed(() => !!props.location)
 
+/** What the fields said when the dialog opened, to tell typed text from none. */
+const opened = ref('')
+const typed = () =>
+  JSON.stringify([name.value, description.value, address.value, mapUrl.value, contact.value])
+const { confirmLeave } = useUnsavedChanges(() => props.open && typed() !== opened.value)
+
+async function onOpenChange(open: boolean) {
+  if (!open && (saving.value || !(await confirmLeave()))) return
+  emit('update:open', open)
+}
+
 watch(
   () => props.open,
   (open) => {
@@ -73,6 +85,7 @@ watch(
     address.value = loc?.address ?? ''
     mapUrl.value = loc?.map_url ?? ''
     contact.value = loc?.contact ?? ''
+    opened.value = typed()
   },
   { immediate: true },
 )
@@ -123,7 +136,7 @@ async function save() {
 </script>
 
 <template>
-  <ResponsiveDialog :open="props.open" @update:open="emit('update:open', $event)">
+  <ResponsiveDialog :open="props.open" @update:open="onOpenChange">
     <ResponsiveDialogContent :priority="priority" data-testid="location-form-dialog">
       <ResponsiveDialogHeader>
         <ResponsiveDialogTitle>
@@ -203,7 +216,7 @@ async function save() {
         </form>
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
-        <Button variant="outline" @click="emit('update:open', false)">
+        <Button variant="outline" @click="onOpenChange(false)">
           {{ t('common.actions.cancel') }}
         </Button>
         <Button

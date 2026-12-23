@@ -9,8 +9,8 @@
  * disabled, saying which team they belong to, so nobody hunts for a task that
  * is missing for a reason.
  *
- * A task that gives vouchers says that people signing up through the list earn
- * them too.
+ * A task that gives vouchers carries a badge, and one line under the list says
+ * that people signing up through it earn them too.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 
@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n'
 import { useSharedListFormat } from '@/composables/useSharedListFormat'
 import { useSharedListWizardApi } from '@/composables/useSharedListWizardApi'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -86,6 +87,8 @@ async function load(append = false) {
 onMounted(() => load())
 watch(q, () => load())
 
+const anyVouchers = computed(() => items.value.some((task) => !task.team && task.earns_vouchers))
+
 function onCheck(task: SharedListCandidate, value: boolean | 'indeterminate') {
   if (value === true) emit('pick', task)
   else emit('unpick', task.id)
@@ -144,19 +147,30 @@ const lockedHint = computed(() => {
             :disabled="!!task.team"
             :aria-describedby="
               !task.team && task.earns_vouchers
-                ? `wizard-task-meta-${task.id} wizard-task-vouchers-${task.id}`
+                ? `wizard-task-meta-${task.id} wizard-vouchers-hint`
                 : `wizard-task-meta-${task.id}`
             "
             :data-testid="`wizard-task-check-${task.id}`"
             @update:model-value="(value) => onCheck(task, value)"
           />
           <div class="grid min-w-0 gap-0.5">
-            <Label
-              :for="`wizard-task-${task.id}`"
-              class="block cursor-pointer leading-snug font-semibold break-words"
-            >
-              {{ task.name }}
-            </Label>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Label
+                :for="`wizard-task-${task.id}`"
+                class="block min-w-0 cursor-pointer leading-snug font-semibold break-words"
+              >
+                {{ task.name }}
+              </Label>
+              <Badge
+                v-if="!task.team && task.earns_vouchers"
+                variant="secondary"
+                class="gap-1"
+                :data-testid="`wizard-task-vouchers-${task.id}`"
+              >
+                <Ticket class="size-3" aria-hidden="true" />
+                {{ t('sharedListWizard.picker.vouchersBadge') }}
+              </Badge>
+            </div>
             <p
               :id="`wizard-task-meta-${task.id}`"
               class="text-xs"
@@ -171,15 +185,6 @@ const lockedHint = computed(() => {
                 }}
                 · {{ daysText(task.dates) }}
               </template>
-            </p>
-            <p
-              v-if="!task.team && task.earns_vouchers"
-              :id="`wizard-task-vouchers-${task.id}`"
-              class="flex items-start gap-1 text-xs text-muted-foreground"
-              :data-testid="`wizard-task-vouchers-${task.id}`"
-            >
-              <Ticket class="mt-px size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              {{ t('sharedListWizard.picker.vouchers') }}
             </p>
             <p
               v-if="pickedIds.has(task.id) && problemOf(task.id) !== 'none'"
@@ -249,6 +254,16 @@ const lockedHint = computed(() => {
         <X class="size-3 shrink-0" aria-hidden="true" />
       </button>
     </div>
+
+    <p
+      v-if="anyVouchers"
+      id="wizard-vouchers-hint"
+      class="flex items-start gap-1.5 text-xs text-muted-foreground"
+      data-testid="wizard-vouchers-hint"
+    >
+      <Ticket class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+      {{ t('sharedListWizard.picker.vouchers') }}
+    </p>
 
     <p v-if="lockedHint" class="flex items-start gap-1.5 text-xs text-muted-foreground">
       <Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />

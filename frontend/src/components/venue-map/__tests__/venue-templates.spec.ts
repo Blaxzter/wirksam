@@ -292,7 +292,7 @@ describe('New map: managing my templates', () => {
 
     await pickMenuItem(q('template-actions', q('template-card-t2')), 'template-delete')
     expect(confirmDestructive).toHaveBeenCalledWith(
-      expect.objectContaining({ text: expect.stringContaining('Halle') }),
+      expect.objectContaining({ title: expect.stringContaining('Halle') }),
     )
     expect(api.delete).toHaveBeenCalledWith({ url: '/venue-templates/t2' })
     expect(document.querySelector('[data-testid="template-card-t2"]')).toBeNull()

@@ -345,6 +345,9 @@ async def _load_attention(
                         now.date() + dt.timedelta(days=ATTENTION_HORIZON_DAYS),
                     ),
                 ),
+                # Nobody can be found for this morning's shift any more, and
+                # the task list these counts link to leaves it out.
+                _unfinished_shift_condition(clocks),
                 col(Task.status) == "published",
                 scope,
                 extra,

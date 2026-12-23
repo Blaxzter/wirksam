@@ -31,7 +31,7 @@ const cell = (tool: string, criterion: string) =>
         </caption>
         <thead class="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th scope="col" class="w-36 px-4 py-3 font-semibold">
+            <th scope="col" class="w-44 px-4 py-3 font-semibold">
               {{ t('preauth.alternatives.table.toolColumn') }}
             </th>
             <th

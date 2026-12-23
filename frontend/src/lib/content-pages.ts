@@ -17,6 +17,8 @@
  * link-preview card.
  */
 
+import type { ScreenshotFocus } from '@/composables/useScreenshotSource'
+
 export interface UseCaseStep {
   /** Key under `preauth.useCases.<useCase>.steps.items`. */
   key: string
@@ -144,6 +146,37 @@ export const COMPARISON_SCREENSHOTS = [
   { key: 'shifts', screenshot: 'shift-schedule' },
   { key: 'bookings', screenshot: 'my-bookings' },
 ] as const
+
+/**
+ * The phone's capture of each screenshot above and of the landing page's rows,
+ * by the name of the computer's, with where in it (as a share of its height)
+ * the part to show in the page starts. On a phone the computer's capture is too
+ * small to read, even in the viewer.
+ */
+export const PHONE_CAPTURES: Readonly<Record<string, { name: string; from: number }>> = {
+  availability: { name: 'availability-phone', from: 0.24 },
+  'clone-event': { name: 'clone-event-phone', from: 0.07 },
+  'my-bookings': { name: 'helper-bookings-phone', from: 0.07 },
+  'notification-preferences': { name: 'notification-preferences-phone', from: 0.08 },
+  'shift-schedule': { name: 'shift-schedule-phone', from: 0.09 },
+  'task-detail': { name: 'task-detail-phone', from: 0.07 },
+  tasks: { name: 'tasks-phone', from: 0.08 },
+  'venue-map': { name: 'venue-map-phone', from: 0.13 },
+}
+
+/** Which capture to show of a screenshot, and which part of it if not all. */
+export interface Capture {
+  name: string
+  phone?: boolean
+  focus?: ScreenshotFocus
+}
+
+/** `focus` is the part of the computer's capture to show; the phone's has its own. */
+export function captureOf(name: string, narrow: boolean, focus?: ScreenshotFocus): Capture {
+  const phone = narrow ? PHONE_CAPTURES[name] : undefined
+  if (!phone) return { name, focus }
+  return { name: phone.name, phone: true, focus: { x: 0, y: phone.from, zoom: 1 } }
+}
 
 /** Feature pages explain what something does, guides how to set it up, step by step. */
 export type DocKind = 'feature' | 'guide'

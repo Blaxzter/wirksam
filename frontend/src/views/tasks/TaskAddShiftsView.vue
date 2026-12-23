@@ -3,7 +3,7 @@ import { computed, onMounted, ref, toRaw, watch } from 'vue'
 
 import type { DateValue } from '@internationalized/date'
 import { parseDate } from '@internationalized/date'
-import { ArrowLeft, CalendarDays, CalendarPlus, Clock, Plus, X } from '@lucide/vue'
+import { ArrowLeft, CalendarDays, CalendarPlus, Clock, Plus, TriangleAlert, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -13,9 +13,11 @@ import { useBreadcrumbStore } from '@/stores/breadcrumb'
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useFormatters } from '@/composables/useFormatters'
 import {
+  type PreviewShift,
   type RemainderMode,
   type ScheduleConfig,
   eachDateInRange,
+  slotKey,
   useShiftPreview,
 } from '@/composables/useShiftPreview'
 
@@ -32,8 +34,9 @@ import LocationPicker from '@/components/locations/LocationPicker.vue'
 import ScheduleConfigForm from '@/components/tasks/ScheduleConfigForm.vue'
 import ShiftPreviewGrid from '@/components/tasks/ShiftPreviewGrid.vue'
 
-import type { EventRead, TaskRead } from '@/client/types.gen'
+import type { EventRead, ShiftListResponse, TaskRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { isScheduleComplete } from '@/lib/schedule'
 
 const { t } = useI18n()
 const { formatDateLabel } = useFormatters()
@@ -147,6 +150,7 @@ const scheduleConfig = computed<ScheduleConfig>(() => ({
 }))
 
 const {
+  activeShifts,
   totalShifts,
   totalDays,
   shiftsByDate,
@@ -155,6 +159,38 @@ const {
   toggleShiftExclusion,
   isShiftExcluded,
 } = useShiftPreview(scheduleConfig)
+
+/** "4 shifts across 2 days", each number with its own singular. */
+const previewSummary = computed(() =>
+  t('duties.tasks.createView.preview.summary', {
+    shifts: t('duties.tasks.detail.shiftsCount', { count: totalShifts.value }, totalShifts.value),
+    days: t('duties.tasks.createView.preview.days', { count: totalDays.value }, totalDays.value),
+  }),
+)
+
+/**
+ * When the task's shifts are now. The same time twice is allowed (two bars, say),
+ * but it doubles the people needed, so the preview marks it.
+ */
+const existingTimes = ref(new Set<string>())
+const isDuplicate = (shift: PreviewShift) => existingTimes.value.has(slotKey(shift))
+const duplicateCount = computed(() => activeShifts.value.filter(isDuplicate).length)
+
+const loadExistingTimes = async () => {
+  try {
+    const response = await get<{ data: ShiftListResponse }>({
+      url: '/shifts/',
+      query: { task_id: eventId.value, limit: 200 },
+    })
+    existingTimes.value = new Set(
+      response.data.items
+        .filter((s) => s.start_time && s.end_time)
+        .map((s) => `${s.date}|${clockValue(s.start_time!)}|${clockValue(s.end_time!)}`),
+    )
+  } catch {
+    // Non-critical: only the hint about shifts that are already there is missing.
+  }
+}
 
 watch(rangeStartDate, (val) => {
   if (val && rangeEndDate.value && rangeEndDate.value.compare(val) < 0) {
@@ -188,9 +224,13 @@ const isDatesValid = computed(() => {
 const isValid = computed(() => {
   return (
     isDatesValid.value &&
-    !!defaultStartTime.value &&
-    !!defaultEndTime.value &&
-    shiftDurationMinutes.value >= 1 &&
+    isScheduleComplete({
+      startTime: defaultStartTime.value,
+      endTime: defaultEndTime.value,
+      shiftMinutes: shiftDurationMinutes.value,
+      people: peoplePerShift.value,
+      exceptions: overrides.value,
+    }) &&
     totalShifts.value > 0
   )
 })
@@ -211,6 +251,8 @@ const loadTask = async () => {
       router.replace({ name: 'task-detail', params: { eventId: eventId.value } })
       return
     }
+
+    void loadExistingTimes()
 
     // Fetch task event for date constraints
     if (ev.event_id) {
@@ -286,7 +328,8 @@ const handleSubmit = async () => {
       },
     })
 
-    toast.success(t('duties.tasks.addShiftsView.success', { count: response.data.shifts_added }))
+    const added = response.data.shifts_added
+    toast.success(t('duties.tasks.addShiftsView.success', { count: added }, added))
     router.push({ name: 'task-detail', params: { eventId: eventId.value } })
   } catch (error) {
     toastApiError(error)
@@ -330,7 +373,7 @@ onMounted(loadTask)
       <!-- Batch Details (location / category) -->
       <Card data-testid="section-batch">
         <CardHeader>
-          <CardTitle>{{ t('duties.tasks.addShiftsView.sections.batch') }}</CardTitle>
+          <CardTitle as="h2">{{ t('duties.tasks.addShiftsView.sections.batch') }}</CardTitle>
           <CardDescription>{{
             t('duties.tasks.addShiftsView.sections.batchDesc')
           }}</CardDescription>
@@ -347,8 +390,8 @@ onMounted(loadTask)
               />
             </div>
             <div class="space-y-2">
-              <Label>{{ t('duties.tasks.fields.category') }}</Label>
-              <Input v-model="category" />
+              <Label for="batch-category">{{ t('duties.tasks.fields.category') }}</Label>
+              <Input id="batch-category" v-model="category" />
             </div>
           </div>
         </CardContent>
@@ -360,7 +403,7 @@ onMounted(loadTask)
           <div class="flex items-center gap-3">
             <CalendarDays class="h-5 w-5 text-primary" />
             <div>
-              <CardTitle>{{ t('duties.tasks.createView.sections.dates') }}</CardTitle>
+              <CardTitle as="h2">{{ t('duties.tasks.createView.sections.dates') }}</CardTitle>
               <CardDescription>{{
                 t('duties.tasks.createView.sections.datesDesc')
               }}</CardDescription>
@@ -368,7 +411,11 @@ onMounted(loadTask)
           </div>
         </CardHeader>
         <CardContent class="space-y-4">
-          <RadioGroup v-model="dateMode" class="flex gap-4">
+          <RadioGroup
+            v-model="dateMode"
+            class="flex flex-wrap gap-x-4 gap-y-3"
+            :aria-label="t('duties.tasks.createView.sections.dates')"
+          >
             <div class="flex items-center gap-2">
               <RadioGroupItem value="single" id="dm-single" />
               <Label for="dm-single">{{ t('duties.tasks.createView.dateMode.single') }}</Label>
@@ -385,23 +432,30 @@ onMounted(loadTask)
 
           <!-- Single date -->
           <div v-if="dateMode === 'single'" class="space-y-2">
-            <Label>{{ t('duties.shifts.fields.date') }} *</Label>
-            <DatePicker v-model="singleDate" :min-value="eventMinDate" :max-value="eventMaxDate" />
+            <Label for="task-date">{{ t('duties.shifts.fields.date') }} *</Label>
+            <DatePicker
+              id="task-date"
+              v-model="singleDate"
+              :min-value="eventMinDate"
+              :max-value="eventMaxDate"
+            />
           </div>
 
           <!-- Date range -->
-          <div v-if="dateMode === 'range'" class="grid grid-cols-2 gap-4">
+          <div v-if="dateMode === 'range'" class="grid grid-cols-2 gap-4 max-[379px]:grid-cols-1">
             <div class="space-y-2">
-              <Label>{{ t('duties.tasks.fields.startDate') }} *</Label>
+              <Label for="task-start-date">{{ t('duties.tasks.fields.startDate') }} *</Label>
               <DatePicker
+                id="task-start-date"
                 v-model="rangeStartDate"
                 :min-value="eventMinDate"
                 :max-value="rangeEndDate || eventMaxDate"
               />
             </div>
             <div class="space-y-2">
-              <Label>{{ t('duties.tasks.fields.endDate') }} *</Label>
+              <Label for="task-end-date">{{ t('duties.tasks.fields.endDate') }} *</Label>
               <DatePicker
+                id="task-end-date"
                 v-model="rangeEndDate"
                 :min-value="rangeStartDate || eventMinDate"
                 :max-value="eventMaxDate"
@@ -414,8 +468,9 @@ onMounted(loadTask)
           <div v-if="dateMode === 'specific'" class="space-y-3">
             <div class="flex items-end gap-3">
               <div class="flex-1 space-y-2">
-                <Label>{{ t('duties.tasks.createView.addDate') }}</Label>
+                <Label for="task-add-date">{{ t('duties.shifts.fields.date') }}</Label>
                 <DatePicker
+                  id="task-add-date"
                   v-model="specificDatePicker"
                   :min-value="eventMinDate"
                   :max-value="eventMaxDate"
@@ -463,7 +518,7 @@ onMounted(loadTask)
           <div class="flex items-center gap-3">
             <Clock class="h-5 w-5 text-primary" />
             <div>
-              <CardTitle>{{ t('duties.tasks.createView.sections.schedule') }}</CardTitle>
+              <CardTitle as="h2">{{ t('duties.tasks.createView.sections.schedule') }}</CardTitle>
               <CardDescription>{{
                 t('duties.tasks.createView.sections.scheduleDesc')
               }}</CardDescription>
@@ -490,20 +545,15 @@ onMounted(loadTask)
       <!-- Preview -->
       <Card data-testid="section-preview">
         <CardHeader>
-          <div class="flex items-center justify-between">
-            <div>
-              <CardTitle>{{ t('duties.tasks.createView.sections.preview') }}</CardTitle>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <CardTitle as="h2">{{ t('duties.tasks.createView.sections.preview') }}</CardTitle>
               <CardDescription>{{
                 t('duties.tasks.createView.sections.previewDesc')
               }}</CardDescription>
             </div>
-            <Badge v-if="totalShifts > 0" variant="secondary">
-              {{
-                t('duties.tasks.createView.preview.summary', {
-                  shifts: totalShifts,
-                  days: totalDays,
-                })
-              }}
+            <Badge v-if="totalShifts > 0" variant="secondary" class="self-start sm:self-center">
+              {{ previewSummary }}
             </Badge>
           </div>
         </CardHeader>
@@ -511,18 +561,32 @@ onMounted(loadTask)
           <div v-if="totalShifts === 0" class="py-8 text-center text-muted-foreground">
             {{ t('duties.tasks.createView.preview.noShifts') }}
           </div>
-          <div v-else>
+          <div v-else class="space-y-4">
+            <p class="text-sm text-muted-foreground">
+              {{ t('duties.tasks.createView.preview.clickToExclude') }}
+            </p>
             <ShiftPreviewGrid
               :shifts-by-date="shiftsByDate"
               :is-shift-excluded="isShiftExcluded"
+              :is-duplicate="isDuplicate"
               @toggle-exclusion="toggleShiftExclusion"
             />
           </div>
         </CardContent>
       </Card>
 
+      <p
+        v-if="duplicateCount > 0"
+        role="status"
+        class="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm"
+        data-testid="add-shifts-duplicates"
+      >
+        <TriangleAlert class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+        {{ t('duties.tasks.addShiftsView.duplicates', { count: duplicateCount }, duplicateCount) }}
+      </p>
+
       <!-- Actions -->
-      <div class="flex justify-end gap-3">
+      <div class="flex justify-end gap-3 max-[359px]:flex-col-reverse">
         <Button
           data-testid="btn-cancel"
           variant="outline"

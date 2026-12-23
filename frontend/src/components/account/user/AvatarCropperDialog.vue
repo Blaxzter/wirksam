@@ -32,6 +32,7 @@
             image-restriction="fit-area"
             :background="true"
             @ready="onReady"
+            @error="emit('error')"
           />
         </div>
 
@@ -91,6 +92,8 @@ const props = defineProps<Props>()
 const emit = defineEmits<{
   confirm: [blob: Blob]
   cancel: []
+  /** The file is not a picture this browser can open. */
+  error: []
 }>()
 
 // `Cropper` doesn't ship strict types for its instance methods we use here.

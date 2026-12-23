@@ -91,7 +91,9 @@
     "marker": {
         "close": "Close",
         "delete": "Remove pin",
-        "deleteConfirm": "Remove the pin “{name}” from this map?",
+        "deleteConfirm": "“{name}” comes off this map.",
+        "deleteTitle": "Remove this pin?",
+        "deleted": "Pin removed",
         "kind": "Type",
         "label": "Label",
         "labelPlaceholder": "e.g. North gate",
@@ -111,7 +113,8 @@
     "picture": {
         "add": "Put a picture underneath",
         "remove": "Remove picture",
-        "removeConfirm": "Remove the picture from “{name}”? Your drawing and pins stay.",
+        "removeConfirm": "“{name}” keeps your drawing and the pins.",
+        "removeTitle": "Remove the picture?",
         "removed": "Picture removed",
         "replace": "Replace picture",
         "title": "Picture"
@@ -120,7 +123,8 @@
         "added": "Pin added",
         "banner": "Tap the map where “{name}” is.",
         "cancel": "Cancel",
-        "centre": "Put it in the middle"
+        "centre": "Put it in the middle",
+        "undo": "Undo"
     },
     "plans": {
         "actions": "Map options",
@@ -128,7 +132,8 @@
         "addTitle": "New map",
         "created": "Map added",
         "delete": "Delete map",
-        "deleteConfirm": "Delete the map “{name}” with all its pins? The locations themselves stay.",
+        "deleteConfirm": "All its pins go with it. The locations themselves stay.",
+        "deleteTitle": "Delete the map “{name}”?",
         "deleted": "Map deleted",
         "empty": "No map yet",
         "emptyHint": "Start with one map, for example of the whole grounds. You can add more later, like one per floor of a building.",
@@ -156,7 +161,8 @@
         "actions": "Options for template “{name}”",
         "createdFrom": "Map added from the template. Now place your pins.",
         "delete": "Delete template",
-        "deleteConfirm": "Delete the template “{name}”? Maps you already made from it stay as they are.",
+        "deleteConfirm": "Maps you already made from it stay as they are.",
+        "deleteTitle": "Delete the template “{name}”?",
         "deleted": "Template deleted",
         "empty": "No templates yet",
         "emptyHint": "Open a map you have drawn and choose “Save as template” in its menu (⋮). You can then start new maps from it in all your events.",
@@ -180,12 +186,12 @@
         "polygon": "Shape",
         "prop": "Decoration",
         "rect": "Rectangle",
-        "redo": "Redo",
+        "redo": "Redo drawing",
         "select": "Select",
         "shortcutsHint": "Shortcuts: V select, R rectangle, P shape, L line, T text, D decoration, G snapping. With a decoration selected: Q/E turn, +/− size. Ctrl+Z undoes drawing steps (not pins).",
         "snap": "Snap to grid",
         "title": "Drawing tools",
-        "undo": "Undo"
+        "undo": "Undo drawing"
     },
     "upload": {
         "choose": "Choose picture",

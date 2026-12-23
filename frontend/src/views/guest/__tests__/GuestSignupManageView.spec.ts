@@ -220,9 +220,12 @@ describe('GuestSignupManageView: the link', () => {
     expect(window.location.hash).toBe('#cookies')
   })
 
-  it('shows a link without a token as one that does not work, without asking', async () => {
+  it('asks for the link again on a reload, and does not call it dead', async () => {
     const { wrapper } = await mountPage(manageView(), '')
-    expect(byTestId(wrapper, 'guest-manage-not-found').exists()).toBe(true)
+    expect(byTestId(wrapper, 'guest-manage-unopened').text()).toContain(
+      i18n.global.t('guestSignup.manage.unopened.title'),
+    )
+    expect(byTestId(wrapper, 'guest-manage-not-found').exists()).toBe(false)
     expect(holders.post).not.toHaveBeenCalled()
   })
 
@@ -627,6 +630,36 @@ describe('GuestSignupManageView: vouchers', () => {
     const cards = two.wrapper.findAll('[data-testid="vouchers-card-stub"]')
     expect(cards.map((c) => c.text())).toEqual(['Summer fair', 'Winter fair'])
     expect(cards[0]!.attributes('data-named')).toBe('true')
+  })
+
+  it('puts the shifts first until there are vouchers to use, and then stays that way', async () => {
+    const vouchersFirst = (wrapper: VueWrapper) =>
+      !!(
+        byTestId(wrapper, 'vouchers-card-stub').element.compareDocumentPosition(
+          wrapper.find('#guest-manage-shifts').element,
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    const used = voucherAccount({
+      account: { summary: summary({ available: 0 }), shifts: [], entries: [] },
+    })
+
+    const before = await mountPage(manageView({ vouchers: [used] }), '#token-123', stubs)
+    expect(vouchersFirst(before.wrapper)).toBe(false)
+    before.wrapper.unmount()
+
+    const { wrapper } = await mountPage(
+      manageView({ vouchers: [voucherAccount()] }),
+      '#token-123',
+      stubs,
+    )
+    expect(vouchersFirst(wrapper)).toBe(true)
+    // The last one redeemed must not take the card away from under its code.
+    const card = byTestId(wrapper, 'vouchers-card-stub').element
+    holders.post.mockResolvedValueOnce({ data: manageView({ vouchers: [used] }) })
+    await byTestId(wrapper, 'stub-redeemed').trigger('click')
+    await flushPromises()
+    expect(vouchersFirst(wrapper)).toBe(true)
+    expect(byTestId(wrapper, 'vouchers-card-stub').element).toBe(card)
   })
 
   it('reads the page again once a code was used', async () => {

@@ -58,11 +58,16 @@ function onConfirmRemove() {
 </script>
 
 <template>
+  <!-- The names of the channels show where the row itself has room for them, not
+       the screen: beside the booking on a wide screen it is phone-sized. -->
   <div
-    class="flex items-center gap-3 rounded-lg border p-3"
-    :class="{ 'border-dashed opacity-50': readonly }"
+    class="@container flex items-center gap-3 rounded-lg border p-3"
+    :class="{ 'border-dashed': readonly }"
   >
-    <div class="flex-1 text-sm" :class="readonly ? '' : 'font-medium'">
+    <div
+      class="min-w-0 flex-1 text-sm"
+      :class="readonly ? 'text-muted-foreground' : 'font-medium'"
+    >
       {{ offsetLabel }}
     </div>
 
@@ -78,13 +83,16 @@ function onConfirmRemove() {
           <Tooltip>
             <TooltipTrigger as-child>
               <button
-                class="flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground"
+                type="button"
+                class="flex min-h-6 items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground"
+                :aria-label="t(`notifications.channels.${ch}`)"
+                aria-pressed="true"
                 @click="toast.info(t('notifications.reminders.lastChannelHint'))"
               >
                 <Mail v-if="ch === 'email'" :size="14" />
                 <Smartphone v-else-if="ch === 'push'" :size="14" />
                 <MessageCircle v-else :size="14" />
-                <span class="hidden md:inline">{{ t(`notifications.channels.${ch}`) }}</span>
+                <span class="hidden @md:inline">{{ t(`notifications.channels.${ch}`) }}</span>
               </button>
             </TooltipTrigger>
             <TooltipContent>
@@ -111,9 +119,10 @@ function onConfirmRemove() {
           "
         >
           <button
+            type="button"
             :disabled="loading"
             :class="[
-              'flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors',
+              'flex min-h-6 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors',
               channels.includes(ch)
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted text-muted-foreground hover:bg-muted/80',
@@ -125,7 +134,7 @@ function onConfirmRemove() {
             <Mail v-if="ch === 'email'" :size="14" />
             <Smartphone v-else-if="ch === 'push'" :size="14" />
             <MessageCircle v-else :size="14" />
-            <span class="hidden md:inline">{{ t(`notifications.channels.${ch}`) }}</span>
+            <span class="hidden @md:inline">{{ t(`notifications.channels.${ch}`) }}</span>
           </button>
         </HintTooltip>
       </template>
@@ -136,17 +145,19 @@ function onConfirmRemove() {
       <span
         v-for="ch in channels"
         :key="ch"
+        role="img"
+        :aria-label="t(`notifications.channels.${ch}`)"
         class="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
       >
         <Mail v-if="ch === 'email'" :size="14" />
         <Smartphone v-else-if="ch === 'push'" :size="14" />
         <MessageCircle v-else :size="14" />
-        <span class="hidden md:inline">{{ t(`notifications.channels.${ch}`) }}</span>
+        <span class="hidden @md:inline">{{ t(`notifications.channels.${ch}`) }}</span>
       </span>
     </div>
 
     <!-- Status badge for past reminders -->
-    <span v-if="readonly && statusLabel" class="rounded-full border px-2 py-0.5 text-xs">
+    <span v-if="readonly && statusLabel" class="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
       {{ statusLabel }}
     </span>
 
@@ -183,7 +194,11 @@ function onConfirmRemove() {
                   @click.stop="toast.info(t('notifications.reminders.lastChannelHint'))"
                 >
                   <Lock :size="12" class="text-muted-foreground" />
-                  <Switch :model-value="true" class="pointer-events-none" />
+                  <Switch
+                    :model-value="true"
+                    class="pointer-events-none"
+                    :aria-label="t(`notifications.channels.${ch}`)"
+                  />
                 </span>
               </TooltipTrigger>
               <TooltipContent>
@@ -194,6 +209,7 @@ function onConfirmRemove() {
           <Switch
             v-else
             :model-value="channels.includes(ch)"
+            :aria-label="t(`notifications.channels.${ch}`)"
             @update:model-value="$emit('toggle-channel', ch)"
           />
         </div>

@@ -16,6 +16,13 @@ export interface CalendarTask {
   /** The team the task is reserved for, and whether that locks the viewer out. */
   team_name?: string | null
   locked_by_team?: boolean
+  /** The viewer runs the task, so they also see it while it is a draft. */
+  can_manage?: boolean
+  vouchers_per_shift?: number
+  /** The zone of the task's event, which its shifts' times are in. */
+  event_timezone?: string | null
+  /** Shifts in the dates on screen; only the calendar's own feed counts them. */
+  total_shifts?: number | null
 }
 
 /** Minimal task event shape used by the calendar. */
@@ -24,15 +31,8 @@ export interface CalendarEvent {
   name: string
   start_date: string
   end_date: string
-}
-
-export interface BookingCalendarItem {
-  id: string
-  slotId: string
-  date: string
-  title: string
-  startTime?: string | null | undefined
-  endTime?: string | null | undefined
+  /** Whether the viewer has a page to go to; without one the bar is plain text. */
+  canOpen?: boolean
 }
 
 export interface CalendarDay {
@@ -40,7 +40,6 @@ export interface CalendarDay {
   dateStr: string | null
   tasks: CalendarTask[]
   events: CalendarEvent[]
-  bookings: BookingCalendarItem[]
 }
 
 export interface EventBar {
@@ -71,18 +70,15 @@ export interface CalendarWeek {
 
 export type ViewMode = 'month' | 'week' | 'day'
 
-export interface ShiftCalendarEmits {
-  navigateTask: [task: CalendarTask]
-  navigateGroup: [event: CalendarEvent]
-  navigateBooking: [booking: BookingCalendarItem]
-}
+/** Height of an event or task bar, and from one bar to the next, in pixels. */
+export const BAR_HEIGHT = 24
+export const LANE_HEIGHT = 26
 
 export const EMPTY_DAY: CalendarDay = {
   date: null,
   dateStr: null,
   tasks: [],
   events: [],
-  bookings: [],
 }
 
 export function computeEventBars(weekDays: CalendarDay[]): EventBar[] {
@@ -162,17 +158,4 @@ export function dateToStr(d: Date): string {
 export function isToday(date: Date | null): boolean {
   if (!date) return false
   return dateToStr(date) === dateToStr(new Date())
-}
-
-export function statusVariant(status?: string) {
-  switch (status) {
-    case 'published':
-      return 'default' as const
-    case 'draft':
-      return 'secondary' as const
-    case 'archived':
-      return 'outline' as const
-    default:
-      return 'secondary' as const
-  }
 }

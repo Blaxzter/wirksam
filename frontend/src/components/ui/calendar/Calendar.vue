@@ -2,11 +2,12 @@
 import type { HTMLAttributes, Ref } from 'vue'
 import { computed, toRaw } from 'vue'
 
-import { getLocalTimeZone, today } from '@internationalized/date'
+import { endOfMonth, getLocalTimeZone, startOfMonth, today } from '@internationalized/date'
 import { createReusableTemplate, reactiveOmit, useVModel } from '@vueuse/core'
 import type { CalendarRootEmits, CalendarRootProps, DateValue } from 'reka-ui'
 import { CalendarRoot, useDateFormatter, useForwardPropsEmits } from 'reka-ui'
 import { createYear, createYearRange, toDate } from 'reka-ui/date'
+import { useI18n } from 'vue-i18n'
 
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
@@ -59,7 +60,17 @@ const props = withDefaults(
 )
 const emits = defineEmits<CalendarRootEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class', 'layout', 'placeholder', 'highlight', 'markedDays', 'markers')
+const delegatedProps = reactiveOmit(
+  props,
+  'class',
+  'layout',
+  'placeholder',
+  'highlight',
+  'markedDays',
+  'markers',
+)
+
+const { t } = useI18n()
 
 function isHighlighted(date: DateValue): boolean {
   return !!props.highlight && date.compare(props.highlight) === 0
@@ -83,10 +94,42 @@ function markerColor(date: DateValue): string {
   return markerColors.default
 }
 
-const placeholder = useVModel(props, 'placeholder', emits, {
+/** The nearest day that may be chosen. */
+function withinBounds(date: DateValue): DateValue {
+  if (props.minValue && date.compare(props.minValue) < 0) return props.minValue
+  if (props.maxValue && date.compare(props.maxValue) > 0) return props.maxValue
+  return date
+}
+
+const chosen = computed(() =>
+  Array.isArray(props.modelValue) ? props.modelValue[0] : props.modelValue,
+)
+
+const visibleDay = useVModel(props, 'placeholder', emits, {
   passive: true,
-  defaultValue: props.defaultPlaceholder ?? today(getLocalTimeZone()),
+  defaultValue: withinBounds(props.defaultPlaceholder ?? chosen.value ?? today(getLocalTimeZone())),
 }) as Ref<DateValue>
+
+/**
+ * The day that takes focus, which also decides the month on screen: at first
+ * the chosen day, else today. Not stock: kept inside min/max, because reka makes
+ * no other day of its month reachable by keyboard when this one is disabled.
+ */
+const placeholder = computed({
+  get: () => visibleDay.value,
+  set: (date: DateValue) => {
+    visibleDay.value = withinBounds(date)
+  },
+})
+
+/** A month of the menu with no day in it that may be chosen. */
+function isMonthOutOfBounds(month: DateValue): boolean {
+  const { minValue, maxValue } = props
+  return (
+    (!!minValue && endOfMonth(month).compare(minValue) < 0) ||
+    (!!maxValue && startOfMonth(month).compare(maxValue) > 0)
+  )
+}
 
 const formatter = useDateFormatter(props.locale ?? 'en')
 
@@ -119,12 +162,14 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 <template>
   <DefineMonthTemplate v-slot="{ date }">
-    <div class="**:data-[shift=native-select-icon]:right-1">
+    <div class="**:data-[slot=native-select-icon]:right-1">
       <div class="relative">
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
           {{ formatter.custom(toDate(date), { month: 'short' }) }}
         </div>
         <NativeSelect
+          :aria-label="t('utils.calendar.month')"
+          :model-value="date.month"
           class="text-xs h-8 pr-6 pl-2 text-transparent relative"
           @change="
             (e: Event) => {
@@ -138,7 +183,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
             v-for="month in createYear({ dateObj: date })"
             :key="month.toString()"
             :value="month.month"
-            :selected="date.month === month.month"
+            :disabled="isMonthOutOfBounds(month)"
           >
             {{ formatter.custom(toDate(month), { month: 'short' }) }}
           </NativeSelectOption>
@@ -148,12 +193,14 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
   </DefineMonthTemplate>
 
   <DefineYearTemplate v-slot="{ date }">
-    <div class="**:data-[shift=native-select-icon]:right-1">
+    <div class="**:data-[slot=native-select-icon]:right-1">
       <div class="relative">
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
           {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
         </div>
         <NativeSelect
+          :aria-label="t('utils.calendar.year')"
+          :model-value="date.year"
           class="text-xs h-8 pr-6 pl-2 text-transparent relative"
           @change="
             (e: Event) => {
@@ -163,12 +210,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
             }
           "
         >
-          <NativeSelectOption
-            v-for="year in yearRange"
-            :key="year.toString()"
-            :value="year.year"
-            :selected="date.year === year.year"
-          >
+          <NativeSelectOption v-for="year in yearRange" :key="year.toString()" :value="year.year">
             {{ formatter.custom(toDate(year), { year: 'numeric' }) }}
           </NativeSelectOption>
         </NativeSelect>

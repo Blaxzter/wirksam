@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
-import { AlertTriangle, FlaskConicalIcon } from '@lucide/vue'
+import { CalendarCheck, FlaskConicalIcon } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -25,6 +26,7 @@ import type { EventStats } from '@/components/select-event/SelectableEventCard.v
 
 import type { EventListResponse, EventRead, TaskFeedResponse } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusHeading } from '@/lib/utils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -54,8 +56,23 @@ const expiredVoucherEventId = computed(() => {
   return (event.voucher_task_count ?? 0) > 0 ? event.id : null
 })
 
+/**
+ * Its name, for "… is over". Kept, because picking another event replaces the
+ * selected one while this screen is still up.
+ */
+const expiredName = ref<string | null>(null)
+watch(
+  () => authStore.selectedEvent,
+  (event) => {
+    if (event?.is_expired) expiredName.value = event.name
+  },
+  { immediate: true },
+)
+
 const step = ref<1 | 2>(1)
-const phase = ref<'intro' | 'main'>('intro')
+// Back from creating an event: straight to the list, where the new one is
+// marked. The welcome screen would look as if nothing had been saved.
+const phase = ref<'intro' | 'main'>(route.query.created ? 'main' : 'intro')
 
 // Mobile strip layout: 4 panels [H1, M1, H2, M2] for onboarding (forward = always slide left)
 // or 2 panels [Hero, Main] for switch/expired (hero offscreen, main shown).
@@ -65,6 +82,39 @@ const stripTranslateClass = computed(() => {
   if (!onboarding.value) return '-translate-x-1/2'
   if (step.value === 1) return phase.value === 'intro' ? 'translate-x-0' : '-translate-x-1/4'
   return phase.value === 'intro' ? '-translate-x-1/2' : '-translate-x-3/4'
+})
+
+type Panel = 'heroPick' | 'pick' | 'heroNotifications' | 'notifications'
+
+/** Tailwind's `lg`: hero and main side by side, no strip. */
+const isWide = useMediaQuery('(min-width: 1024px)')
+/** The one panel of the strip that is on screen below `lg`. */
+const shownPanel = computed<Panel>(() => {
+  const intro = onboarding.value && phase.value === 'intro'
+  if (step.value === 1) return intro ? 'heroPick' : 'pick'
+  return intro ? 'heroNotifications' : 'notifications'
+})
+/**
+ * The other panels are beside the screen, not gone: without `inert` Tab walks
+ * into them and scrolls the strip along.
+ */
+const offScreen = (panel: Panel) => !isWide.value && shownPanel.value !== panel
+
+const heroPick = ref<InstanceType<typeof SelectEventHeroPane> | null>(null)
+const heroNotifications = ref<InstanceType<typeof SelectEventHeroPane> | null>(null)
+const pickHeading = ref<HTMLElement | null>(null)
+const notificationsHeading = ref<HTMLElement | null>(null)
+
+// The button that changed the panel is out of reach now, so focus moves to the
+// heading of what came.
+watch([step, phase], async () => {
+  await nextTick()
+  if (!isWide.value && phase.value === 'intro') {
+    const hero = step.value === 1 ? heroPick.value : heroNotifications.value
+    hero?.focusHeadline()
+  } else {
+    focusHeading(step.value === 1 ? pickHeading.value : notificationsHeading.value)
+  }
 })
 
 const events = ref<EventRead[]>([])
@@ -102,14 +152,11 @@ async function loadEvents() {
             url: '/tasks/feed',
             query: { view: 'cards', event_id: event.id, all_events: true, limit: 200 },
           })
-          const items = feedRes.data.items
           statsById[event.id] = {
-            taskCount: feedRes.data.total ?? items.length,
-            totalShifts: items.reduce((s, t) => s + (t.total_shifts ?? 0), 0),
-            openShifts: items.reduce((s, t) => s + (t.available_shifts ?? 0), 0),
+            openShifts: feedRes.data.items.reduce((s, t) => s + (t.available_shifts ?? 0), 0),
           }
         } catch {
-          statsById[event.id] = { taskCount: 0, totalShifts: 0, openShifts: 0 }
+          // The card leaves the line out.
         }
       }),
     )
@@ -166,10 +213,11 @@ async function handleRequestJoin(event: EventRead) {
   requestingId.value = event.id
   try {
     await post({ url: `/events/${event.id}/join-request`, body: {} })
-    // Reflect the pending state in place rather than refetching the list.
-    discoverEvents.value = discoverEvents.value.map((e) =>
-      e.id === event.id ? { ...e, join_request_status: 'pending' } : e,
-    )
+    // Reflect the pending state in place rather than refetching the lists.
+    const asPending = (e: EventRead): EventRead =>
+      e.id === event.id ? { ...e, join_request_status: 'pending' } : e
+    discoverEvents.value = discoverEvents.value.map(asPending)
+    featuredEvents.value = featuredEvents.value.map(asPending)
     toast.success(t('duties.events.join.requestSent'))
   } catch (error) {
     toastApiError(error)
@@ -182,6 +230,9 @@ function handleStageSelection(event: EventRead) {
   pendingSelectionId.value = event.id
 }
 
+/** The picked event's name, for the message that ends the flow. */
+const pickedName = () => events.value.find((e) => e.id === pendingSelectionId.value)?.name ?? ''
+
 async function handleCommitSelection() {
   if (!pendingSelectionId.value) return
   submitting.value = true
@@ -193,7 +244,7 @@ async function handleCommitSelection() {
       step.value = 2
       phase.value = 'intro'
     } else {
-      toast.success(t('duties.selectEvent.success'))
+      toast.success(t('duties.selectEvent.nowAt', { name: pickedName() }))
       router.push({ name: 'home' })
     }
   } catch (error) {
@@ -234,7 +285,7 @@ async function savePhone() {
   try {
     await patch({
       url: '/users/me',
-      body: { phone_number: phoneNumber.value || null },
+      body: { phone_number: phoneNumber.value.trim() || null },
     })
   } catch (error) {
     toastApiError(error)
@@ -247,7 +298,7 @@ async function finishOnboarding() {
   if (phoneNumber.value && phoneNumber.value !== (authStore.profile?.phone_number ?? '')) {
     await savePhone()
   }
-  toast.success(t('duties.selectEvent.success'))
+  toast.success(t('duties.selectEvent.allSet', { name: pickedName() }))
   router.push({ name: 'home' })
 }
 
@@ -278,7 +329,13 @@ onMounted(async () => {
     const query = { ...route.query }
     delete query.created
     void router.replace({ query })
-  } else if (events.value.length === 0 || route.query.tab === 'discover') {
+    return
+  }
+  // What was picked before may have ended. A single event needs no picking.
+  if (!events.value.some((e) => e.id === pendingSelectionId.value)) {
+    pendingSelectionId.value = events.value.length === 1 ? events.value[0].id : null
+  }
+  if (events.value.length === 0 || route.query.tab === 'discover') {
     tab.value = 'discover'
   }
 })
@@ -296,6 +353,8 @@ onMounted(async () => {
     >
       <!-- Hero step 1 -->
       <SelectEventHeroPane
+        ref="heroPick"
+        :inert="offScreen('heroPick')"
         :class="[panelWidthClass, 'shrink-0 lg:w-auto', step === 1 ? '' : 'lg:hidden']"
         :step="1"
         :mode="selectMode"
@@ -305,6 +364,7 @@ onMounted(async () => {
 
       <!-- Main step 1: picker -->
       <main
+        :inert="offScreen('pick')"
         :class="[
           'flex flex-col h-full overflow-hidden',
           panelWidthClass,
@@ -319,13 +379,20 @@ onMounted(async () => {
           >
             <div
               v-if="selectMode === 'expired'"
-              class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+              class="rounded-lg border bg-card p-4 text-sm"
+              data-testid="event-expired"
             >
-              <div class="flex items-start gap-2">
-                <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <p class="font-semibold">{{ t('duties.selectEvent.expired.title') }}</p>
-                  <p>{{ t('duties.selectEvent.expired.body') }}</p>
+              <div class="flex items-start gap-3">
+                <CalendarCheck class="size-5 shrink-0 text-primary" aria-hidden="true" />
+                <div class="min-w-0">
+                  <p class="font-semibold break-words">
+                    {{
+                      expiredName
+                        ? t('duties.selectEvent.expired.titleNamed', { name: expiredName })
+                        : t('duties.selectEvent.expired.title')
+                    }}
+                  </p>
+                  <p class="text-muted-foreground">{{ t('duties.selectEvent.expired.body') }}</p>
                   <RouterLink
                     v-if="expiredVoucherEventId"
                     :to="{ name: 'my-vouchers', params: { eventId: expiredVoucherEventId } }"
@@ -339,7 +406,11 @@ onMounted(async () => {
             </div>
 
             <div class="space-y-2">
-              <h1 data-testid="page-heading" class="text-2xl sm:text-3xl font-bold tracking-tight">
+              <h1
+                ref="pickHeading"
+                data-testid="page-heading"
+                class="text-2xl sm:text-3xl font-bold tracking-tight"
+              >
                 {{ t('duties.selectEvent.pick.title') }}
               </h1>
               <p class="text-muted-foreground">{{ t('duties.selectEvent.pick.subtitle') }}</p>
@@ -347,7 +418,7 @@ onMounted(async () => {
                 v-if="sandboxStore.enabled"
                 data-testid="btn-sandbox-start-picker"
                 variant="link"
-                class="h-auto gap-1.5 p-0 text-muted-foreground"
+                class="h-auto max-w-full shrink justify-start gap-1.5 p-0 text-left whitespace-normal text-muted-foreground has-[>svg]:px-0"
                 @click="demoDialogOpen = true"
               >
                 <FlaskConicalIcon class="size-4" />
@@ -396,6 +467,8 @@ onMounted(async () => {
       <!-- Hero step 2 (onboarding only) -->
       <SelectEventHeroPane
         v-if="onboarding"
+        ref="heroNotifications"
+        :inert="offScreen('heroNotifications')"
         :class="[panelWidthClass, 'shrink-0 lg:w-auto', step === 2 ? '' : 'lg:hidden']"
         :step="2"
         :mode="selectMode"
@@ -407,6 +480,7 @@ onMounted(async () => {
       <!-- Main step 2: notifications (onboarding only) -->
       <main
         v-if="onboarding"
+        :inert="offScreen('notifications')"
         :class="[
           'flex flex-col h-full overflow-hidden',
           panelWidthClass,
@@ -420,7 +494,10 @@ onMounted(async () => {
             class="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center space-y-6 px-4 py-6 sm:px-8"
           >
             <div class="space-y-2">
-              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+              <h1
+                ref="notificationsHeading"
+                class="text-2xl sm:text-3xl font-bold tracking-tight break-words hyphens-auto"
+              >
                 {{ t('duties.selectEvent.notifications.title') }}
               </h1>
               <p class="text-muted-foreground">

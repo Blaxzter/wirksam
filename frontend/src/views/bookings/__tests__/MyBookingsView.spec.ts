@@ -69,6 +69,8 @@ const BOOKINGS: BookingReadWithShift[] = [
   }),
 ]
 
+const ALL_BOOKINGS = [...BOOKINGS]
+
 const ACCOUNT: VoucherAccount = {
   summary: { user_id: 'u1', earned: 2, upcoming: 2, redeemed: 0, adjusted: 0, available: 2 },
   shifts: [
@@ -178,6 +180,31 @@ describe('MyBookingsView', () => {
     localStorage.setItem('wirksam:bookings:groupBy', 'none')
     const w = await mountView()
     expect(w.find('[data-testid="btn-event-date"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('says that a search matches nothing, and clears it', async () => {
+    const w = await mountView()
+    await w.find('[data-testid="input-search"]').setValue('no such task')
+    const empty = w.find('[data-testid="bookings-empty"]')
+    expect(empty.text()).toContain('Nothing matches your search.')
+    expect(empty.text()).not.toContain('You have no')
+
+    await w.find('[data-testid="btn-clear-filters"]').trigger('click')
+    expect(cards(w)).toHaveLength(2)
+  })
+
+  it('leads to the tasks when there are no bookings', async () => {
+    BOOKINGS.splice(0)
+    try {
+      const w = await mountView()
+      expect(w.find('[data-testid="bookings-empty"]').text()).toContain('no upcoming bookings')
+      const link = w
+        .findAllComponents(RouterLinkStub)
+        .find((l) => l.attributes('data-testid') === 'link-find-shift')
+      expect(link?.props('to')).toEqual({ name: 'tasks' })
+    } finally {
+      BOOKINGS.push(...ALL_BOOKINGS)
+    }
   })
 
   it('shows the vouchers beside the hours once the account is in', async () => {

@@ -24,6 +24,8 @@ import {
 import InstallAppMenuItem from '@/components/navigation/InstallAppMenuItem.vue'
 import LegalMenuLinks from '@/components/navigation/LegalMenuLinks.vue'
 
+import { initials } from '@/lib/utils'
+
 const authStore = useAuthStore()
 const mode = useColorMode()
 useI18n()
@@ -40,20 +42,7 @@ const avatarUrl = useAvatarUrl(() => authStore.profile)
 /** "Install app" may answer in a dialog (`InstallAppMenuItem`). */
 const menu = useMenuAction()
 
-const initials = computed(() => {
-  if (user.value?.name) {
-    return user.value.name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2)
-  }
-  if (user.value?.email) {
-    return user.value.email[0].toUpperCase()
-  }
-  return 'U'
-})
+const avatarInitials = computed(() => initials(user.value?.name || user.value?.email))
 </script>
 
 <template>
@@ -62,11 +51,12 @@ const initials = computed(() => {
       <button
         type="button"
         class="flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        :aria-label="$t('navigation.user.actions.account')"
         data-testid="mobile-user-menu"
       >
         <Avatar class="size-9">
           <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
-          <AvatarFallback>{{ initials }}</AvatarFallback>
+          <AvatarFallback>{{ avatarInitials }}</AvatarFallback>
         </Avatar>
       </button>
     </DropdownMenuTrigger>
@@ -81,7 +71,7 @@ const initials = computed(() => {
         <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
           <Avatar class="h-8 w-8 rounded-lg">
             <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
-            <AvatarFallback class="rounded-lg">{{ initials }}</AvatarFallback>
+            <AvatarFallback class="rounded-lg">{{ avatarInitials }}</AvatarFallback>
           </Avatar>
           <div class="grid flex-1 text-left text-sm leading-tight">
             <span class="truncate font-semibold">{{ displayName }}</span>

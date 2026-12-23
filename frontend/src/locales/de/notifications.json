@@ -6,7 +6,7 @@
         "booking": "Buchungen",
         "event": "Veranstaltungen",
         "help": "Hilferufe",
-        "shift": "Dienstschichten",
+        "shift": "Schichten",
         "task": "Aufgaben",
         "user": "Konto"
     },
@@ -38,6 +38,13 @@
         "title": "E-Mail"
     },
     "empty": "Noch keine Benachrichtigungen",
+    "emptyCategory": {
+        "announcements": "Keine Mitteilungen",
+        "changes": "Keine Änderungen",
+        "matches": "Keine Treffer",
+        "reminders": "Keine Erinnerungen"
+    },
+    "filterLabel": "Nach Art filtern",
     "globalToggle": {
         "description": "Schalte einen Kanal ganz ab, um darüber keine Benachrichtigungen mehr zu bekommen, egal was du unten eingestellt hast.",
         "emailDescription": "Benachrichtigungen per E-Mail erhalten",
@@ -71,6 +78,8 @@
     "preferences": {
         "autoSaved": "Gespeichert",
         "autoSaving": "Speichern…",
+        "channelsOff": "{channels} ist oben ausgeschaltet. Die Schalter dafür gelten erst wieder, wenn du den Kanal einschaltest. | {channels} sind oben ausgeschaltet. Die Schalter dafür gelten erst wieder, wenn du die Kanäle einschaltest.",
+        "loadError": "Die Benachrichtigungseinstellungen konnten nicht geladen werden.",
         "perTypeTitle": "Einstellungen pro Benachrichtigung",
         "save": "Einstellungen speichern",
         "saveFailed": "Benachrichtigungseinstellungen konnten nicht gespeichert werden",
@@ -129,7 +138,7 @@
     },
     "settings": {
         "description": "Lege fest, wie und wann du benachrichtigt wirst.",
-        "manage": "Benachrichtigungseinstellungen verwalten",
+        "manage": "Einstellungen öffnen",
         "title": "Benachrichtigungen"
     },
     "telegram": {

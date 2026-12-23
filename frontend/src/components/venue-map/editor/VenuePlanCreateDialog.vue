@@ -169,8 +169,9 @@ async function submitRename(newName: string) {
 
 async function deleteTemplate(template: VenueTemplateSummary) {
   const confirmed = await confirmDestructive({
-    text: t('mapEditor.templates.deleteConfirm', { name: template.name }),
-    confirmText: t('common.actions.delete'),
+    title: t('mapEditor.templates.deleteTitle', { name: template.name }),
+    text: t('mapEditor.templates.deleteConfirm'),
+    confirmText: t('mapEditor.templates.delete'),
   })
   if (!confirmed) return
   try {

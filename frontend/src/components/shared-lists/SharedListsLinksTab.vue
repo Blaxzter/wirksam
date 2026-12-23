@@ -4,7 +4,9 @@
  * as a table (cards on a phone) with filter chips, a search, sorting and
  * pages, all on the server and kept in the address. Ticked rows can be
  * paused, resumed or ended together; event admins also get the emergency
- * stop and the switch for people in charge.
+ * stop and the switch for people in charge. Below the table's width the
+ * sorting and the emergency stop share one menu beside the search, so the
+ * lists start as high up as they can.
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
@@ -26,6 +28,7 @@ import { useRowSelection } from '@/composables/useRowSelection'
 import { useTableQuery } from '@/composables/useTableQuery'
 
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import FilterChips, { type FilterChip } from '@/components/data-table/FilterChips.vue'
@@ -37,7 +40,7 @@ import SharedListSummaryBar from '@/components/shared-lists/SharedListSummaryBar
 import SharedListsCardList from '@/components/shared-lists/SharedListsCardList.vue'
 import SharedListsPauseAllConfirm from '@/components/shared-lists/SharedListsPauseAllConfirm.vue'
 import SharedListsTable from '@/components/shared-lists/SharedListsTable.vue'
-import SortSelect from '@/components/shared-lists/SortSelect.vue'
+import SortMenu from '@/components/shared-lists/SortMenu.vue'
 import UnsharedTasksNotice from '@/components/shared-lists/UnsharedTasksNotice.vue'
 import {
   LIST_SORT_DIRS,
@@ -234,13 +237,6 @@ function onBulkAction(id: string) {
 // --- Pausing everything ---
 
 const pauseAllOpen = ref(false)
-const pauseAllButton = useTemplateRef<{ $el: HTMLElement }>('pauseAllButton')
-
-async function closePauseAll() {
-  pauseAllOpen.value = false
-  await nextTick()
-  pauseAllButton.value?.$el.focus()
-}
 </script>
 
 <template>
@@ -257,41 +253,48 @@ async function closePauseAll() {
     <div class="grid grid-cols-1 gap-3">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <FilterChips v-model="filter" :chips="chips" :label="t('sharedLists.filters.label')" />
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div class="sm:w-64">
-            <SearchField
-              v-model="q"
-              :label="t('sharedLists.search.lists')"
-              :placeholder="t('sharedLists.search.listsPlaceholder')"
-            />
-          </div>
+        <div class="flex items-center gap-2">
+          <SearchField
+            v-model="q"
+            class="sm:max-w-64"
+            :label="t('sharedLists.search.lists')"
+            :placeholder="t('sharedLists.search.listsPlaceholder')"
+          />
           <Button
-            v-if="store.overview?.can_pause_all"
-            ref="pauseAllButton"
+            v-if="wide && store.overview?.can_pause_all"
             variant="outline"
-            class="max-sm:h-11"
-            :aria-expanded="pauseAllOpen"
             data-testid="shared-lists-pause-all"
-            @click="pauseAllOpen = !pauseAllOpen"
+            @click="pauseAllOpen = true"
           >
             <Pause aria-hidden="true" />
             {{ t('sharedLists.pauseAll.button') }}
           </Button>
+          <SortMenu
+            v-if="!wide"
+            :options="sortOptions"
+            :sort="sort"
+            :dir="dir"
+            @sort="(key, direction) => setSort(key, direction)"
+          >
+            <template v-if="store.overview?.can_pause_all" #default="{ after }">
+              <DropdownMenuItem
+                class="py-2.5"
+                data-testid="shared-lists-pause-all"
+                @select="after(() => (pauseAllOpen = true))"
+              >
+                <Pause aria-hidden="true" />
+                {{ t('sharedLists.pauseAll.button') }}
+              </DropdownMenuItem>
+            </template>
+          </SortMenu>
         </div>
       </div>
-      <SortSelect
-        v-if="!wide"
-        :options="sortOptions"
-        :sort="sort"
-        :dir="dir"
-        @sort="(key, direction) => setSort(key, direction)"
-      />
     </div>
 
     <SharedListsPauseAllConfirm
-      v-if="pauseAllOpen && store.overview"
+      v-if="store.overview"
+      v-model:open="pauseAllOpen"
       :count="store.overview.summary.live_lists"
-      @close="closePauseAll"
     />
 
     <div v-if="!store.lists" class="grid gap-2.5" aria-busy="true">
@@ -347,6 +350,7 @@ async function closePauseAll() {
         :label="t('sharedLists.bulk.region')"
         :focus-on-leave="focusRows"
         @action="onBulkAction"
+        @cancel="confirmingEnd = false"
         @clear="selection.clear()"
       >
         <template #confirm>

@@ -44,7 +44,7 @@
             "copyUrl": "Copy calendar URL",
             "description": "Subscribe to your booked shifts in the calendar app you already use.",
             "disabled": "Calendar sync disabled",
-            "disabledMessage": "Calendar sync is currently paused. Turn it on to subscribe to your bookings in your calendar app.",
+            "disabledMessage": "Calendar sync is off. Turn it on to see your booked shifts in your calendar app.",
             "enableButton": "Enable calendar sync",
             "enableError": "Could not update calendar sync. Please try again.",
             "enabled": "Calendar sync enabled",
@@ -59,6 +59,7 @@
                 "title": "How to subscribe"
             },
             "lastSynced": "Last synced",
+            "loadError": "The calendar settings could not be loaded.",
             "manual": {
                 "title": "Add manually with URL"
             },
@@ -106,6 +107,7 @@
             "calendar": "Calendar",
             "dataPrivacy": "Data & Privacy",
             "event": "Active Event",
+            "label": "Account sections",
             "language": "Language",
             "notifications": "Notifications",
             "profile": "Profile",
@@ -125,7 +127,8 @@
                 "currentPassword": {
                     "label": "Current password",
                     "placeholder": "The password you use now",
-                    "required": "Please enter your current password."
+                    "required": "Please enter your current password.",
+                    "wrong": "The current password is not right."
                 },
                 "newPassword": {
                     "label": "New password",
@@ -148,17 +151,12 @@
                 },
                 "fields": {
                     "email": "Email",
-                    "name": "Name",
-                    "nickname": "Nickname",
-                    "notProvided": "Not provided",
                     "unverified": "Unverified",
                     "verified": "Verified"
                 },
                 "messages": {
                     "verificationSent": "We sent a new confirmation link to {email}."
-                },
-                "subtitle": "Your current profile information.",
-                "title": "Current Profile"
+                }
             },
             "edit": {
                 "actions": {
@@ -177,7 +175,8 @@
                     "displayName": {
                         "description": "The name other people see.",
                         "label": "Display Name",
-                        "placeholder": "Enter your display name"
+                        "placeholder": "Enter your display name",
+                        "required": "Please enter a name. Without one, other people would see your email address."
                     },
                     "nickname": {
                         "description": "A shorter name for your profile.",
@@ -202,14 +201,15 @@
                         "label": "Profile Picture",
                         "remove": "Remove",
                         "removeSuccess": "Profile picture removed.",
+                        "unreadable": "This picture cannot be opened. Use a PNG, JPEG or WebP.",
                         "upload": "Upload picture",
                         "uploadSuccess": "Profile picture updated.",
                         "uploading": "Uploading..."
                     }
                 },
-                "subtitle": "Update your profile information.",
+                "subtitle": "Your picture and name as other people see them, and how to reach you.",
                 "success": "Profile updated.",
-                "title": "Update Profile"
+                "title": "Your profile"
             }
         },
         "sessions": {
@@ -218,8 +218,8 @@
                 "revoking": "Signing out…"
             },
             "confirm": {
-                "text": "{device} will be signed out and needs the password to get back in.",
-                "title": "Sign this device out?"
+                "text": "It will need the password to get back in.",
+                "title": "Sign out “{device}”?"
             },
             "empty": "No signed-in devices to show.",
             "fields": {
@@ -230,6 +230,7 @@
                 "signedIn": "Signed in on {time}",
                 "unknownDevice": "Unknown device"
             },
+            "loadError": "The list of your devices could not be loaded.",
             "messages": {
                 "revoked": "That device has been signed out."
             },
@@ -247,6 +248,6 @@
             "preview": "Example: {time}",
             "title": "Time Format"
         },
-        "title": "User Settings"
+        "title": "Account"
     }
 }

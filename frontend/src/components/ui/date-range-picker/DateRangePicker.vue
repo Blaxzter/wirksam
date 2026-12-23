@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import {
   CalendarDate,
@@ -43,6 +43,8 @@ const props = withDefaults(
     defaultLabel?: string
     /** Label for the reset button */
     resetLabel?: string
+    /** The range is the one a reset leads to, so there is nothing to reset. */
+    isDefault?: boolean
   }>(),
   {
     markedDays: () => new Set<string>(),
@@ -72,15 +74,20 @@ function toIso(date: DateValue): string {
   return `${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
 }
 
+function rangeFromProps(): DateRange | undefined {
+  if (!props.dateFrom) return undefined
+  const start = toCalendarDate(props.dateFrom)
+  return { start, end: props.dateTo ? toCalendarDate(props.dateTo) : start }
+}
+
 // Internal range model synced with props
 // Use shallowRef to preserve class identity (CalendarDate etc.) which ref's deep unwrap would strip
-const rangeValue = shallowRef<DateRange | undefined>(
-  props.dateFrom
-    ? {
-        start: toCalendarDate(props.dateFrom),
-        end: props.dateTo ? toCalendarDate(props.dateTo) : toCalendarDate(props.dateFrom),
-      }
-    : undefined,
+const rangeValue = shallowRef<DateRange | undefined>(rangeFromProps())
+watch(
+  () => [props.dateFrom, props.dateTo],
+  () => {
+    rangeValue.value = rangeFromProps()
+  },
 )
 
 const placeholder = shallowRef<DateValue>(
@@ -98,11 +105,18 @@ function handleRangeUpdate(range: DateRange) {
   }
 }
 
+const open = ref(false)
+const root = useTemplateRef<HTMLElement>('root')
+
 function clearSelection() {
   rangeValue.value = undefined
   placeholder.value = todayVal
   emit('update:dateFrom', null)
   emit('update:dateTo', null)
+  // Both reset buttons go once there is nothing to reset: hand focus back to
+  // the picker's own button instead of losing it.
+  open.value = false
+  root.value?.querySelector('button')?.focus()
 }
 
 // Emit visible month range when placeholder changes
@@ -149,29 +163,38 @@ const displayLabel = computed(() => {
     month: 'short',
     year: 'numeric',
   })
-  return `${fromStr} — ${toStr}`
+  return `${fromStr} – ${toStr}`
 })
 
-const hasValue = computed(() => props.dateFrom !== null)
+const canReset = computed(() => props.dateFrom !== null && !props.isDefault)
 </script>
 
 <template>
-  <Popover>
-    <PopoverTrigger as-child>
-      <Button variant="outline" size="sm" class="justify-start text-left font-normal">
-        <CalendarDays class="h-4 w-4 shrink-0" />
-        <span class="truncate">{{ displayLabel }}</span>
-        <button
-          v-if="hasValue"
-          class="ml-auto rounded-sm p-0.5 hover:bg-accent"
-          :aria-label="resetLabel ?? t('utils.dateRangePicker.clear')"
-          @click.stop="clearSelection"
+  <Popover v-model:open="open">
+    <div ref="root" class="relative inline-flex max-w-full min-w-0">
+      <PopoverTrigger as-child>
+        <Button
+          variant="outline"
+          size="sm"
+          :class="cn('min-w-0 shrink justify-start text-left font-normal', canReset && 'pr-8!')"
         >
-          <X class="h-3 w-3" />
-        </button>
-      </Button>
-    </PopoverTrigger>
-    <PopoverContent class="w-auto p-0" align="start">
+          <CalendarDays class="h-4 w-4 shrink-0" />
+          <span class="truncate">{{ displayLabel }}</span>
+        </Button>
+      </PopoverTrigger>
+      <!-- Over the button, not in it: a button inside a button is reachable by
+           neither keyboard nor screen reader in a dependable way. -->
+      <button
+        v-if="canReset"
+        type="button"
+        class="absolute top-1/2 right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        :aria-label="resetLabel ?? t('utils.dateRangePicker.clear')"
+        @click="clearSelection"
+      >
+        <X class="h-3 w-3" aria-hidden="true" />
+      </button>
+    </div>
+    <PopoverContent class="w-auto p-0" align="start" :collision-padding="8">
       <RangeCalendarRoot
         v-slot="{ grid, weekDays, date }"
         v-model:placeholder="placeholder"
@@ -184,6 +207,7 @@ const hasValue = computed(() => props.dateFrom !== null)
       >
         <RangeCalendarHeader class="relative flex w-full items-center justify-between pt-1">
           <RangeCalendarPrev
+            :aria-label="t('utils.calendar.previousMonth')"
             :class="
               cn(
                 buttonVariants({ variant: 'outline' }),
@@ -195,7 +219,7 @@ const hasValue = computed(() => props.dateFrom !== null)
           </RangeCalendarPrev>
           <!-- Month + year selectors -->
           <div class="flex items-center gap-1">
-            <div class="**:data-[shift=native-select-icon]:right-1">
+            <div class="**:data-[slot=native-select-icon]:right-1">
               <div class="relative">
                 <div
                   class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none"
@@ -203,6 +227,8 @@ const hasValue = computed(() => props.dateFrom !== null)
                   {{ formatter.custom(toDate(date), { month: 'short' }) }}
                 </div>
                 <NativeSelect
+                  :aria-label="t('utils.calendar.month')"
+                  :model-value="date.month"
                   class="text-xs h-8 pr-6 pl-2 text-transparent relative"
                   @change="
                     (e: Event) => {
@@ -216,7 +242,6 @@ const hasValue = computed(() => props.dateFrom !== null)
                     v-for="month in createYear({ dateObj: date })"
                     :key="month.toString()"
                     :value="month.month"
-                    :selected="date.month === month.month"
                   >
                     {{ formatter.custom(toDate(month), { month: 'short' }) }}
                   </NativeSelectOption>
@@ -226,6 +251,7 @@ const hasValue = computed(() => props.dateFrom !== null)
             {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
           </div>
           <RangeCalendarNext
+            :aria-label="t('utils.calendar.nextMonth')"
             :class="
               cn(
                 buttonVariants({ variant: 'outline' }),
@@ -302,7 +328,7 @@ const hasValue = computed(() => props.dateFrom !== null)
         </div>
 
         <!-- Quick action (only when a range is selected) -->
-        <div v-if="hasValue" class="border-t mt-3 pt-3 flex justify-center">
+        <div v-if="canReset" class="border-t mt-3 pt-3 flex justify-center">
           <Button variant="ghost" size="sm" @click="clearSelection">
             <CalendarX2 class="h-4 w-4" />
             {{ resetLabel ?? t('duties.tasks.filters.resetToToday') }}

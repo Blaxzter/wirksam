@@ -18,17 +18,29 @@
             "toPlan": "See my plan"
         },
         "dayOfEvent": "Day {day} of {total}",
+        "emptyPlan": {
+            "createTask": "Create the first task",
+            "drafts": {
+                "body": "Only the organisers see a draft. Publish your tasks so that people can sign up.",
+                "title": "Nothing is published yet"
+            },
+            "invite": "Invite people",
+            "member": {
+                "body": "There is nothing to sign up for so far. Look again later.",
+                "title": "The plan is still empty"
+            },
+            "organiser": {
+                "body": "Create a task with its shifts, then invite the people who will help.",
+                "title": "Your plan is still empty"
+            },
+            "toTasks": "Go to the tasks"
+        },
         "findShift": "Find a shift",
         "greeting": {
             "afternoon": "Good afternoon",
             "evening": "Good evening",
             "morning": "Good morning",
             "withName": "{greeting}, {name}"
-        },
-        "joinRequestToast": {
-            "action": "Review",
-            "dismiss": "Later",
-            "message": "1 person is waiting to join | {count} people are waiting to join"
         },
         "next": {
             "countdown": {

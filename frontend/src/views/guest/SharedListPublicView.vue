@@ -7,15 +7,28 @@
  * so a screen reader hears where it is. A paused or closed list shows that
  * instead, whichever step was open: the server may say so at any submit.
  *
+ * The step is in the address (`?shift=<id>`, `?done`), so the phone's Back goes
+ * from the form to the list, at the shift that was picked, instead of out of the
+ * page. What was typed lives in the store and is there again on Forward. The
+ * done step takes the form's place in the history: Back from it is the list too,
+ * which then says that the guest is signed up and leads back to their link.
+ *
  * A long list can be narrowed to one task, one day or the shifts with a place
  * left (`PublicShiftFilters`). A demo's list says so in the header, out of the
  * way of the shifts (`GuestDemoNotice`).
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 
-import { CircleAlertIcon, CirclePauseIcon, InfoIcon, LinkIcon, LockIcon } from '@lucide/vue'
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  CirclePauseIcon,
+  InfoIcon,
+  LinkIcon,
+  LockIcon,
+} from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { type LocationQueryRaw, type RouteLocationRaw, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
@@ -33,7 +46,7 @@ import PublicListHeader from '@/components/guest/PublicListHeader.vue'
 import PublicShiftFilters from '@/components/guest/PublicShiftFilters.vue'
 import PublicShiftList from '@/components/guest/PublicShiftList.vue'
 
-import type { PublicShift } from '@/client/types.gen'
+import type { PublicShift, PublicSignupResult } from '@/client/types.gen'
 import {
   ALL_SHIFTS,
   NO_SHIFT_FILTER,
@@ -41,15 +54,22 @@ import {
   filterDays,
   listTasks,
 } from '@/lib/guest-signup'
+import { focusHeading } from '@/lib/utils'
 
-type Step = { kind: 'list' } | { kind: 'form'; shift: PublicShift; date: string } | { kind: 'done' }
+type Step =
+  | { kind: 'list' }
+  | { kind: 'form'; shift: PublicShift; date: string }
+  | { kind: 'done'; result: PublicSignupResult }
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const store = useGuestSignupStore()
 const authStore = useAuthStore()
 
+const page = useTemplateRef<HTMLElement>('page')
 const header = useTemplateRef<InstanceType<typeof PublicListHeader>>('header')
+const stateMessage = useTemplateRef<InstanceType<typeof GuestStateMessage>>('stateMessage')
 const step = ref<Step>({ kind: 'list' })
 const undoing = ref(false)
 
@@ -92,22 +112,98 @@ function clearFilter(): void {
   filter.value = { ...NO_SHIFT_FILTER }
 }
 
-/** Back to the top of the page, with focus on the list's title. */
-async function showList(): Promise<void> {
-  step.value = { kind: 'list' }
+/** The guest has as many shifts as the list allows one person. */
+const noMore = computed(() => store.last?.remaining === 0)
+
+// ── The steps, and the address that names them ─────────────────────────────
+
+/** This page with `step` in its address, and whatever else the link carried. */
+function locationOf(step: LocationQueryRaw = {}): RouteLocationRaw {
+  const query: LocationQueryRaw = { ...route.query }
+  delete query.shift
+  delete query.done
+  return { path: route.path, query: { ...query, ...step } }
+}
+
+/** The step the address asks for, if there is such a step now; else the list. */
+function stepFromAddress(): Step {
+  const { shift: shiftId, done } = route.query
+  if (done !== undefined && store.last) return { kind: 'done', result: store.last }
+  if (typeof shiftId === 'string' && !store.taken.has(shiftId) && !noMore.value) {
+    for (const day of list.value?.days ?? []) {
+      const shift = day.shifts.find((s) => s.id === shiftId && !s.full)
+      if (shift) return { kind: 'form', shift, date: day.date }
+    }
+  }
+  return { kind: 'list' }
+}
+
+/** The shift last picked: where the list opens again. */
+let pickedId: string | null = null
+/** The next person starts at the top, not where the last one was. */
+let fromTheTop = false
+
+/**
+ * Puts focus where the guest left the list: on their shift's button, or on the
+ * shift where it has none any more. The router brings back the scroll position
+ * once the list is on the page; the timeout lets it, and then sees to it that
+ * the shift is in view, as something above it may have come or gone.
+ */
+async function backOnList(): Promise<void> {
+  const top = fromTheTop
+  fromTheTop = false
   await nextTick()
-  window.scrollTo({ top: 0 })
-  header.value?.focus()
+  const row = top
+    ? null
+    : page.value?.querySelector<HTMLElement>(`[data-shift-id="${pickedId ?? ''}"]`)
+  const button = row?.querySelector<HTMLElement>('button:not(:disabled)')
+  if (button) button.focus({ preventScroll: true })
+  else if (row) focusHeading(row)
+  else header.value?.focus()
+  setTimeout(() => {
+    if (row) row.scrollIntoView?.({ block: 'nearest' })
+    else window.scrollTo({ top: 0 })
+  })
 }
 
-function pick(shift: PublicShift, date: string): void {
-  step.value = { kind: 'form', shift, date }
-  window.scrollTo({ top: 0 })
+function followAddress(): void {
+  if (store.listState !== 'ready') return
+  const before = step.value.kind
+  const next = stepFromAddress()
+  step.value = next
+  if (next.kind === 'form') pickedId = next.shift.id
+  if (next.kind !== 'list') {
+    void nextTick(() => window.scrollTo({ top: 0 }))
+    return
+  }
+  // A shift that has filled up since, or a reload that forgot the sign-up.
+  if (route.query.shift !== undefined || route.query.done !== undefined) {
+    void router.replace(locationOf())
+  }
+  if (before !== 'list') void backOnList()
 }
 
+watch([() => route.query.shift, () => route.query.done, () => store.listState], followAddress)
+
+/** Back to the list: the entry before this one, unless the page was opened on a step. */
+function showList(): void {
+  const list = locationOf()
+  if (window.history.state?.back === router.resolve(list).fullPath) router.back()
+  else void router.replace(list)
+}
+
+function pick(shift: PublicShift): void {
+  void router.push(locationOf({ shift: shift.id }))
+}
+
+/** In place of the form, which must not be sent a second time. */
 function signedUp(): void {
-  step.value = { kind: 'done' }
-  window.scrollTo({ top: 0 })
+  void router.replace(locationOf({ done: null }))
+}
+
+/** From the list back to the last sign-up, with the link to keep. */
+function showSignup(): void {
+  void router.push(locationOf({ done: null }))
 }
 
 async function undo(): Promise<void> {
@@ -117,14 +213,15 @@ async function undo(): Promise<void> {
   undoing.value = false
   if (!undone) return
   toast.success(t('guestSignup.done.undone'))
-  await showList()
+  showList()
 }
 
 /** The next person at a shared device starts afresh, filters included. */
-async function nextPerson(): Promise<void> {
+function nextPerson(): void {
   store.reset()
   clearFilter()
-  await showList()
+  fromTheTop = true
+  showList()
 }
 
 watch(
@@ -134,6 +231,16 @@ watch(
     void store.load(next)
   },
   { immediate: true },
+)
+
+// Paused, closed or taken away while the guest was on it: the message takes the
+// place of whatever had focus.
+watch(
+  () => (store.listState === 'missing' ? 'missing' : list.value?.status),
+  (now, before) => {
+    if (before === 'live' && now && now !== 'live') stateMessage.value?.focus()
+  },
+  { flush: 'post' },
 )
 
 onBeforeUnmount(() => store.clear())
@@ -155,6 +262,7 @@ onBeforeUnmount(() => store.clear())
 
     <GuestStateMessage
       v-else-if="store.listState === 'missing'"
+      ref="stateMessage"
       :icon="LinkIcon"
       heading-tag="h1"
       :title="t('guestSignup.states.notFound.title')"
@@ -174,13 +282,18 @@ onBeforeUnmount(() => store.clear())
       </Button>
     </GuestStateMessage>
 
-    <article v-else class="space-y-5" data-testid="shared-list-page">
-      <PublicListHeader ref="header" :list="list" />
+    <article v-else ref="page" class="space-y-5" data-testid="shared-list-page">
+      <PublicListHeader
+        ref="header"
+        :list="list"
+        :compact="list.status === 'live' && step.kind !== 'list'"
+      />
       <GuestDemoNotice v-if="list.event.is_sandbox" />
       <EventZoneHint :zone="list.event.timezone" />
 
       <GuestStateMessage
         v-if="list.status === 'paused'"
+        ref="stateMessage"
         :icon="CirclePauseIcon"
         :title="t('guestSignup.states.paused.title')"
         :text="t('guestSignup.states.paused.text')"
@@ -189,6 +302,7 @@ onBeforeUnmount(() => store.clear())
 
       <GuestStateMessage
         v-else-if="list.status === 'closed'"
+        ref="stateMessage"
         :icon="LockIcon"
         :title="t('guestSignup.states.closed.title')"
         :text="t('guestSignup.states.closed.text')"
@@ -205,10 +319,12 @@ onBeforeUnmount(() => store.clear())
       />
 
       <GuestSignupDone
-        v-else-if="step.kind === 'done' && store.last"
-        :result="store.last"
+        v-else-if="step.kind === 'done'"
+        v-model:link-saved="store.linkSaved"
+        :result="step.result"
         :list="list"
         :mailed-to="store.mailedTo"
+        :mail-missing="store.mailMissing"
         :link-to-keep="store.linkToKeep"
         :undoing="undoing"
         @another="showList"
@@ -217,6 +333,39 @@ onBeforeUnmount(() => store.clear())
       />
 
       <template v-else>
+        <!-- The way back to the sign-up, and to the link that may be the only one. -->
+        <div
+          v-if="store.last"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-primary/10 px-4 py-3"
+          data-testid="guest-visit"
+        >
+          <p class="flex min-w-0 flex-1 basis-56 items-start gap-2 text-sm font-medium">
+            <CheckIcon class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              {{
+                t(
+                  'guestSignup.list.signedUp',
+                  { count: store.signups.length },
+                  store.signups.length,
+                )
+              }}
+              <template v-if="noMore">{{ t('guestSignup.done.noMore') }}</template>
+            </span>
+          </p>
+          <Button
+            variant="outline"
+            class="h-10 max-sm:w-full"
+            data-testid="btn-guest-visit"
+            @click="showSignup"
+          >
+            {{
+              store.linkToKeep
+                ? t('guestSignup.list.signedUpLink')
+                : t('guestSignup.list.signedUpShow')
+            }}
+          </Button>
+        </div>
+
         <div class="space-y-1">
           <p class="font-semibold">{{ t('guestSignup.list.lead') }}</p>
           <p
@@ -256,6 +405,8 @@ onBeforeUnmount(() => store.clear())
             v-if="shownDays.length > 0"
             :days="shownDays"
             :show-names="list.show_names === 'first'"
+            :taken="store.taken"
+            :readonly="noMore"
             @pick="pick"
           />
           <div

@@ -363,6 +363,8 @@ test.describe('Event teams – asking, reviewing and booking', () => {
       .click()
     const review = adminPage.getByTestId('team-review-dialog')
     await review.getByTestId('btn-team-review-decline').click()
+    // It cannot be undone, so it asks first.
+    await adminPage.getByTestId('btn-dialog-confirm').click()
     await expect(review).toBeHidden()
     await expect(adminPage.getByTestId('team-requests')).toHaveCount(0)
 

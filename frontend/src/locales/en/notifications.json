@@ -6,7 +6,7 @@
         "booking": "Bookings",
         "event": "Events",
         "help": "Help calls",
-        "shift": "Duty Shifts",
+        "shift": "Shifts",
         "task": "Tasks",
         "user": "Account"
     },
@@ -38,6 +38,13 @@
         "title": "Email"
     },
     "empty": "No notifications yet",
+    "emptyCategory": {
+        "announcements": "No announcements",
+        "changes": "No updates",
+        "matches": "No matches",
+        "reminders": "No reminders"
+    },
+    "filterLabel": "Filter by kind",
     "globalToggle": {
         "description": "Turn a channel off to stop every notification sent through it, whatever you set below.",
         "emailDescription": "Receive notifications via email",
@@ -71,6 +78,8 @@
     "preferences": {
         "autoSaved": "Saved",
         "autoSaving": "Saving…",
+        "channelsOff": "{channels} is switched off above. Its switches only count again once you turn the channel on. | {channels} are switched off above. Their switches only count again once you turn the channels on.",
+        "loadError": "The notification preferences could not be loaded.",
         "perTypeTitle": "Per-notification Preferences",
         "save": "Save preferences",
         "saveFailed": "Could not save notification preferences",
@@ -129,7 +138,7 @@
     },
     "settings": {
         "description": "Choose how and when you get notifications.",
-        "manage": "Manage notification preferences",
+        "manage": "Open settings",
         "title": "Notifications"
     },
     "telegram": {

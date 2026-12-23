@@ -196,13 +196,13 @@ async function afterChange() {
     section around them drops its own frame and sits on the page.
   -->
   <Card
-    class="gap-4 rounded-[22px] max-sm:gap-3 max-sm:border-0 max-sm:bg-transparent max-sm:py-0 max-sm:shadow-none"
+    class="gap-4 max-sm:gap-3 max-sm:border-0 max-sm:bg-transparent max-sm:py-0 max-sm:shadow-none"
     data-testid="section-event-vouchers"
   >
     <CardHeader class="max-sm:px-0">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="space-y-1 max-sm:space-y-0.5">
-          <CardTitle class="text-[17px] leading-snug font-bold sm:text-lg">
+          <CardTitle as="h2">
             {{ t('vouchers.admin.overviewTitle') }}
           </CardTitle>
           <!-- A phone's line is shorter: "8 people · 36 used · 206 still to come" -->

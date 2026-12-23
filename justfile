@@ -164,6 +164,24 @@ sync-upstream remote="upstream" branch="main":
 screenshots lang="en":
     cd frontend && LANG={{lang}} pnpm exec playwright test --config=scripts/screenshots.config.ts
 
+# ── UI atlas ────────────────────────────────────────────────
+
+# Starts an isolated stack of its own unless one runs; your dev data is not touched.
+#   just ui-atlas                      everything, in German
+#   just ui-atlas home shift           only screens whose id contains one of these
+#   just ui-atlas --name before        under another name, to compare with later
+# Freeze every screen of the running app, desktop and phone (tools/ui-atlas/README.md)
+ui-atlas *args:
+    node tools/ui-atlas/run.mjs {{args}}
+
+# Turn captured screens into the files of a Design canvas on claude.ai
+ui-atlas-canvas *args:
+    node tools/ui-atlas/canvas.mjs {{args}}
+
+# Only the isolated stack behind it: http://localhost:47310, database wirksam_atlas
+ui-atlas-stack:
+    node tools/ui-atlas/stack.mjs
+
 # ── Build & Deploy ────────────────────────────────────────────
 
 # Build frontend for production

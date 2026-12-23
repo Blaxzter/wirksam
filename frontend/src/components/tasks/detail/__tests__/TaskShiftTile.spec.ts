@@ -78,7 +78,7 @@ describe('TaskShiftTile', () => {
 
   it('names the tile with its time, count and whether it is yours', () => {
     expect(main(mountTile({ mine: true })).attributes('aria-label')).toBe(
-      '14:00 – 17:00, 1 of 3, Booked',
+      'Sat, Jul 18, 14:00 – 17:00, 1 of 3, Booked',
     )
   })
 
@@ -93,6 +93,20 @@ describe('TaskShiftTile', () => {
   it('says why a shift that is over cannot be booked', () => {
     const w = mountTile({ note: 'This shift is over.' })
     expect(main(w).attributes('aria-label')).toContain('This shift is over.')
+  })
+
+  it('says a shift is over instead of how many places it had left', () => {
+    for (const taken of [0, 1, 3]) {
+      const w = mountTile({ shift: shift({ current_bookings: taken }), over: true })
+      expect(w.text()).toContain('Over')
+      expect(w.text()).toContain(`${taken} of 3`)
+      expect(w.text()).not.toMatch(/free|Nobody yet|Full/)
+    }
+    expect(main(mountTile({ mine: true, over: true })).attributes('aria-label')).toBe(
+      'Sat, Jul 18, 14:00 – 17:00, 1 of 3, Booked, Over',
+    )
+    // The badge is the only place a phone's tile has for the count.
+    expect(mountTile({ over: true, compact: true }).text()).toContain('Over · 1 of 3')
   })
 
   it('asks for people in amber only while a shift can still take them', () => {
@@ -119,7 +133,7 @@ describe('TaskShiftTile', () => {
   it('offers delete to whoever may change the shifts, without tapping the tile', async () => {
     for (const compact of [false, true]) {
       const w = mountTile({ manage: true, canDelete: true, compact })
-      const del = w.find('button[aria-label="Delete Duty Shift"]')
+      const del = w.find('button[aria-label="Delete the shift on Sat, Jul 18, 14:00 – 17:00"]')
       expect(del.exists()).toBe(true)
       await del.trigger('click')
       expect(w.emitted('delete')).toHaveLength(1)
@@ -139,7 +153,9 @@ describe('TaskShiftTile', () => {
     it('adds their first names after the count, as the roster names them', () => {
       const w = mountTile({ shift: booked('Tomas Neruda', 'Adaeze Okafor') })
       expect(who(w).text()).toBe('2 of 3 · Tomas, Adaeze')
-      expect(main(w).attributes('aria-label')).toBe('14:00 – 17:00, 2 of 3, Tomas, Adaeze')
+      expect(main(w).attributes('aria-label')).toBe(
+        'Sat, Jul 18, 14:00 – 17:00, 2 of 3, Tomas, Adaeze',
+      )
     })
 
     it('writes out three and counts the rest, which stays in view', () => {
@@ -162,7 +178,7 @@ describe('TaskShiftTile', () => {
       expect(who(w).text()).toBe('2 of 3 · Tomas +1')
       const nameless = mountTile({ shift: booked(null) })
       expect(who(nameless).text()).toBe('1 of 3 · +1')
-      expect(main(nameless).attributes('aria-label')).toBe('14:00 – 17:00, 1 of 3')
+      expect(main(nameless).attributes('aria-label')).toBe('Sat, Jul 18, 14:00 – 17:00, 1 of 3')
     })
 
     it('puts two names on a line of their own under the badge on a phone', () => {
@@ -189,13 +205,15 @@ describe('TaskShiftTile', () => {
   it('offers the details to a volunteer, whose tap books, but not to whoever runs the task', async () => {
     for (const compact of [false, true]) {
       const w = mountTile({ compact })
-      const details = w.find('button[aria-label="View details"]')
+      const details = w.find('button[aria-label^="View details of the shift on Sat, Jul 18"]')
       expect(details.exists()).toBe(true)
       await details.trigger('click')
       expect(w.emitted('details')).toHaveLength(1)
 
       const managed = mountTile({ compact, manage: true })
-      expect(managed.find('button[aria-label="View details"]').exists()).toBe(false)
+      expect(
+        managed.find('button[aria-label^="View details of the shift on Sat, Jul 18"]').exists(),
+      ).toBe(false)
     }
   })
 })

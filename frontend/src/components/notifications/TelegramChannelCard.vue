@@ -145,7 +145,11 @@ onUnmounted(() => stopTelegramPolling())
           />
           <CardTitle>{{ t('notifications.telegram.title') }}</CardTitle>
         </div>
-        <Switch :model-value="enabled" @update:model-value="handleToggle" />
+        <Switch
+          :model-value="enabled"
+          :aria-label="t('notifications.telegram.title')"
+          @update:model-value="handleToggle"
+        />
       </div>
       <CardDescription>
         {{ t('notifications.telegram.description') }}

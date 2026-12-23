@@ -63,6 +63,21 @@ describe('useCalendarFeedStore', () => {
   })
 
   describe('fetchFeedSettings', () => {
+    it('tells a failed read from a feed that was never set up', async () => {
+      const store = useCalendarFeedStore()
+      expect(store.loadFailed).toBe(false)
+
+      api.get.mockRejectedValueOnce(new Error('offline'))
+      await store.fetchFeedSettings()
+      expect(store.loadFailed).toBe(true)
+      expect(store.feedSettings).toBeNull()
+
+      api.get.mockResolvedValueOnce({ data: feed })
+      await store.fetchFeedSettings()
+      expect(store.loadFailed).toBe(false)
+      expect(store.feedSettings).toEqual(feed)
+    })
+
     it('stores the returned settings', async () => {
       api.get.mockResolvedValue({ data: feed })
       const store = useCalendarFeedStore()

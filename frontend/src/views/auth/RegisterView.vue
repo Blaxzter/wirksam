@@ -28,6 +28,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useRegistrationPolicy } from '@/composables/useRegistrationPolicy'
 
 import AuthShell from '@/components/auth/AuthShell.vue'
+import { refocusSubmit } from '@/components/auth/form-focus'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import PasswordRequirement from '@/components/auth/PasswordRequirement.vue'
 import TurnstileWidget from '@/components/auth/TurnstileWidget.vue'
@@ -258,6 +259,7 @@ const onSubmit = handleSubmit(
       submitError.value = toastApiError(error).message
     } finally {
       busy.value = false
+      void refocusSubmit(formRef.value)
     }
   },
   ({ errors: invalid }) => {
@@ -279,7 +281,13 @@ const onSubmit = handleSubmit(
       </AlertDescription>
     </Alert>
 
-    <form ref="formRef" class="space-y-4" data-testid="register-form" @submit="onSubmit">
+    <form
+      ref="formRef"
+      class="space-y-4"
+      novalidate
+      data-testid="register-form"
+      @submit="onSubmit"
+    >
       <FormField
         v-slot="{ componentField }"
         name="name"

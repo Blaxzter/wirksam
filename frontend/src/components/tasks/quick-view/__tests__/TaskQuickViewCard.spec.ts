@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { RouterLinkStub, flushPromises, mount } from '@vue/test-utils'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -61,7 +61,12 @@ function mountCard(item: FeedTaskItem, props: { hideFullShifts?: boolean } = {})
     props: { task: item, ...props },
     global: {
       plugins: [i18n],
-      stubs: { WeekDayColumns: true, TeamJoinButton: true, HintTooltip: true },
+      stubs: {
+        RouterLink: RouterLinkStub,
+        WeekDayColumns: true,
+        TeamJoinButton: true,
+        HintTooltip: true,
+      },
     },
   })
 }
@@ -89,6 +94,12 @@ describe('TaskQuickViewCard', () => {
   it("passes the zone of the task's event on to the strip of days", () => {
     const w = mountCard(task({ event_timezone: 'Asia/Tokyo' }))
     expect(w.findComponent(WeekDayColumns).props('eventTimezone')).toBe('Asia/Tokyo')
+  })
+
+  it('opens the task through a real link on its name', () => {
+    const link = mountCard(task()).get('h2').getComponent(RouterLinkStub)
+    expect(link.text()).toBe('Cafétheke')
+    expect(link.props('to')).toEqual({ name: 'task-detail', params: { eventId: 't1' } })
   })
 
   describe('the label', () => {

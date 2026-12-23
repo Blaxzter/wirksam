@@ -15,10 +15,13 @@ import InviteAcceptView from '@/views/events/InviteAcceptView.vue'
  */
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const session = vi.hoisted(() => ({ signedIn: true, logout: vi.fn(() => Promise.resolve()) }))
+vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ logout: session.logout }) }))
 vi.mock('@/composables/useAuthenticatedClient', () => ({ useAuthenticatedClient: () => api }))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    isAuthenticated: true,
+    isAuthenticated: session.signedIn,
+    profile: { email: 'me@example.com' },
     loadProfile: vi.fn(),
     setSelectedEvent: vi.fn(() => Promise.resolve()),
   }),
@@ -69,6 +72,37 @@ const has = (w: Awaited<ReturnType<typeof mountWith>>, testid: string) =>
 beforeEach(() => {
   i18n.global.locale.value = 'en'
   api.get.mockReset()
+  session.signedIn = true
+  session.logout.mockClear()
+})
+
+describe('InviteAcceptView: the wrong account, or none', () => {
+  it('introduces WirkSam to somebody signed out, without asking the server', async () => {
+    session.signedIn = false
+    const w = mount(InviteAcceptView, {
+      global: { plugins: [i18n], stubs: { AuthHeroPane: true, RouterLink: true } },
+    })
+    await flushPromises()
+    expect(api.get).not.toHaveBeenCalled()
+    expect(w.get('h1').text()).toBe('You have been invited')
+    expect(w.get('[data-testid="invite-signed-out"]').text()).toContain('shared shift plan')
+    expect(has(w, 'btn-invite-register')).toBe(true)
+  })
+
+  it('names the account in use and leads to another one, and back here', async () => {
+    const w = await mountWith(preview({ is_valid: false, invalid_reason: 'email_mismatch' }))
+    expect(w.get('[data-testid="invite-signed-in-as"]').text()).toContain('me@example.com')
+    await w.get('[data-testid="btn-invite-switch-account"]').trigger('click')
+    expect(session.logout).toHaveBeenCalledWith({
+      returnTo: { name: 'login', query: { redirect: '/invite/tok-1' } },
+    })
+  })
+
+  it('offers no other account for a link that is dead for everybody', async () => {
+    const w = await mountWith(preview({ is_valid: false, invalid_reason: 'revoked' }))
+    expect(has(w, 'btn-invite-switch-account')).toBe(false)
+    expect(w.get('[data-testid="invite-invalid"]').text()).toContain('new link')
+  })
 })
 
 describe('InviteAcceptView: the tasks asked of the invitee', () => {

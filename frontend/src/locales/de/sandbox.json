@@ -12,7 +12,7 @@
         }
     },
     "cta": {
-        "note": "Ohne Anmeldung, ohne E-Mail-Adresse.",
+        "note": "Die Demo geht ohne Anmeldung und ohne E-Mail-Adresse.",
         "picker": "Oder erst eine Demo-Veranstaltung ansehen"
     },
     "exit": {
@@ -50,7 +50,7 @@
             "body": "Du bist beim Sommerfest am Fluss, einem Dorffest über drei Wochenenden, das komplett von Freiwilligen gestemmt wird. Du bist eine der Helfenden: Du kannst dich in Schichten eintragen, sie wieder abgeben und hinterlegen, wann du Zeit hast."
         },
         "manager": {
-            "body": "Du organisierst das Sommerfest am Fluss, ein Dorffest über drei Wochenenden, das komplett von Freiwilligen gestemmt wird. Du legst die Aufgaben an, wirksam macht daraus Schichten, und du siehst, wo noch Leute fehlen."
+            "body": "Du organisierst das Sommerfest am Fluss, ein Dorffest über drei Wochenenden, das komplett von Freiwilligen gestemmt wird. Du legst die Aufgaben an, WirkSam macht daraus Schichten, und du siehst, wo noch Leute fehlen."
         },
         "playground": "Probier ruhig alles aus. Die Veranstaltung gehört dir allein, und niemand sonst sieht sie. Wenn die Zeit oben abgelaufen ist, wird sie mit allem, was du darin gemacht hast, gelöscht.",
         "question": "Soll ich dir kurz zeigen, wie das hier funktioniert?",

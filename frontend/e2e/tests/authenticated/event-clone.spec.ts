@@ -24,6 +24,7 @@ import {
   deleteEvent,
   futureDate,
   listShifts,
+  setSelectedEvent,
   uniqueName,
 } from '../../helpers/api.js'
 
@@ -116,10 +117,12 @@ test.describe('Event clone wizard', () => {
     keptShifts = await listShifts(page, taskKept.task.id)
   })
 
-  test.afterEach(async () => {
+  test.afterEach(async ({ adminPage: page, workerEvent }) => {
     for (const id of created) {
       await deleteEvent(id).catch(() => {})
     }
+    // Making a copy selects it.
+    await setSelectedEvent(page, workerEvent.id)
   })
 
   test('event admin reaches the wizard from the events overview', async ({ adminPage: page }) => {

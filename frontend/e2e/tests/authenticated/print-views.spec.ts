@@ -53,6 +53,14 @@ test.describe('Print Task – smoke', () => {
     await expect(page.getByTestId('print-toolbar')).toBeVisible()
   })
 
+  test('Back leads to the task when the sheet was opened on its own', async ({
+    adminPage: page,
+  }) => {
+    await page.goto(`/print/tasks/${created.task.id}`)
+    await page.getByTestId('print-back').click()
+    await expect(page).toHaveURL(new RegExp(`/app/tasks/${created.task.id}$`))
+  })
+
   test('shows print content', async ({ adminPage: page }) => {
     await page.goto(`/print/tasks/${created.task.id}`)
     await expect(page.getByTestId('print-content')).toBeVisible()

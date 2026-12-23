@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * The emergency stop, asked inline under the toolbar: pause every open list
- * of the event at once. Ticking "people in charge cannot reopen them" also
- * turns sharing off for them, so nobody can undo the stop list by list.
+ * The emergency stop, asked first: pause every open list of the event at once.
+ * Ticking "people in charge cannot reopen them" also turns sharing off for
+ * them, so nobody can undo the stop list by list.
  *
- * It takes focus when it opens, so it is read out; the caller gives focus
- * back to its button when it closes.
+ * A bottom sheet on a phone, where it is opened from the toolbar's menu, and a
+ * dialog from there up.
  */
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { ref, watch } from 'vue'
 
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -16,6 +16,15 @@ import { useSharedListsStore } from '@/stores/sharedLists'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from '@/components/ui/responsive-dialog'
 
 import { toastApiError } from '@/lib/api-errors'
 
@@ -24,18 +33,20 @@ const props = defineProps<{
   count: number
 }>()
 
-const emit = defineEmits<{ close: [] }>()
+const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
 const store = useSharedListsStore()
 
-const box = useTemplateRef<HTMLElement>('box')
 const lockManagers = ref(false)
 const running = ref(false)
 
-onMounted(() => box.value?.focus())
+watch(open, (now) => {
+  if (now) lockManagers.value = false
+})
 
 async function pauseAll() {
+  if (running.value) return
   running.value = true
   try {
     const result = await store.pauseAll(lockManagers.value)
@@ -45,7 +56,7 @@ async function pauseAll() {
       const skipped = result.skipped.length
       toast.warning(t('sharedLists.toasts.bulkSkipped', { count: skipped }, skipped))
     }
-    emit('close')
+    open.value = false
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -55,45 +66,52 @@ async function pauseAll() {
 </script>
 
 <template>
-  <div
-    ref="box"
-    role="alert"
-    tabindex="-1"
-    class="grid gap-3 rounded-xl border border-destructive/35 bg-destructive/5 p-4 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    data-testid="shared-lists-pause-all-confirm"
-  >
-    <p>
-      <strong>{{ t('sharedLists.pauseAll.title', { count: props.count }, props.count) }}</strong>
-      {{ t('sharedLists.pauseAll.text') }}
-    </p>
-    <label class="flex cursor-pointer items-start gap-2.5">
-      <Checkbox
-        class="mt-0.5"
-        :model-value="lockManagers"
-        data-testid="shared-lists-pause-all-lock"
-        @update:model-value="(value) => (lockManagers = value === true)"
-      />
-      <span class="grid gap-0.5">
-        <span class="font-medium">{{ t('sharedLists.pauseAll.lockManagers') }}</span>
-        <span class="text-xs text-muted-foreground">
-          {{ t('sharedLists.pauseAll.lockManagersHint') }}
-        </span>
-      </span>
-    </label>
-    <div class="flex flex-wrap gap-2">
-      <Button
-        variant="destructive"
-        size="sm"
-        class="max-sm:h-10"
-        :disabled="running"
-        data-testid="shared-lists-pause-all-confirm-button"
-        @click="pauseAll"
-      >
-        {{ t('sharedLists.pauseAll.confirm') }}
-      </Button>
-      <Button variant="ghost" size="sm" class="max-sm:h-10" @click="emit('close')">
-        {{ t('common.actions.cancel') }}
-      </Button>
-    </div>
-  </div>
+  <ResponsiveDialog v-model:open="open">
+    <ResponsiveDialogContent
+      dialog-class="sm:max-w-md"
+      data-testid="shared-lists-pause-all-confirm"
+    >
+      <ResponsiveDialogHeader>
+        <ResponsiveDialogTitle class="text-lg font-bold">
+          {{ t('sharedLists.pauseAll.title', { count: props.count }, props.count) }}
+        </ResponsiveDialogTitle>
+        <ResponsiveDialogDescription>
+          {{ t('sharedLists.pauseAll.text') }}
+        </ResponsiveDialogDescription>
+      </ResponsiveDialogHeader>
+
+      <ResponsiveDialogBody class="pb-3 text-sm">
+        <label class="flex cursor-pointer items-start gap-2.5">
+          <Checkbox
+            class="mt-0.5"
+            :model-value="lockManagers"
+            data-testid="shared-lists-pause-all-lock"
+            @update:model-value="(value) => (lockManagers = value === true)"
+          />
+          <span class="grid gap-0.5">
+            <span class="font-medium">{{ t('sharedLists.pauseAll.lockManagers') }}</span>
+            <span class="text-xs text-muted-foreground">
+              {{ t('sharedLists.pauseAll.lockManagersHint') }}
+            </span>
+          </span>
+        </label>
+      </ResponsiveDialogBody>
+
+      <ResponsiveDialogFooter>
+        <Button variant="outline" @click="open = false">
+          {{ t('common.actions.cancel') }}
+        </Button>
+        <!-- aria-disabled while it runs, so a refusal leaves focus where it was. -->
+        <Button
+          variant="destructive"
+          class="aria-disabled:opacity-50"
+          :aria-disabled="running || undefined"
+          data-testid="shared-lists-pause-all-confirm-button"
+          @click="pauseAll"
+        >
+          {{ t('sharedLists.pauseAll.confirm') }}
+        </Button>
+      </ResponsiveDialogFooter>
+    </ResponsiveDialogContent>
+  </ResponsiveDialog>
 </template>

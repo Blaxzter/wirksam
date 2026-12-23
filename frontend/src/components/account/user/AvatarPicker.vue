@@ -1,11 +1,15 @@
 <template>
-  <div class="flex items-start gap-4">
+  <div class="flex flex-col items-start gap-4 sm:flex-row">
     <Avatar class="h-20 w-20">
       <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="altText" />
-      <AvatarFallback class="text-lg">{{ initials }}</AvatarFallback>
+      <AvatarFallback class="text-lg">
+        {{ initials(authStore.profile?.name || authStore.profile?.email) }}
+      </AvatarFallback>
     </Avatar>
-    <div class="flex flex-1 flex-col gap-2">
-      <Label>{{ $t('user.settings.profile.edit.fields.picture.label') }}</Label>
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <p class="text-sm font-medium">
+        {{ $t('user.settings.profile.edit.fields.picture.label') }}
+      </p>
       <p class="text-sm text-muted-foreground">
         {{ $t('user.settings.profile.edit.fields.picture.description') }}
       </p>
@@ -18,6 +22,7 @@
           @change="onFileSelected"
         />
         <Button
+          ref="uploadButton"
           type="button"
           variant="outline"
           size="sm"
@@ -53,28 +58,29 @@
     :file="cropperFile"
     @confirm="onCropConfirm"
     @cancel="closeCropper"
+    @error="onUnreadable"
   />
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 
 import { LoaderIcon, Trash2Icon, UploadIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
+import { useAuthStore } from '@/stores/auth'
+
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useAvatarUrl } from '@/composables/useAvatarUrl'
 
-import { useAuthStore } from '@/stores/auth'
-
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-
-import AvatarCropperDialog from './AvatarCropperDialog.vue'
 
 import { toastApiError } from '@/lib/api-errors'
+import { initials } from '@/lib/utils'
+
+import AvatarCropperDialog from './AvatarCropperDialog.vue'
 
 const { t } = useI18n()
 const { getAuthToken } = useAuthenticatedClient()
@@ -83,30 +89,23 @@ const authStore = useAuthStore()
 const isUploading = ref(false)
 const isRemoving = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+const uploadButton = useTemplateRef<InstanceType<typeof Button>>('uploadButton')
 const cropperOpen = ref(false)
 const cropperFile = ref<File | null>(null)
 
 const avatarUrl = useAvatarUrl(() => authStore.profile)
 const hasAvatar = computed(() => !!authStore.profile?.avatar_etag)
 
-const altText = computed(
-  () => authStore.profile?.name || authStore.profile?.email || '',
-)
+const altText = computed(() => authStore.profile?.name || authStore.profile?.email || '')
 
-const initials = computed(() => {
-  const name = authStore.profile?.name
-  const email = authStore.profile?.email
-  if (name) {
-    return name
-      .split(' ')
-      .map((n: string) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2)
-  }
-  if (email) return email[0].toUpperCase()
-  return 'U'
-})
+/**
+ * Uploading disables the button that opened the dialog and removing takes its
+ * own away, so both leave focus nowhere: the upload button is what stays.
+ */
+async function focusUpload() {
+  await nextTick()
+  uploadButton.value?.$el?.focus?.({ preventScroll: true })
+}
 
 // For animated formats (GIF), extract the first frame so the cropper sees a
 // static image instead of whichever frame is rendered when the user confirms.
@@ -121,9 +120,7 @@ const flattenAnimated = async (file: File): Promise<File> => {
     const ctx = canvas.getContext('2d')
     if (!ctx) return file
     ctx.drawImage(bitmap, 0, 0)
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/png'),
-    )
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) return file
     return new File([blob], file.name.replace(/\.gif$/i, '.png'), {
       type: 'image/png',
@@ -151,6 +148,11 @@ const closeCropper = () => {
   if (fileInput.value) fileInput.value.value = ''
 }
 
+const onUnreadable = () => {
+  closeCropper()
+  toast.error(t('user.settings.profile.edit.fields.picture.unreadable'))
+}
+
 const onCropConfirm = async (blob: Blob) => {
   cropperOpen.value = false
   isUploading.value = true
@@ -176,6 +178,7 @@ const onCropConfirm = async (blob: Blob) => {
     isUploading.value = false
     cropperFile.value = null
     if (fileInput.value) fileInput.value.value = ''
+    void focusUpload()
   }
 }
 
@@ -197,6 +200,7 @@ const removeAvatar = async () => {
     toastApiError(error)
   } finally {
     isRemoving.value = false
+    void focusUpload()
   }
 }
 </script>

@@ -186,14 +186,18 @@ describe('GuestSignupForm', () => {
     globalThis.__APP_CONFIG__ = { TURNSTILE_SITE_KEY: 'site-key' }
     const { wrapper } = await mountForm()
     const button = byTestId(wrapper, 'btn-guest-submit')
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(byTestId(wrapper, 'guest-awaiting-check').exists()).toBe(true)
-
-    await byTestId(wrapper, 'solve-turnstile').trigger('click')
-    expect(button.attributes('disabled')).toBeUndefined()
-
     await byTestId(wrapper, 'guest-input-name').setValue('Anna Berg')
     await byTestId(wrapper, 'guest-input-email').setValue('anna@example.org')
+    // aria-disabled, not disabled: the button keeps focus through a refusal.
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('aria-disabled')).toBe('true')
+    expect(byTestId(wrapper, 'guest-awaiting-check').exists()).toBe(true)
+    await submit(wrapper)
+    expect(holders.post).not.toHaveBeenCalled()
+
+    await byTestId(wrapper, 'solve-turnstile').trigger('click')
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+
     holders.post.mockRejectedValueOnce({
       isAxiosError: true,
       response: { status: 409, data: { status: 409, code: 'booking.slot_full' } },
@@ -207,6 +211,31 @@ describe('GuestSignupForm', () => {
       'This shift has just filled up. Please pick another one.',
     )
     expect(wrapper.emitted('done')).toBeUndefined()
+  })
+
+  it('offers another shift in place of a second try when this one cannot be had', async () => {
+    const { wrapper } = await mountForm()
+    await byTestId(wrapper, 'guest-input-name').setValue('Anna Berg')
+    await byTestId(wrapper, 'guest-input-email').setValue('anna@example.org')
+    holders.post.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { status: 409, code: 'booking.slot_full' } },
+    })
+    holders.get.mockResolvedValueOnce({ data: publicList() })
+    await submit(wrapper)
+
+    expect(byTestId(wrapper, 'btn-guest-submit').exists()).toBe(false)
+    const another = byTestId(wrapper, 'btn-guest-pick-another')
+    expect(document.activeElement).toBe(another.element)
+    // Enter in a field must not send the same shift again either.
+    await submit(wrapper)
+    expect(holders.post).toHaveBeenCalledTimes(1)
+
+    await another.trigger('click')
+    expect(wrapper.emitted('back')).toHaveLength(1)
+    expect((byTestId(wrapper, 'guest-input-name').element as HTMLInputElement).value).toBe(
+      'Anna Berg',
+    )
   })
 
   it('puts a field the server refused under that field', async () => {
@@ -244,7 +273,9 @@ describe('GuestSignupForm', () => {
     }
     const seenBy = 'Only the people in charge of this task and the organisers see your'
 
-    expect(await note('optional', 'optional')).toContain(`${seenBy} email address and phone number.`)
+    expect(await note('optional', 'optional')).toContain(
+      `${seenBy} email address and phone number.`,
+    )
     expect(await note('optional', 'off')).toContain(`${seenBy} email address.`)
     expect(await note('off', 'optional')).toContain(`${seenBy} phone number.`)
     const nameOnly = await note('off', 'off')

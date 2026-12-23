@@ -103,4 +103,13 @@ describe('EventHours: a guest account', () => {
     await flushPromises()
     expect(api.get).toHaveBeenLastCalledWith({ url: '/events/e1/hours/u-member' })
   })
+
+  it('opens from a named button too, once', async () => {
+    const w = mountHours()
+    const open = w.findAll('[data-testid="event-hours-open"]')[0]!
+    expect(open.attributes('aria-label')).toBe('Show hours of Mira Lindqvist')
+    await open.trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledOnce()
+  })
 })

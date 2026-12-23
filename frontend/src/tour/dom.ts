@@ -245,6 +245,36 @@ export async function openAccordionSection(testId: string): Promise<HTMLElement 
 }
 
 /**
+ * Let focus into the popover while a modal dialog is open behind it.
+ *
+ * A reka-ui dialog keeps focus inside itself: it listens for `focusin` and
+ * `focusout` on `document` and pulls back whatever lands outside. The popover is
+ * outside, so on every step that points into a dialog its buttons could be
+ * clicked but never focused, and a visitor on the keyboard could only end the
+ * tour. Those two events are kept from the dialog when focus is on its way into
+ * the popover; caught on `window` in the capture phase, which runs first. Tab
+ * then goes round the popover and the highlighted control, as on every other
+ * step (that loop is driver's).
+ *
+ * Returns the function that takes the listeners off again.
+ */
+export function letFocusIntoPopover(): () => void {
+  const hide = (event: FocusEvent) => {
+    const destination = event.type === 'focusin' ? event.target : event.relatedTarget
+    if (destination instanceof Element && destination.closest('.driver-popover')) {
+      event.stopImmediatePropagation()
+    }
+  }
+
+  window.addEventListener('focusin', hide, true)
+  window.addEventListener('focusout', hide, true)
+  return () => {
+    window.removeEventListener('focusin', hide, true)
+    window.removeEventListener('focusout', hide, true)
+  }
+}
+
+/**
  * Tell the caller when `element` leaves the document.
  *
  * Only used for `inOverlay` steps, and only because the book step invites the

@@ -32,6 +32,8 @@ import type { AdminAssignOwner, EventMemberRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 import { type AssignableEventRole, type EventRole, roleLabelKey } from '@/lib/event-roles'
 import { formatHours } from '@/lib/format'
+import { rememberPlace } from '@/lib/keep-focus'
+import { initials } from '@/lib/utils'
 
 const props = defineProps<{
   eventId: string
@@ -84,10 +86,6 @@ const transferTargetName = computed(() => {
   return target?.name ?? target?.email ?? ''
 })
 
-function initials(member: EventMemberRead): string {
-  return (member.name ?? member.email ?? '?').slice(0, 2).toUpperCase()
-}
-
 function avatarSrc(member: EventMemberRead): string | undefined {
   return avatarUrlFor({ id: member.user_id, avatar_etag: member.avatar_etag }) ?? undefined
 }
@@ -110,6 +108,8 @@ async function changeRole(member: EventMemberRead, role: AssignableEventRole) {
 }
 
 async function removeMember(member: EventMemberRead) {
+  if (busyUserId.value) return
+  const keepFocus = rememberPlace(document.activeElement)
   const wasMe = member.user_id === myUserId.value
   const name = member.name ?? member.email
   const confirmed = await confirmDestructive(
@@ -133,6 +133,7 @@ async function removeMember(member: EventMemberRead) {
     toast.success(wasMe ? t('duties.events.members.left') : t('duties.events.members.removed'))
     if (wasMe) emit('left')
     else emit('updated')
+    keepFocus()
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -214,7 +215,7 @@ function roleIcon(role: EventRole) {
   <Card data-testid="section-event-members">
     <CardHeader>
       <div class="space-y-1">
-        <CardTitle class="flex items-center gap-2">
+        <CardTitle as="h2" class="flex items-center gap-2">
           <Users class="h-5 w-5 shrink-0" />
           {{ t('duties.events.members.title') }}
         </CardTitle>
@@ -238,10 +239,12 @@ function roleIcon(role: EventRole) {
           <div class="flex min-w-0 items-center gap-3">
             <Avatar class="size-7">
               <AvatarImage v-if="avatarSrc(member)" :src="avatarSrc(member)!" />
-              <AvatarFallback class="text-xs">{{ initials(member) }}</AvatarFallback>
+              <AvatarFallback class="text-xs">{{
+                initials(member.name ?? member.email)
+              }}</AvatarFallback>
             </Avatar>
             <div class="min-w-0">
-              <p class="truncate text-sm font-medium leading-none">
+              <p class="truncate text-sm leading-tight font-medium">
                 {{ member.name ?? member.email }}
                 <span v-if="member.user_id === myUserId" class="text-muted-foreground">
                   {{ t('duties.events.members.you') }}
@@ -253,7 +256,7 @@ function roleIcon(role: EventRole) {
             </div>
           </div>
 
-          <div class="flex shrink-0 items-center gap-2">
+          <div class="flex max-w-full min-w-0 items-center gap-2">
             <Badge
               v-if="hoursByUser && hoursByUser[member.user_id]"
               variant="outline"
@@ -279,7 +282,7 @@ function roleIcon(role: EventRole) {
             >
               <SelectTrigger
                 size="sm"
-                class="w-32 text-xs"
+                class="w-32 min-w-0 shrink text-xs"
                 data-testid="member-role"
                 :aria-label="
                   t('duties.events.members.changeRoleFor', { name: member.name ?? member.email })
@@ -307,16 +310,16 @@ function roleIcon(role: EventRole) {
               :disabled="busyUserId === member.user_id"
               @click="removeMember(member)"
             >
-              <LogOut class="mr-1.5 h-3.5 w-3.5" />
+              <LogOut />
               {{ t('duties.events.members.leave') }}
             </Button>
             <Button
               v-else-if="canEdit && member.role !== 'owner'"
               variant="ghost"
               size="icon"
-              class="size-7 text-muted-foreground hover:text-destructive"
+              class="size-7 text-muted-foreground hover:text-destructive aria-disabled:opacity-50"
               data-testid="btn-remove-member"
-              :disabled="busyUserId === member.user_id"
+              :aria-disabled="busyUserId === member.user_id || undefined"
               :aria-label="t('duties.events.members.remove', { name: member.name ?? member.email })"
               @click="removeMember(member)"
             >
@@ -361,7 +364,7 @@ function roleIcon(role: EventRole) {
             :disabled="!transferTargetId || transferring"
             @click="transferOwnership"
           >
-            <Crown class="mr-1.5 h-4 w-4" />
+            <Crown />
             {{ t('duties.events.members.transferAction') }}
           </Button>
         </div>

@@ -108,7 +108,7 @@
             },
             "wirksam": {
                 "cells": {
-                    "account": "Not to sign up via a shared list; free account for more",
+                    "account": "No, sign-up through a shared list; a free account adds reminders and more",
                     "languages": "German, English",
                     "openSource": "Yes (MIT)",
                     "price": "Free, no paid plan",
@@ -152,8 +152,9 @@
     },
     "cookieNotice": {
         "dismiss": "OK",
+        "label": "Cookie notice",
         "learnMore": "More on privacy",
-        "message": "This site uses only essential cookies for authentication and session management. No tracking or analytics cookies are used."
+        "message": "Only cookies the site needs to work, no tracking."
     },
     "docs": {
         "ctaTitle": "See it for yourself",
@@ -167,7 +168,7 @@
             "feature": {
                 "people": "Who does what",
                 "plan": "Plan",
-                "run": "Run it yourself",
+                "run": "Hosting",
                 "thanks": "Say thanks and keep count",
                 "volunteers": "For volunteers"
             },
@@ -317,7 +318,6 @@
         "readOn": "Read on"
     },
     "impressum": {
-        "backToHome": "Back to Home",
         "contact": {
             "emailLabel": "Email",
             "phoneLabel": "Phone",
@@ -333,7 +333,7 @@
             "title": "Disclaimer"
         },
         "liability": {
-            "content": "The contents of this website have been created with the greatest possible care. However, we cannot guarantee the accuracy, completeness, or timeliness of the content. As a service provider, we are responsible for our own content on these pages under general law (§ 7(1) TMG). However, we are not obligated to monitor transmitted or stored third-party information or to investigate circumstances that indicate illegal activity.",
+            "content": "The contents of this website have been created with the greatest possible care. However, we cannot guarantee the accuracy, completeness, or timeliness of the content. As a service provider, we are responsible for our own content on these pages under general law. However, we are not obligated to monitor transmitted or stored third-party information or to investigate circumstances that indicate illegal activity.",
             "title": "Liability for Content"
         },
         "links": {
@@ -343,7 +343,7 @@
         "responsible": {
             "title": "Responsible Person"
         },
-        "subtitle": "Information according to § 5 TMG (German Telemedia Act)",
+        "subtitle": "Information according to § 5 DDG (German Digital Services Act)",
         "title": "Legal Notice"
     },
     "landing": {
@@ -539,7 +539,7 @@
             "button": "Start an event",
             "demoButton": "Try a demo event",
             "eyebrow": "Get started",
-            "lede": "Sign in, create your event, and invite your team. Nobody has to approve you first.",
+            "lede": "Create an account, set up your event and invite your team. Nobody has to approve you first.",
             "title": "Try it on your next event"
         },
         "hero": {
@@ -649,6 +649,7 @@
             "github": "Source on GitHub",
             "guides": "Guides",
             "impressum": "Legal Notice",
+            "label": "Footer",
             "privacy": "Privacy Policy",
             "terms": "Terms of Service",
             "version": "Version {version} · Updated {date}"
@@ -660,13 +661,13 @@
             "goToDashboard": "Go to Dashboard",
             "guides": "Guides",
             "howItWorks": "How It Works",
+            "label": "Main navigation",
             "signIn": "Sign In",
             "whoItsFor": "Who it's for"
         },
         "openMenu": "Open menu"
     },
     "privacy": {
-        "backToHome": "Back to Home",
         "changes": {
             "description": "We may update this privacy policy from time to time. The current version is always available on this page. We encourage you to review it periodically.",
             "title": "Changes to This Policy"
@@ -771,7 +772,7 @@
         },
         "changelog": {
             "description": "What is new in WirkSam: every release of the volunteer shift planner, with its features and fixes.",
-            "title": "Changelog · WirkSam"
+            "title": "What's New · WirkSam"
         },
         "clubFestival": {
             "description": "Plan the volunteer shifts for a club festival, summer fête or sports day: set up each stand as a task, generate the shifts, invite helpers by link and let them sign up themselves, with a reminder before every shift. Free.",
@@ -900,7 +901,6 @@
             "description": "WirkSam is provided as-is, without guarantees of uninterrupted availability. We strive to keep the platform running reliably, but maintenance windows, outages, or changes may occur. We will try to communicate planned downtime in advance.",
             "title": "Service Availability"
         },
-        "backToHome": "Back to Home",
         "bookings": {
             "description": "When you book a duty shift, you commit to being available at the scheduled time and place. If you can no longer attend, please cancel your booking as early as possible so the shift can be filled by someone else. Organisers and administrators may cancel or reassign bookings if necessary.",
             "title": "Bookings & Cancellations"
@@ -913,14 +913,15 @@
             "description": "WirkSam runs on a single server and is maintained in spare time. We may therefore limit the service, for example by pausing new registrations, accepting no new events, or capping how many events an account can run. We may also shut the hosted service down entirely. We will announce a shutdown by email and on this site, usually at least four weeks in advance, so you can save your plans in good time. The source code remains openly available, so you can keep running WirkSam on your own server.",
             "title": "Limits and shutdown"
         },
-        "lastUpdated": "Last updated: October 2026",
+        "lastUpdated": "Last updated: December 2026",
         "law": {
             "description": "These terms are governed by the laws of the Federal Republic of Germany.",
             "title": "Governing Law"
         },
         "liability": {
-            "description": "WirkSam is a free, volunteer-run project. We are not liable for any damages arising from the use of the platform, including but not limited to missed shifts, scheduling conflicts, or data loss. Use the platform at your own discretion.",
-            "title": "Limitation of Liability"
+            "description": "WirkSam is free and run by volunteers. We are liable only for intent and gross negligence. This limit does not apply to injury to life, body or health, or where the law makes liability mandatory.",
+            "title": "Limitation of Liability",
+            "userContent": "Users are responsible for the content they add themselves. If we learn of unlawful content, we remove it."
         },
         "scope": {
             "description": "WirkSam is a free, non-commercial platform for coordinating volunteer shifts at events, in clubs, congregations and other groups. By creating an account and using the platform, you agree to these terms.",

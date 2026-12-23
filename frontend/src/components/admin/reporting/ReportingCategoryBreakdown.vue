@@ -12,6 +12,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import { useReportNumbers } from '@/components/admin/reporting/useReportNumbers'
+
 import type { CategoryBreakdown } from '@/client/types.gen'
 
 defineProps<{
@@ -19,12 +21,13 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+const { formatCount, formatRate } = useReportNumbers()
 </script>
 
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('admin.reporting.categories.title') }}</CardTitle>
+      <CardTitle as="h2">{{ t('admin.reporting.categories.title') }}</CardTitle>
       <CardDescription>{{ t('admin.reporting.categories.description') }}</CardDescription>
     </CardHeader>
     <CardContent>
@@ -39,12 +42,14 @@ const { t } = useI18n()
             <Badge variant="outline" class="min-w-0 truncate">
               {{ cat.category || t('admin.reporting.categories.uncategorized') }}
             </Badge>
-            <span class="shrink-0 text-sm font-medium tabular-nums">{{ cat.fill_rate }}%</span>
+            <span class="shrink-0 text-sm font-medium tabular-nums">{{
+              formatRate(cat.fill_rate)
+            }}</span>
           </div>
           <p class="text-xs text-muted-foreground tabular-nums">
-            {{ t('admin.reporting.categories.shifts') }} {{ cat.slot_count }} ·
-            {{ t('admin.reporting.categories.booked') }} {{ cat.confirmed_bookings }} ·
-            {{ t('admin.reporting.categories.capacity') }} {{ cat.total_capacity }}
+            {{ t('admin.reporting.categories.shifts') }} {{ formatCount(cat.slot_count) }} ·
+            {{ t('admin.reporting.categories.booked') }} {{ formatCount(cat.confirmed_bookings) }} ·
+            {{ t('admin.reporting.categories.capacity') }} {{ formatCount(cat.total_capacity) }}
           </p>
         </li>
       </ul>
@@ -65,11 +70,15 @@ const { t } = useI18n()
                 {{ cat.category || t('admin.reporting.categories.uncategorized') }}
               </Badge>
             </TableCell>
-            <TableCell class="text-right tabular-nums">{{ cat.slot_count }}</TableCell>
-            <TableCell class="text-right tabular-nums">{{ cat.total_capacity }}</TableCell>
-            <TableCell class="text-right tabular-nums">{{ cat.confirmed_bookings }}</TableCell>
+            <TableCell class="text-right tabular-nums">{{ formatCount(cat.slot_count) }}</TableCell>
+            <TableCell class="text-right tabular-nums">{{
+              formatCount(cat.total_capacity)
+            }}</TableCell>
+            <TableCell class="text-right tabular-nums">{{
+              formatCount(cat.confirmed_bookings)
+            }}</TableCell>
             <TableCell class="text-right tabular-nums font-medium">
-              {{ cat.fill_rate }}%
+              {{ formatRate(cat.fill_rate) }}
             </TableCell>
           </TableRow>
         </TableBody>

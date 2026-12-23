@@ -5,7 +5,9 @@
  * Getting back is the confirmation mail's link where one went out. Where none
  * did (no address, the mail could not be sent, or the list is a demo's, which
  * mails nobody) the page shows the manage link itself, since it is then the
- * guest's only way to take their name off.
+ * guest's only way to take their name off. Saving it is then the main thing to
+ * do here: copying it, or the phone's share sheet, comes before going on, and
+ * "next person" asks once while it has not been saved.
  *
  * The link is the guest's only key: whoever holds it can change their sign-ups
  * and, where the shift gives vouchers, spend them. So the page asks them not to
@@ -15,24 +17,30 @@
  * The page is also the hand-over point on a shared device, a tablet at the
  * stand. "Fertig – nächste Person", or two minutes without a touch, forget the
  * guest entirely (`store.reset()` in the parent), so the next person is handed
- * neither their address nor their undo button.
+ * neither their address nor their undo button. The last seconds of those two
+ * minutes ask "Still there?" (`GuestStillThereDialog`).
  */
-import { computed, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { CheckIcon, CopyIcon, LoaderIcon, Ticket } from '@lucide/vue'
+import { CheckIcon, CopyIcon, LoaderIcon, Share2Icon, Ticket } from '@lucide/vue'
 import { useIdle } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useClipboardCopy } from '@/composables/useClipboardCopy'
+import { useDialog } from '@/composables/useDialog'
 import { useFormatters } from '@/composables/useFormatters'
+import { useNativeShare } from '@/composables/useNativeShare'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
+import GuestStillThereDialog from '@/components/guest/GuestStillThereDialog.vue'
+
 import type { PublicSharedList, PublicSignupResult } from '@/client/types.gen'
 import {
   IDLE_RESET_MS,
+  IDLE_WARNING_S,
   LONG_DAY,
   dayAndTime,
   guestManageUrl,
@@ -48,10 +56,15 @@ const props = withDefaults(
     mailedTo: string | null
     /** The manage token to show as a link to keep, when no mail carries it. */
     linkToKeep: string | null
+    /** An address was given, but no mail went out to it. */
+    mailMissing?: boolean
     undoing?: boolean
   }>(),
-  { undoing: false },
+  { mailMissing: false, undoing: false },
 )
+
+/** The guest has copied or shared the link; kept by the parent, over the steps of a chain. */
+const linkSaved = defineModel<boolean>('linkSaved', { default: false })
 
 const emit = defineEmits<{ another: []; undo: []; next: [] }>()
 
@@ -60,8 +73,12 @@ const { formatDateLabel, formatTimeRange } = useFormatters()
 
 const heading = useTemplateRef<HTMLElement>('heading')
 const { copied, copy } = useClipboardCopy<'manageLink'>()
+const { canShare, share } = useNativeShare()
+const { confirm, close: closeDialog } = useDialog()
 
 const manageUrl = computed(() => (props.linkToKeep ? guestManageUrl(props.linkToKeep) : null))
+/** The page shows the guest's only way back, and they have not saved it. */
+const linkAtStake = computed(() => manageUrl.value !== null && !linkSaved.value)
 /** `remaining` is null when the list sets no limit per person. */
 const canAddAnother = computed(() => props.result.remaining !== 0)
 /** Only a chain's first sign-up is mailed or shows the link; later ones point back to it. */
@@ -103,6 +120,7 @@ async function copyLink(): Promise<void> {
   const url = manageUrl.value
   if (!url) return
   if (await copy('manageLink', url)) {
+    linkSaved.value = true
     toast.success(t('guestSignup.done.keepLink.copied'))
   } else {
     // A blocked clipboard: the link stays selectable in the field.
@@ -110,12 +128,52 @@ async function copyLink(): Promise<void> {
   }
 }
 
-const { idle } = useIdle(IDLE_RESET_MS)
+/** The phone's share sheet, to send the link to oneself or into the notes. */
+async function sendLink(): Promise<void> {
+  const url = manageUrl.value
+  if (!url) return
+  const outcome = await share({ title: t('guestSignup.done.keepLink.label'), url })
+  if (outcome === 'shared') linkSaved.value = true
+  else if (outcome === 'failed') await copyLink()
+}
+
+function selectAll(event: FocusEvent): void {
+  ;(event.target as HTMLInputElement).select()
+}
+
+/** The link goes with the guest, so somebody who has not saved it is asked first. */
+async function next(): Promise<void> {
+  if (linkAtStake.value) {
+    const goOn = await confirm({
+      title: t('guestSignup.done.unsavedLink.title'),
+      text:
+        vouchers.value > 0
+          ? t('guestSignup.done.unsavedLink.textVouchers')
+          : t('guestSignup.done.unsavedLink.text'),
+      confirmText: t('guestSignup.done.unsavedLink.confirm'),
+      cancelText: t('guestSignup.done.unsavedLink.cancel'),
+      variant: 'destructive',
+    })
+    if (!goOn) return
+  }
+  emit('next')
+}
+
+const stillThere = ref(false)
+const { idle } = useIdle(IDLE_RESET_MS - IDLE_WARNING_S * 1000)
 watch(idle, (isIdle) => {
-  if (isIdle) emit('next')
+  if (isIdle) stillThere.value = true
 })
 
+/** Nobody answered, or they said so. An open question about the link goes too. */
+function startOver(): void {
+  closeDialog()
+  emit('next')
+}
+
 onMounted(() => heading.value?.focus({ preventScroll: true }))
+// The phone's Back leaves this step with the question about the link still open.
+onBeforeUnmount(closeDialog)
 </script>
 
 <template>
@@ -184,6 +242,9 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
       >
         {{ t('guestSignup.done.demoNoMail') }}
       </p>
+      <p v-else-if="mailMissing" class="text-sm" data-testid="guest-done-mail-missing">
+        {{ t('guestSignup.done.keepLink.mailMissing') }}
+      </p>
       <p class="text-sm font-semibold">
         {{
           vouchers > 0
@@ -191,24 +252,37 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
             : t('guestSignup.done.keepLink.text')
         }}
       </p>
-      <div class="flex gap-2">
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <!-- Copied by hand it is saved as well. -->
         <Input
           :model-value="manageUrl"
           readonly
-          class="h-11 min-w-0 flex-1 font-mono text-xs"
+          class="h-11 min-w-0 font-mono text-xs sm:flex-1"
           :aria-label="t('guestSignup.done.keepLink.label')"
           data-testid="guest-manage-link"
+          @focus="selectAll"
+          @copy="linkSaved = true"
         />
         <Button
           type="button"
-          variant="outline"
-          class="h-11 shrink-0"
+          class="h-12 shrink-0 text-base sm:h-11 sm:text-sm"
           data-testid="btn-copy-manage-link"
           @click="copyLink"
         >
           <CheckIcon v-if="copied === 'manageLink'" class="size-4" aria-hidden="true" />
           <CopyIcon v-else class="size-4" aria-hidden="true" />
-          <span class="max-sm:sr-only">{{ t('guestSignup.done.keepLink.copy') }}</span>
+          {{ t('guestSignup.done.keepLink.copy') }}
+        </Button>
+        <Button
+          v-if="canShare"
+          type="button"
+          variant="outline"
+          class="h-12 shrink-0 text-base sm:h-11 sm:text-sm"
+          data-testid="btn-share-manage-link"
+          @click="sendLink"
+        >
+          <Share2Icon class="size-4" aria-hidden="true" />
+          {{ t('guestSignup.done.keepLink.send') }}
         </Button>
       </div>
       <p
@@ -221,8 +295,10 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
     </div>
 
     <div class="grid w-full gap-2 pt-2">
+      <!-- While a link has to be kept, copying it is the one filled button. -->
       <Button
         v-if="canAddAnother"
+        :variant="manageUrl ? 'outline' : 'default'"
         class="h-12 w-full text-base"
         data-testid="btn-guest-another"
         @click="emit('another')"
@@ -233,10 +309,10 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
         {{ t('guestSignup.done.noMore') }}
       </p>
       <Button
-        :variant="canAddAnother ? 'outline' : 'default'"
+        :variant="canAddAnother || manageUrl ? 'outline' : 'default'"
         class="h-12 w-full text-base"
         data-testid="btn-guest-next"
-        @click="emit('next')"
+        @click="next"
       >
         {{ t('guestSignup.done.nextPerson') }}
       </Button>
@@ -257,5 +333,11 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
       {{ retention }}
     </p>
     <p class="max-w-prose text-xs text-muted-foreground">{{ t('guestSignup.done.idleHint') }}</p>
+
+    <GuestStillThereDialog
+      v-model:open="stillThere"
+      :link-at-stake="linkAtStake"
+      @start-over="startOver"
+    />
   </section>
 </template>

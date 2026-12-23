@@ -137,7 +137,9 @@ test('a person in charge edits the task and adds a shift, but cannot delete or p
   const dialog = disposablePage.getByTestId('dialog-create-shift')
   await expect(dialog).toBeVisible()
   await dialog.getByTestId('input-shift-title').fill('Late shift')
-  await pickDate(dialog.getByRole('button', { name: 'Pick a date' }), futureDate(2))
+  await pickDate(dialog.getByRole('button', { name: /^Date/ }), futureDate(2))
+  await dialog.getByTestId('input-shift-start').fill('18:00')
+  await dialog.getByTestId('input-shift-end').fill('20:00')
   await dialog.getByTestId('btn-create-shift').click()
   await expect(dialog).toBeHidden()
 
@@ -414,7 +416,7 @@ test.describe('inviting by e-mail', () => {
       adminPage.getByTestId(section).getByRole('button', { name: 'Next', exact: true }).click()
     await next('section-event')
     await pickDate(
-      adminPage.getByTestId('section-task-dates').getByRole('button', { name: 'Pick a date' }),
+      adminPage.getByTestId('section-task-dates').getByRole('button', { name: 'Date *' }),
       futureDate(2),
     )
     await next('section-task-dates')

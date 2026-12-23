@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
@@ -40,13 +41,11 @@ const router = useRouter()
 const languages = [
   {
     code: 'en',
-    name: 'English',
     flag: 'us',
     nativeName: 'English',
   },
   {
     code: 'de',
-    name: 'German',
     flag: 'de',
     nativeName: 'Deutsch',
   },
@@ -102,22 +101,22 @@ const changeLanguage = async (languageCode: string) => {
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" class="w-48">
-      <DropdownMenuItem
-        v-for="language in languages"
-        :key="language.code"
-        @click="changeLanguage(language.code)"
-        :class="{ 'bg-accent': language.code === locale }"
-        class="cursor-pointer gap-3"
+      <!-- Each language by its own name, which is what its speakers look for. -->
+      <DropdownMenuRadioGroup
+        :model-value="locale"
+        @update:model-value="(code) => changeLanguage(String(code))"
       >
-        <span :class="`fi fi-${language.flag}`" class="h-4 w-6 rounded-sm" />
-        <div class="flex flex-col">
+        <DropdownMenuRadioItem
+          v-for="language in languages"
+          :key="language.code"
+          :value="language.code"
+          :lang="language.code"
+          class="gap-3 py-2"
+        >
+          <span :class="`fi fi-${language.flag}`" class="h-4 w-6 rounded-sm" />
           <span class="font-medium">{{ language.nativeName }}</span>
-          <span class="text-xs text-muted-foreground">{{ language.name }}</span>
-        </div>
-        <div v-if="language.code === locale" class="ml-auto">
-          <div class="h-2 w-2 rounded-full bg-primary"></div>
-        </div>
-      </DropdownMenuItem>
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

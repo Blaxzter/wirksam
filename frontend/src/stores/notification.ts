@@ -161,6 +161,7 @@ export const useNotificationStore = defineStore('notification', () => {
   }
 
   async function markAsRead(notificationId: string) {
+    const before = unreadCount.value
     try {
       const res = await patch<{ data: NotificationItem }>({
         url: `/notifications/${notificationId}/read`,
@@ -169,7 +170,9 @@ export const useNotificationStore = defineStore('notification', () => {
       if (idx !== -1) {
         notifications.value[idx] = res.data
       }
-      unreadCount.value = Math.max(0, unreadCount.value - 1)
+      // The stream usually brings the new count before this answer is here, so
+      // one less than before the request, not one less than now.
+      unreadCount.value = Math.max(0, Math.min(unreadCount.value, before - 1))
       return res.data
     } catch (error) {
       console.error('Failed to mark notification as read:', error)
@@ -193,7 +196,12 @@ export const useNotificationStore = defineStore('notification', () => {
   async function dismissNotification(notificationId: string) {
     try {
       await del({ url: `/notifications/${notificationId}` })
+      const dismissed = notifications.value.find((n) => n.id === notificationId)
+      if (!dismissed) return
       notifications.value = notifications.value.filter((n) => n.id !== notificationId)
+      total.value = Math.max(0, total.value - 1)
+      // The server announces no new count for a dismissed notice.
+      if (!dismissed.is_read) unreadCount.value = Math.max(0, unreadCount.value - 1)
     } catch (error) {
       console.error('Failed to dismiss notification:', error)
       throw error

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import { CalendarDays, CheckCircle2, UserCheck, XCircle } from '@lucide/vue'
+import { CalendarDays, CheckCircle2, TicketIcon, UserCheck, XCircle } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
 
+import { useAuth } from '@/composables/useAuth'
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useEventColors } from '@/composables/useEventColors'
 
@@ -15,6 +16,7 @@ import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
+import AuthShell from '@/components/auth/AuthShell.vue'
 import MarkdownBody from '@/components/content/MarkdownBody.vue'
 import EventLogo from '@/components/events/EventLogo.vue'
 
@@ -27,6 +29,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const { logout } = useAuth()
 const { get, post } = useAuthenticatedClient()
 
 const token = computed(() => String(route.params.token ?? ''))
@@ -54,6 +57,8 @@ useEventColors(inviteEvent)
 const loading = ref(true)
 const accepting = ref(false)
 const notFound = ref(false)
+/** On the way to the sign-in screen: the page stays as it is until that opens. */
+const switchingAccount = ref(false)
 
 /**
  * Why this link cannot be used, as a human sentence.
@@ -73,8 +78,11 @@ const invalidMessage = computed(() => {
  * carrying the invitation along: back here after signing in, and to the
  * registration form, where it is what lets an invitation-only deployment
  * accept the signup.
+ *
+ * For most helpers this is the first they see of the product, so it wears the
+ * frame of the sign-in screens and says what WirkSam is.
  */
-const signedOut = computed(() => !authStore.isAuthenticated)
+const signedOut = computed(() => !authStore.isAuthenticated && !switchingAccount.value)
 const returnPath = computed(() => `/invite/${encodeURIComponent(token.value)}`)
 
 async function loadPreview() {
@@ -164,6 +172,12 @@ async function accept() {
   }
 }
 
+/** Sign out and back in as somebody else; the sign-in screen returns here. */
+async function switchAccount() {
+  switchingAccount.value = true
+  await logout({ returnTo: { name: 'login', query: { redirect: returnPath.value } } })
+}
+
 function goToEvent() {
   if (!preview.value) return
   void authStore.setSelectedEvent(preview.value.event_id).then(() => {
@@ -175,7 +189,42 @@ onMounted(loadPreview)
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center p-4">
+  <div v-if="signedOut && !loading" data-testid="invite-signed-out">
+    <AuthShell
+      hero="register"
+      :icon="TicketIcon"
+      :title="t('duties.events.invite.signedOutTitle')"
+      :description="t('duties.events.invite.signedOutBody')"
+    >
+      <p class="mb-6 rounded-lg border bg-card p-4 text-sm leading-relaxed">
+        {{ t('duties.events.invite.aboutApp') }}
+      </p>
+      <div class="space-y-2">
+        <Button
+          class="w-full"
+          data-testid="btn-invite-register"
+          @click="
+            router.push({
+              name: 'register',
+              query: { invite: token, redirect: returnPath },
+            })
+          "
+        >
+          {{ t('duties.events.invite.createAccount') }}
+        </Button>
+        <Button
+          class="w-full"
+          variant="outline"
+          data-testid="btn-invite-login"
+          @click="router.push({ name: 'login', query: { redirect: returnPath } })"
+        >
+          {{ t('duties.events.invite.signIn') }}
+        </Button>
+      </div>
+    </AuthShell>
+  </div>
+
+  <main v-else class="flex min-h-screen items-center justify-center bg-background p-4">
     <Card class="w-full max-w-md" data-testid="invite-card">
       <template v-if="loading">
         <CardContent class="py-12 text-center text-muted-foreground">
@@ -183,42 +232,10 @@ onMounted(loadPreview)
         </CardContent>
       </template>
 
-      <template v-else-if="signedOut">
-        <CardHeader class="text-center">
-          <CheckCircle2 class="mx-auto h-10 w-10 text-primary" />
-          <CardTitle data-testid="invite-signed-out">
-            {{ t('duties.events.invite.signedOutTitle') }}
-          </CardTitle>
-          <CardDescription>{{ t('duties.events.invite.signedOutBody') }}</CardDescription>
-        </CardHeader>
-        <CardContent class="space-y-2">
-          <Button
-            class="w-full"
-            data-testid="btn-invite-register"
-            @click="
-              router.push({
-                name: 'register',
-                query: { invite: token, redirect: returnPath },
-              })
-            "
-          >
-            {{ t('duties.events.invite.createAccount') }}
-          </Button>
-          <Button
-            class="w-full"
-            variant="outline"
-            data-testid="btn-invite-login"
-            @click="router.push({ name: 'login', query: { redirect: returnPath } })"
-          >
-            {{ t('duties.events.invite.signIn') }}
-          </Button>
-        </CardContent>
-      </template>
-
       <template v-else-if="notFound || !preview">
         <CardHeader class="text-center">
           <XCircle class="mx-auto h-10 w-10 text-destructive" />
-          <CardTitle data-testid="invite-not-found">
+          <CardTitle as="h1" data-testid="invite-not-found">
             {{ t('duties.events.invite.notFoundTitle') }}
           </CardTitle>
           <CardDescription>{{ t('duties.events.invite.notFoundBody') }}</CardDescription>
@@ -246,7 +263,9 @@ onMounted(loadPreview)
           />
           <XCircle v-else class="mx-auto h-10 w-10 text-destructive" />
 
-          <CardTitle data-testid="invite-event-name">{{ preview.event_name }}</CardTitle>
+          <CardTitle as="h1" class="leading-snug break-words" data-testid="invite-event-name">
+            {{ preview.event_name }}
+          </CardTitle>
           <CardDescription>
             <template v-if="preview.invited_by_name">
               {{ t('duties.events.invite.fromNamed', { name: preview.invited_by_name }) }}
@@ -354,6 +373,25 @@ onMounted(loadPreview)
             <p class="text-center text-sm text-destructive" data-testid="invite-invalid">
               {{ invalidMessage }}
             </p>
+            <!-- Sent to another address: say whose account this is, and offer
+                 the way to the other one. It comes back to this link. -->
+            <template v-if="preview.invalid_reason === 'email_mismatch'">
+              <p
+                v-if="authStore.profile?.email"
+                class="text-center text-sm break-words text-muted-foreground"
+                data-testid="invite-signed-in-as"
+              >
+                {{ t('duties.events.invite.signedInAs', { email: authStore.profile.email }) }}
+              </p>
+              <Button
+                class="w-full"
+                data-testid="btn-invite-switch-account"
+                :disabled="switchingAccount"
+                @click="switchAccount"
+              >
+                {{ t('duties.events.invite.switchAccount') }}
+              </Button>
+            </template>
             <Button class="w-full" variant="outline" @click="router.push({ name: 'home' })">
               {{ t('duties.events.invite.goHome') }}
             </Button>
@@ -361,5 +399,5 @@ onMounted(loadPreview)
         </CardContent>
       </template>
     </Card>
-  </div>
+  </main>
 </template>

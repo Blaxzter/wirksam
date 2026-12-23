@@ -12,6 +12,7 @@ import {
   createEvent,
   deleteEvent,
   futureDate,
+  setSelectedEvent,
   uniqueName,
 } from '../../helpers/api.js'
 import { confirmCritical, pickDate } from '../../helpers/ui.js'
@@ -114,21 +115,26 @@ test.describe('Admin Events – create & delete', () => {
 
     await expect(page).toHaveURL(/\/app\/events\/create/)
     await expect(page.getByTestId('input-event-name')).toBeVisible()
-    // Nothing filled in yet, so there is nothing to submit.
-    await expect(page.getByTestId('btn-submit-create-event')).toBeDisabled()
+    // Nothing filled in yet: pressing it says what is missing and creates nothing.
+    await page.getByTestId('btn-submit-create-event').click()
+    await expect(page.locator('#event-name-error')).toBeVisible()
+    await expect(page.locator('#event-start-date-error')).toBeVisible()
+    await expect(page.getByTestId('input-event-name')).toBeFocused()
 
     await page.getByTestId('btn-cancel-create-event').click()
     await expect(page).toHaveURL(/\/app\/events$/)
   })
 
-  test('admin can create an event from the create page', async ({ adminPage: page }) => {
+  test('admin can create an event from the create page', async ({
+    adminPage: page,
+    workerEvent,
+  }) => {
     const name = uniqueName('E2E Created From View')
     await page.goto('/app/events/create')
 
     await page.getByTestId('input-event-name').fill(name)
     await pickDate(page.getByTestId('picker-start-date').getByRole('button'), futureDate(30))
     await pickDate(page.getByTestId('picker-end-date').getByRole('button'), futureDate(34))
-    await expect(page.getByTestId('btn-submit-create-event')).toBeEnabled()
 
     const [response] = await Promise.all([
       page.waitForResponse(
@@ -141,9 +147,12 @@ test.describe('Admin Events – create & delete', () => {
     // Lands back on the list with the new event in it.
     await expect(page).toHaveURL(/\/app\/events$/)
     await page.getByTestId('input-search').fill(name)
-    await expect(page.getByTestId('admin-event-row').filter({ hasText: name })).toBeVisible()
+    const row = page.getByTestId('admin-event-row').filter({ hasText: name })
+    // It is the event the app shows now.
+    await expect(row.getByTestId('badge-current-event')).toBeVisible()
 
     await deleteEvent(created.id).catch(() => {})
+    await setSelectedEvent(page, workerEvent.id)
   })
 
   test('admin can delete an event via trash icon', async ({ adminPage: page }) => {
@@ -158,11 +167,9 @@ test.describe('Admin Events – create & delete', () => {
 
     await row.getByTestId('btn-delete-event').click()
 
-    // App-level confirm-destructive dialog
-    const confirmBtn = page.getByRole('button', { name: /confirm|bestätigen/i })
-    if (await confirmBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await confirmBtn.click()
-    }
+    // The question names the event.
+    await expect(page.getByRole('dialog')).toContainText(deleteName)
+    await page.getByTestId('btn-dialog-confirm').click()
 
     await expect(row).toBeHidden()
     // Double-confirm via API

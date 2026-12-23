@@ -36,6 +36,11 @@ const emit = defineEmits<{
   'update:dailyExcluded': [value: Set<number>]
 }>()
 
+defineSlots<{
+  /** Beside the hour grid's hint, in the "specific times" mode only. */
+  'grid-actions'?: () => unknown
+}>()
+
 const { t } = useI18n()
 
 const totals = computed(() =>
@@ -81,7 +86,7 @@ const shortModes: { key: AvailabilityType; label: string }[] = [
   { key: 'specific_dates', label: t('duties.availability.modeShort.specific') },
 ]
 
-const daysWord = computed(() => t('duties.availability.days'))
+const daysWord = computed(() => t('duties.availability.days', totalDays.value))
 </script>
 
 <template>
@@ -89,17 +94,16 @@ const daysWord = computed(() => t('duties.availability.days'))
     <!-- Mode picker (desktop): cards with summary box -->
     <div class="hidden gap-5 sm:flex" data-testid="availability-mode-picker">
       <div class="flex-1">
-        <div
-          class="text-muted-foreground mb-2 text-[11px] font-semibold uppercase tracking-wider"
-        >
+        <div class="text-muted-foreground mb-2 text-[11px] font-semibold uppercase tracking-wider">
           {{ t('duties.availability.typeLabel') }}
         </div>
-        <div class="flex gap-2">
+        <div class="flex gap-2" role="group" :aria-label="t('duties.availability.typeLabel')">
           <button
             v-for="m in modes"
             :key="m.key"
             type="button"
             :disabled="disabled"
+            :aria-pressed="mode === m.key"
             :data-testid="`availability-type-${m.key}`"
             class="flex flex-1 items-center gap-3 rounded-lg border p-3 text-left transition-colors disabled:cursor-wait"
             :class="
@@ -134,7 +138,7 @@ const daysWord = computed(() => t('duties.availability.days'))
 
       <!-- Summary chip -->
       <div class="bg-primary/10 w-[220px] shrink-0 rounded-lg p-3.5">
-        <div class="text-primary text-[10px] font-semibold uppercase tracking-wider">
+        <div class="text-primary text-[11px] font-semibold uppercase tracking-wider">
           {{ t('duties.availability.yourSummary') }}
         </div>
         <div class="mt-1 flex items-baseline gap-1.5">
@@ -142,9 +146,9 @@ const daysWord = computed(() => t('duties.availability.days'))
             {{ totalHours }}
           </span>
           <span class="text-primary text-xs font-medium">
-            {{ t('duties.availability.hours') }}
+            {{ t('duties.availability.hours', totalHours) }}
           </span>
-          <span class="text-primary opacity-50">·</span>
+          <span class="text-primary" aria-hidden="true">·</span>
           <span class="text-primary text-lg font-bold tracking-tight">{{ totalDays }}</span>
           <span class="text-primary text-xs font-medium">
             {{ daysWord }}
@@ -158,14 +162,20 @@ const daysWord = computed(() => t('duties.availability.days'))
 
     <!-- Mobile mode picker: 3 segmented buttons -->
     <div class="sm:hidden">
-      <div class="mb-3 flex gap-1.5" data-testid="availability-mode-picker">
+      <div
+        class="mb-3 flex gap-1.5"
+        role="group"
+        :aria-label="t('duties.availability.typeLabel')"
+        data-testid="availability-mode-picker"
+      >
         <button
           v-for="m in shortModes"
           :key="m.key"
           type="button"
           :disabled="disabled"
+          :aria-pressed="mode === m.key"
           :data-testid="`availability-type-${m.key}`"
-          class="flex-1 rounded-md border px-2 py-2 text-center text-[12px] font-semibold transition-colors disabled:cursor-wait"
+          class="min-h-11 min-w-0 flex-1 rounded-md border px-2 py-2 text-center text-[13px] font-semibold transition-colors disabled:cursor-wait"
           :class="
             mode === m.key
               ? 'border-primary bg-primary text-primary-foreground'
@@ -199,7 +209,7 @@ const daysWord = computed(() => t('duties.availability.days'))
         class="bg-primary/10 border-primary rounded-lg border-[1.5px] border-dashed p-6 text-center"
       >
         <div class="text-primary text-lg font-semibold tracking-tight">
-          {{ t('duties.availability.fullyAvailableDays', { count: days.length }) }}
+          {{ t('duties.availability.fullyAvailableDays', { count: days.length }, days.length) }}
         </div>
         <div class="text-primary mt-1 text-[12px]">
           {{ t('duties.availability.fullyAvailableHint') }}
@@ -230,7 +240,9 @@ const daysWord = computed(() => t('duties.availability.days'))
         :hours="hours"
         :model-value="avail"
         @update:model-value="(v) => emit('update:avail', v)"
-      />
+      >
+        <template #actions><slot name="grid-actions" /></template>
+      </AvailabilityPaintGrid>
     </div>
   </div>
 </template>

@@ -204,12 +204,27 @@ describe('PrintListView', () => {
     expect(w.text()).not.toContain('Excluded')
   })
 
+  it('writes the event’s days as the other sheets do', async () => {
+    const days = (end_date: string) => ({
+      ...twoTasks,
+      event: { ...twoTasks.event, start_date: '2026-12-19', end_date },
+    })
+    fixtures.detail = days('2027-01-02')
+    expect((await mountView()).text()).toContain('Dec 19, 2026 – Jan 2, 2027')
+
+    fixtures.detail = days('2026-12-19')
+    expect((await mountView()).text()).not.toContain('Dec 19, 2026 –')
+  })
+
   it('names no task over the shifts of a list of one', async () => {
     fixtures.preview = preview([{ id: 's1', taskId: 't1', free: 2 }])
     const w = await mountView()
 
     expect(w.findAll('section')).toHaveLength(1)
-    expect(w.find('section h2').exists()).toBe(false)
+    // Straight to the days: a task's name would only repeat the list.
+    expect(w.findAll('section :is(h2, h3)').map((h) => h.text())).toEqual([
+      expect.stringContaining('December 5'),
+    ])
   })
 
   it('leaves the lines for paper out on request, and fills in who signed up', async () => {
