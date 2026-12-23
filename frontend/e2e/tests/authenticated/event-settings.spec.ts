@@ -183,7 +183,7 @@ test.describe('Event Settings – date constraints', () => {
   test('shows shift-dates card when tasks exist', async ({ adminPage: page }) => {
     await page.goto(`/app/event-settings/${event.id}`)
     await expect(
-      page.getByRole('heading', { name: /shift dates|termine verschieben/i }),
+      page.getByRole('heading', { name: /move the whole event|ganze veranstaltung verschieben/i }),
     ).toBeVisible()
   })
 
@@ -255,7 +255,8 @@ test.describe('Event Settings – shift dates', () => {
     const emptyEvent = await createEvent(page, uniqueName('E2E Empty Shift'))
     try {
       await page.goto(`/app/event-settings/${emptyEvent.id}`)
-      await expect(page.getByText(/shift dates|termine verschieben/i)).toBeHidden()
+      await expect(page.getByTestId('btn-save-event')).toBeVisible()
+      await expect(page.getByTestId('btn-shift-dates')).toBeHidden()
     } finally {
       await deleteEvent(emptyEvent.id)
     }

@@ -33,6 +33,9 @@ export type FieldProblems = Partial<Record<GuestField, string>>
  */
 export const IDLE_RESET_MS = 120_000
 
+/** For how long before that it asks "Still there?", with the seconds running. */
+export const IDLE_WARNING_S = 30
+
 /** How the guest pages name a shift's day: "Friday, 20 November". */
 export const LONG_DAY: Intl.DateTimeFormatOptions = {
   weekday: 'long',

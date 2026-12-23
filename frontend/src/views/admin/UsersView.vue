@@ -385,6 +385,7 @@ onMounted(loadUsers)
           v-model="searchInput"
           type="search"
           :placeholder="t('admin.users.searchPlaceholder')"
+          :aria-label="t('admin.users.searchPlaceholder')"
           class="pl-9 pr-9"
           data-testid="users-search"
         />
@@ -409,7 +410,7 @@ onMounted(loadUsers)
           @click="setStatus(option.value)"
         >
           {{ option.label }}
-          <span class="ml-1.5 text-xs opacity-70">{{ option.count }}</span>
+          <span class="ml-1.5 text-xs">{{ option.count }}</span>
         </Button>
       </div>
     </StickyPageBar>

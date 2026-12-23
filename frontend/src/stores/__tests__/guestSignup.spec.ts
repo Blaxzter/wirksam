@@ -315,8 +315,11 @@ describe('signUp', () => {
     expect(outcome).toEqual({
       ok: false,
       message: 'This shift has just filled up. Please pick another one.',
+      pickAnother: true,
     })
     expect(holders.get).toHaveBeenCalledTimes(2)
+    // Full, but not this guest's.
+    expect(store.taken.has('shift-1')).toBe(false)
   })
 
   it('names the limit per person when the list has one', async () => {
@@ -370,7 +373,46 @@ describe('signUp', () => {
     store.fields.name = 'Anna'
     holders.post.mockRejectedValueOnce(apiError(409, 'shared_list.already_signed_up'))
     const outcome = await store.signUp(input)
-    expect(outcome).toEqual({ ok: false, message: 'You are already signed up for this shift.' })
+    expect(outcome).toEqual({
+      ok: false,
+      message: 'You are already signed up for this shift.',
+      pickAnother: true,
+    })
+    // From an earlier visit: the list says so from now on.
+    expect(store.taken.has('shift-1')).toBe(true)
+  })
+
+  it('knows the shifts of this visit, and forgets one that is taken back', async () => {
+    const store = await loadedStore()
+    store.fields.name = 'Anna'
+    holders.post.mockResolvedValueOnce({ data: signupResult() })
+    await store.signUp(input)
+    expect([...store.taken]).toEqual(['shift-1'])
+
+    holders.post.mockResolvedValueOnce({ data: {} })
+    await store.undo()
+    expect(store.taken.size).toBe(0)
+    expect(store.last).toBeNull()
+  })
+
+  it('says when an address was given but no mail went out', async () => {
+    const missing = async (result: Partial<PublicSignupResult>) => {
+      const store = await loadedStore()
+      store.fields.name = 'Anna'
+      store.fields.email = result.email ?? ''
+      holders.post.mockResolvedValueOnce({ data: signupResult(result) })
+      await store.signUp(input)
+      const answer = store.mailMissing
+      store.reset()
+      expect(store.mailMissing).toBe(false)
+      return answer
+    }
+    const address = 'anna@example.org'
+    expect(await missing({ email: address, mail_queued: false, show_manage_link: true })).toBe(true)
+    expect(await missing({ email: address, mail_queued: true, show_manage_link: false })).toBe(
+      false,
+    )
+    expect(await missing({ email: null, mail_queued: false, show_manage_link: true })).toBe(false)
   })
 
   it('starts a new chain when the old one cannot be continued', async () => {
@@ -489,10 +531,10 @@ describe('the manage page', () => {
     expect(store.manageView?.name).toBe('Anna Berg')
   })
 
-  it('treats a missing token as a link that does not work, without asking', async () => {
+  it('tells a page without its link from a link that does not work, without asking', async () => {
     const store = useGuestSignupStore()
     await store.manage('')
-    expect(store.manageState).toBe('missing')
+    expect(store.manageState).toBe('unopened')
     expect(holders.post).not.toHaveBeenCalled()
   })
 

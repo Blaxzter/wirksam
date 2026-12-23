@@ -35,7 +35,7 @@ const navigateToTask = (task: TaskRead) => {
         class="max-xl:hidden"
         @click="router.push({ name: 'task-create', query: { eventId } })"
       >
-        <Plus class="mr-1.5 h-4 w-4" />
+        <Plus />
         {{ t('duties.tasks.create') }}
       </Button>
     </div>

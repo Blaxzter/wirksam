@@ -1,4 +1,10 @@
 {
+    "calendar": {
+        "month": "Monat",
+        "nextMonth": "Nächster Monat",
+        "previousMonth": "Voriger Monat",
+        "year": "Jahr"
+    },
     "dateRangePicker": {
         "clear": "Zeitraum zurücksetzen"
     },

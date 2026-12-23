@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 
 import { Sparkles } from '@lucide/vue'
+import { useLocalStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
   type RouteLocationNormalizedLoadedGeneric,
@@ -34,7 +35,8 @@ import ErrorBoundary from '@/components/utils/ErrorBoundary.vue'
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const open = ref(true)
+// Whoever folds the menu away for the room keeps it folded on the next visit.
+const open = useLocalStorage('wirksam-sidebar-open', true)
 const authStore = useAuthStore()
 
 // The open event's own colours, if its admins picked them. Only in here: the
@@ -56,15 +58,33 @@ function routeViewKey(r: RouteLocationNormalizedLoadedGeneric): string {
   return r.fullPath
 }
 
-const { hasNewVersions, newVersionCount, latestVersion, latestTitle, markAsSeen } =
-  useChangelogStatus()
+const {
+  hasNewVersions,
+  newVersionCount,
+  latestVersion,
+  latestTitle,
+  markAsSeen,
+  startTracking,
+  loadTitles,
+} = useChangelogStatus()
 const showWhatsNew = ref(false)
 
-onMounted(() => {
-  if (hasNewVersions.value) {
-    showWhatsNew.value = true
-  }
+onMounted(async () => {
+  startTracking()
+  if (!hasNewVersions.value) return
+  await loadTitles()
+  // A tour or the demo's greeting may have marked it as seen meanwhile.
+  if (hasNewVersions.value) showWhatsNew.value = true
 })
+
+/**
+ * Past the menu, for the keyboard. Focus moves by hand: a `#main-content` in
+ * the address would be a navigation, and that remounts the page.
+ */
+const main = useTemplateRef<HTMLElement>('main')
+function skipToContent() {
+  main.value?.focus()
+}
 
 function dismissWhatsNew() {
   showWhatsNew.value = false
@@ -83,15 +103,26 @@ function goToChangelog() {
     v-model:open="open"
     :class="fullHeight ? 'h-[calc(100dvh-var(--demo-banner-height,0px))] min-h-0' : undefined"
   >
+    <a
+      href="#main-content"
+      data-testid="skip-to-content"
+      class="sr-only rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-[calc(var(--demo-banner-height,0px)+0.5rem)] focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
+      @click.prevent="skipToContent"
+    >
+      {{ t('navigation.skipToContent') }}
+    </a>
     <AppSidebar :open="open" />
     <SidebarInset
-      class="flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
+      class="flex min-w-0 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
       :class="fullHeight ? 'min-h-0 overflow-hidden' : undefined"
     >
       <PostAuthHeader />
 
       <div
-        class="flex-1 p-4 pt-0"
+        id="main-content"
+        ref="main"
+        tabindex="-1"
+        class="flex-1 p-4 pt-0 outline-none"
         :class="fullHeight ? 'flex min-h-0 flex-col' : undefined"
         data-testid="main-content"
       >

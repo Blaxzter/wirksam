@@ -11,6 +11,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import { useReportNumbers } from '@/components/admin/reporting/useReportNumbers'
+
 import type { TaskFillRate } from '@/client/types.gen'
 
 defineProps<{
@@ -18,6 +20,7 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+const { formatCount, formatRate } = useReportNumbers()
 
 function fillClass(rate: number): string {
   if (rate >= 80) return 'bg-green-500'
@@ -29,7 +32,7 @@ function fillClass(rate: number): string {
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('admin.reporting.eventFillRates.title') }}</CardTitle>
+      <CardTitle as="h2">{{ t('admin.reporting.eventFillRates.title') }}</CardTitle>
       <CardDescription>{{ t('admin.reporting.eventFillRates.description') }}</CardDescription>
     </CardHeader>
     <CardContent>
@@ -38,7 +41,9 @@ function fillClass(rate: number): string {
         <li v-for="task in tasks" :key="task.task_id" class="space-y-1.5 py-3 first:pt-0 last:pb-0">
           <div class="flex items-baseline justify-between gap-3">
             <span class="min-w-0 truncate font-medium">{{ task.task_name }}</span>
-            <span class="shrink-0 text-sm font-medium tabular-nums">{{ task.fill_rate }}%</span>
+            <span class="shrink-0 text-sm font-medium tabular-nums">{{
+              formatRate(task.fill_rate)
+            }}</span>
           </div>
           <div class="h-2 overflow-hidden rounded-full bg-muted">
             <div
@@ -48,8 +53,10 @@ function fillClass(rate: number): string {
             />
           </div>
           <p class="text-xs text-muted-foreground tabular-nums">
-            {{ t('admin.reporting.eventFillRates.booked') }} {{ task.confirmed_bookings }} ·
-            {{ t('admin.reporting.eventFillRates.capacity') }} {{ task.total_capacity }}
+            {{ t('admin.reporting.eventFillRates.booked') }}
+            {{ formatCount(task.confirmed_bookings) }} ·
+            {{ t('admin.reporting.eventFillRates.capacity') }}
+            {{ formatCount(task.total_capacity) }}
           </p>
         </li>
       </ul>
@@ -71,8 +78,12 @@ function fillClass(rate: number): string {
         <TableBody>
           <TableRow v-for="task in tasks" :key="task.task_id">
             <TableCell class="font-medium">{{ task.task_name }}</TableCell>
-            <TableCell class="text-right tabular-nums">{{ task.total_capacity }}</TableCell>
-            <TableCell class="text-right tabular-nums">{{ task.confirmed_bookings }}</TableCell>
+            <TableCell class="text-right tabular-nums">{{
+              formatCount(task.total_capacity)
+            }}</TableCell>
+            <TableCell class="text-right tabular-nums">{{
+              formatCount(task.confirmed_bookings)
+            }}</TableCell>
             <TableCell class="text-right">
               <div class="flex items-center justify-end gap-2">
                 <div class="w-16 h-2 rounded-full bg-muted overflow-hidden">
@@ -82,8 +93,8 @@ function fillClass(rate: number): string {
                     :style="{ width: `${Math.min(task.fill_rate, 100)}%` }"
                   />
                 </div>
-                <span class="tabular-nums text-sm font-medium w-12 text-right">
-                  {{ task.fill_rate }}%
+                <span class="tabular-nums text-sm font-medium w-14 text-right">
+                  {{ formatRate(task.fill_rate) }}
                 </span>
               </div>
             </TableCell>

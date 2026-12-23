@@ -13,9 +13,8 @@
  *     track, exactly once per sitting, and leaves the answer to the visitor.
  *
  * Installed from `main.ts` after Pinia, the router and i18n, and before mount.
- * Nothing here touches a store at install time: `stores/auth.ts` calls
- * `useI18n()` in its setup, which throws outside a component, so it may only be
- * reached from a handler that runs after `App.vue` has already created it.
+ * Nothing here touches a store at install time: they are only reached from
+ * handlers, which run after the app has been created.
  */
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
@@ -26,8 +25,7 @@ import { useChangelogStatus } from '@/composables/useChangelogStatus'
 
 import { hasAutoStarted, markAutoStarted } from '@/tour/autostart'
 import { type TourController, createTourController } from '@/tour/engine'
-import { TOUR_RESTART_EVENT, TOUR_STOP_EVENT, offerTour, offeredTrack } from '@/tour/offer'
-import { setTourRunning } from '@/tour/quiet'
+import { TOUR_RESTART_EVENT, TOUR_STOP_EVENT, offerTour } from '@/tour/offer'
 import type { TourTrackId } from '@/tour/types'
 
 /**
@@ -110,16 +108,6 @@ export function installTour(router: Router): void {
   window.addEventListener(TOUR_STOP_EVENT, () => controller.stop())
 
   router.afterEach((to) => {
-    // A tour restored from `sessionStorage` by a reload is already running and
-    // nothing called `start()` for it, so this is the only place that fact can
-    // be handed to `tour/quiet.ts` — which is what keeps the join-request toast
-    // off a popover it would sit on top of and take the clicks from. It is also
-    // the earliest a store may be touched at all: see the module comment.
-    // An unanswered offer counts as running, because the dialog asking the
-    // question is modal: a toast that lands behind it is a toast whose buttons
-    // cannot be pressed. Without the second half of this, any navigation while
-    // the greeting was up would release the hold it had just taken.
-    setTourRunning(useTourStore().status === 'running' || offeredTrack.value !== null)
     // The offer holds the screen on its own — there is no tour yet for the
     // route handler to have an opinion about.
     if (maybeOfferTour(to)) return

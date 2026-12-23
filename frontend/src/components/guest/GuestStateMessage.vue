@@ -47,7 +47,7 @@ defineExpose({ focus })
       :is="headingTag"
       ref="heading"
       :data-testid="headingTag === 'h1' ? 'page-heading' : undefined"
-      :tabindex="headingTag === 'h1' ? -1 : undefined"
+      :tabindex="headingTag === 'p' ? undefined : -1"
       class="text-lg font-semibold text-balance focus:outline-none"
     >
       {{ title }}

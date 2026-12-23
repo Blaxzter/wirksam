@@ -11,10 +11,11 @@ import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
 import { Card, CardContent } from '@/components/ui/card'
 
-import UserRowActions from './UserRowActions.vue'
-
 import type { UserRead } from '@/client/types.gen'
+import { formatDate } from '@/lib/format'
 import { userStatus, userStatusBadgeVariant } from '@/lib/user-status'
+
+import UserRowActions from './UserRowActions.vue'
 
 const props = defineProps<{
   users: UserRead[]
@@ -51,13 +52,6 @@ const getInitials = (user: UserRead) => {
   }
   return user.email?.[0]?.toUpperCase() ?? '?'
 }
-
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
 </script>
 
 <template>
@@ -68,10 +62,10 @@ const formatDate = (iso: string) =>
           <div class="flex items-start gap-3">
             <Avatar class="h-10 w-10 rounded-sm">
               <AvatarImage
-              v-if="avatarUrlFor(user)"
-              :src="avatarUrlFor(user)!"
-              :alt="user.name ?? ''"
-            />
+                v-if="avatarUrlFor(user)"
+                :src="avatarUrlFor(user)!"
+                :alt="user.name ?? ''"
+              />
               <AvatarFallback class="rounded-sm text-sm">{{ getInitials(user) }}</AvatarFallback>
             </Avatar>
             <div class="min-w-0 flex-1 space-y-1">
@@ -107,11 +101,7 @@ const formatDate = (iso: string) =>
 
     <section v-if="activeUsers.length > 0" class="space-y-2">
       <div class="divide-y rounded-lg border">
-        <div
-          v-for="user in activeUsers"
-          :key="user.id"
-          class="flex items-center gap-3 p-3"
-        >
+        <div v-for="user in activeUsers" :key="user.id" class="flex items-center gap-3 p-3">
           <Avatar class="h-9 w-9 shrink-0 rounded-sm">
             <AvatarImage
               v-if="avatarUrlFor(user)"
@@ -145,11 +135,7 @@ const formatDate = (iso: string) =>
 
     <section v-if="rejectedUsers.length > 0" class="space-y-2">
       <div class="divide-y rounded-lg border">
-        <div
-          v-for="user in rejectedUsers"
-          :key="user.id"
-          class="flex items-start gap-3 p-3"
-        >
+        <div v-for="user in rejectedUsers" :key="user.id" class="flex items-start gap-3 p-3">
           <Avatar class="h-9 w-9 shrink-0 rounded-sm opacity-60">
             <AvatarImage
               v-if="avatarUrlFor(user)"
@@ -161,16 +147,10 @@ const formatDate = (iso: string) =>
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-medium">{{ user.name ?? '—' }}</p>
             <p class="truncate text-xs text-muted-foreground">{{ user.email ?? '—' }}</p>
-            <Badge
-              :variant="userStatusBadgeVariant(userStatus(user))"
-              class="mt-1 text-[10px]"
-            >
+            <Badge :variant="userStatusBadgeVariant(userStatus(user))" class="mt-1 text-[10px]">
               {{ t(`admin.users.${userStatus(user)}`) }}
             </Badge>
-            <p
-              v-if="user.rejection_reason"
-              class="mt-1 text-xs italic text-muted-foreground"
-            >
+            <p v-if="user.rejection_reason" class="mt-1 text-xs italic text-muted-foreground">
               "{{ user.rejection_reason }}"
             </p>
           </div>

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import dePreauth from '@/locales/de/preauth.json'
@@ -12,9 +14,11 @@ import {
   GROUP_ACCENTS,
   PAGE_ACCENTS,
   PAGE_ART,
+  PHONE_CAPTURES,
   RELATED_PAGES,
   USE_CASES,
   type UseCaseKey,
+  captureOf,
   docAccent,
   pageLook,
   relatedPages,
@@ -75,6 +79,43 @@ describe('how a page looks', () => {
       color: ACCENT_COLORS[GROUP_ACCENTS.feature.thanks!],
     })
     expect(pageLook('nowhere')).toEqual({ art: undefined, color: ACCENT_COLORS.green })
+  })
+})
+
+describe('captureOf', () => {
+  const focus = { x: 0.3, y: 0.4, zoom: 1.8 }
+
+  it("keeps the computer's capture on a wide screen", () => {
+    expect(captureOf('tasks', false, focus)).toEqual({ name: 'tasks', focus })
+  })
+
+  it("shows the phone's capture on a phone, from where its content starts", () => {
+    expect(captureOf('my-bookings', true, focus)).toEqual({
+      name: 'helper-bookings-phone',
+      phone: true,
+      focus: { x: 0, y: PHONE_CAPTURES['my-bookings']!.from, zoom: 1 },
+    })
+  })
+
+  it("falls back to the computer's where there is no capture from a phone", () => {
+    expect(captureOf('reports-of-old', true)).toEqual({ name: 'reports-of-old', focus: undefined })
+  })
+
+  it('has the capture of every screenshot on the comparison and use-case pages', () => {
+    const shown = [
+      ...COMPARISON_SCREENSHOTS.map((shot) => shot.screenshot),
+      ...useCaseKeys.flatMap((key) => USE_CASES[key].steps.map((step) => step.screenshot)),
+    ]
+    for (const name of shown) expect(PHONE_CAPTURES[name], name).toBeDefined()
+  })
+
+  it.each(['en', 'de'])('names only files that exist (%s)', (locale) => {
+    for (const { name } of Object.values(PHONE_CAPTURES)) {
+      for (const mode of ['light', 'dark']) {
+        const file = `public/screenshots/${locale}/${name}-${mode}.png`
+        expect(existsSync(file), file).toBe(true)
+      }
+    }
   })
 })
 

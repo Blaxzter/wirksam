@@ -29,7 +29,7 @@ import SharedListRemoveSignupsDialog, {
 } from '@/components/shared-lists/SharedListRemoveSignupsDialog.vue'
 import SharedListSignupsCardList from '@/components/shared-lists/SharedListSignupsCardList.vue'
 import SharedListSignupsTable from '@/components/shared-lists/SharedListSignupsTable.vue'
-import SortSelect from '@/components/shared-lists/SortSelect.vue'
+import SortMenu from '@/components/shared-lists/SortMenu.vue'
 import { SIGNUPS_PREFIX } from '@/components/shared-lists/pageQuery'
 import { useSharedListText } from '@/components/shared-lists/sharedListText'
 import { WIDE_TABLE_QUERY } from '@/components/shared-lists/useSharedListActions'
@@ -152,13 +152,13 @@ const selectionActions = computed<SelectionAction[]>(() => [
       {{ t('sharedLists.detail.signupsTitle') }}
     </h2>
 
-    <div v-if="result && (result.total > 0 || q)" class="grid gap-2">
+    <div v-if="result && (result.total > 0 || q)" class="flex items-center gap-2">
       <SearchField
         v-model="q"
         :label="t('sharedLists.search.signups')"
         :placeholder="t('sharedLists.search.signupsPlaceholder')"
       />
-      <SortSelect
+      <SortMenu
         v-if="!wide"
         :options="sortOptions"
         :sort="sort"

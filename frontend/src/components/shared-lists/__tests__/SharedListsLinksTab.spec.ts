@@ -109,7 +109,9 @@ describe('SharedListsLinksTab', () => {
     stubMatchMedia(() => false)
     const { w } = await mountTab(page([listRow('a')]))
     expect(w.find('[data-testid="shared-lists-cards"]').exists()).toBe(true)
-    expect(w.find('[data-testid="sort-select"]').exists()).toBe(true)
+    // The rare stop is in the menu with the sorting, not a button above the lists.
+    expect(w.find('[data-testid="shared-lists-pause-all"]').exists()).toBe(false)
+    expect(w.get('[data-testid="sort-menu"]').attributes('aria-label')).toBe('Sort and more')
   })
 
   it('asks before ending the ticked lists, in the plural', async () => {
@@ -143,6 +145,11 @@ describe('SharedListsLinksTab', () => {
     const cancel = w.get('[data-testid="selection-confirm"]').findAll('button').at(-1)!
     await cancel.trigger('click')
     expect(w.find('[data-testid="selection-confirm"]').exists()).toBe(false)
+
+    await w.get('[data-testid="selection-action-end"]').trigger('click')
+    await w.get('[data-testid="selection-confirm"]').trigger('keydown', { key: 'Escape' })
+    expect(w.find('[data-testid="selection-confirm"]').exists()).toBe(false)
+    expect(w.find('[data-testid="selection-bar"]').exists()).toBe(true)
     expect(api.post).not.toHaveBeenCalled()
   })
 
@@ -166,14 +173,18 @@ describe('SharedListsLinksTab', () => {
 
   it('stops everything, locking people in charge out when asked', async () => {
     const { w } = await mountTab(page([listRow('a')]))
+    // A portal, so outside the wrapper.
+    const dialog = (id = '') =>
+      document.querySelector<HTMLElement>(`[data-testid="shared-lists-pause-all-${id}"]`)
 
     await w.get('[data-testid="shared-lists-pause-all"]').trigger('click')
-    const confirm = w.get('[data-testid="shared-lists-pause-all-confirm"]')
-    expect(confirm.text()).toContain('Pause the open list?')
-    await confirm.get('[data-testid="shared-lists-pause-all-lock"]').trigger('click')
+    await flushPromises()
+    expect(dialog('confirm')?.textContent).toContain('Pause the open list?')
+    dialog('lock')!.click()
+    await flushPromises()
 
     api.post.mockResolvedValueOnce({ data: { changed: ['a'], skipped: [] } })
-    await confirm.get('[data-testid="shared-lists-pause-all-confirm-button"]').trigger('click')
+    dialog('confirm-button')!.click()
     await flushPromises()
 
     expect(api.post).toHaveBeenCalledWith({
@@ -181,7 +192,7 @@ describe('SharedListsLinksTab', () => {
       body: { lock_managers: true },
     })
     expect(toast.success).toHaveBeenCalledWith('1 open list is paused.')
-    expect(w.find('[data-testid="shared-lists-pause-all-confirm"]').exists()).toBe(false)
+    expect(dialog('confirm')).toBeNull()
   })
 
   it('says there is nothing to do under "To do"', async () => {

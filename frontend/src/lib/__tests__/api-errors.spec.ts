@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getApiErrorMessage, normalizeApiError, toastApiError } from '@/lib/api-errors'
@@ -17,6 +18,7 @@ vi.mock('vue-sonner', () => ({
  * shows when the API fails.
  */
 const EN = {
+  validation: 'Something you entered is not quite right yet. Please check it and try again.',
   default: 'Something went wrong. Please try again.',
   unauthorized: 'Your sign-in is no longer valid. Please log in again.',
   forbidden: 'You do not have permission to see this.',
@@ -58,7 +60,7 @@ describe('normalizeApiError', () => {
   })
 
   describe('RFC 7807 problem details bodies', () => {
-    it('renders validation errors and strips the leading body/query/path segment', () => {
+    it('says in plain words that an entry is wrong, and keeps the details for the caller', () => {
       const result = normalizeApiError(
         axiosError({
           status: 422,
@@ -74,46 +76,26 @@ describe('normalizeApiError', () => {
         }),
       )
 
-      expect(result.message).toBe('Please check your entry: name: Field required, page: must be >= 1')
+      expect(result.message).toBe(EN.validation)
       expect(result.status).toBe(422)
       expect(result.code).toBe('validation_error')
       expect(result.title).toBe('Validation Error')
       expect(result.errors).toHaveLength(2)
     })
 
-    it('keeps a leading segment that is not body/query/path and joins nested locations', () => {
+    it('says nothing was found when only the address was malformed', () => {
       const result = normalizeApiError(
         axiosError({
           status: 422,
           data: {
             title: 'Validation Error',
             status: 422,
-            errors: [
-              { loc: ['body', 'items', 0, 'name'], msg: 'too short', type: 'value_error' },
-              { loc: ['header'], msg: 'missing header', type: 'missing' },
-            ],
+            errors: [{ loc: ['path', 'list_id'], msg: 'invalid UUID', type: 'uuid_parsing' }],
           },
         }),
       )
 
-      expect(result.message).toBe(
-        'Please check your entry: items.0.name: too short, header: missing header',
-      )
-    })
-
-    it('falls back to the bare message when the location is only "body"', () => {
-      const result = normalizeApiError(
-        axiosError({
-          status: 422,
-          data: {
-            title: 'Validation Error',
-            status: 422,
-            errors: [{ loc: ['body'], msg: 'Invalid payload', type: 'value_error' }],
-          },
-        }),
-      )
-
-      expect(result.message).toBe('Please check your entry: Invalid payload')
+      expect(result.message).toBe(EN.notFound)
     })
 
     it('translates a domain code raised inside the validation error list', () => {
@@ -137,7 +119,7 @@ describe('normalizeApiError', () => {
       )
     })
 
-    it('keeps the raw list when a dotted type has no translation', () => {
+    it('stays general when a dotted type has no translation', () => {
       const result = normalizeApiError(
         axiosError({
           status: 422,
@@ -150,7 +132,7 @@ describe('normalizeApiError', () => {
       )
 
       expect(result.code).toBeUndefined()
-      expect(result.message).toBe('Please check your entry: Odd')
+      expect(result.message).toBe(EN.validation)
     })
 
     it('prefers an explicit error code over the detail text', () => {
@@ -181,7 +163,7 @@ describe('normalizeApiError', () => {
         }),
       )
 
-      expect(result.message).toBe('This duty shift is fully booked')
+      expect(result.message).toBe('This shift is fully booked')
       expect(result.code).toBe('booking.slot_full')
     })
 
@@ -209,8 +191,55 @@ describe('normalizeApiError', () => {
 
       expect(result.code).toBe('booking.time_conflict')
       expect(result.message).toMatch(
-        /^This shift overlaps your shift “Gate” \(.+, 08:00 – 12:00\)$/,
+        /^This shift overlaps your shift “Gate” \(.+, 08:00\sAM – 12:00\sPM\)$/,
       )
+    })
+
+    it.each([
+      ['de', undefined, '14:30 – 16:00'],
+      ['en', 'h24', '14:30 – 16:00'],
+      ['de', 'h12', '02:30 PM – 04:00 PM'],
+    ])('writes the clashing times like the page does (%s, %s)', (locale, clock, times) => {
+      i18n.global.locale.value = locale as 'en' | 'de'
+      const pinia = createPinia()
+      if (clock) pinia.state.value.auth = { profile: { time_format: clock } }
+      setActivePinia(pinia)
+
+      const { message } = normalizeApiError(
+        axiosError({
+          status: 409,
+          data: {
+            code: 'booking.time_conflict',
+            title: 'Conflict',
+            status: 409,
+            conflicting_shift: {
+              title: 'Gate',
+              date: '2026-05-24',
+              start_time: '14:30:00',
+              end_time: '16:00:00',
+            },
+          },
+        }),
+      )
+
+      setActivePinia(undefined)
+      expect(message.replace(/\s/g, ' ')).toContain(times)
+    })
+
+    it('names only the day of a clashing shift without times', () => {
+      const { message } = normalizeApiError(
+        axiosError({
+          status: 409,
+          data: {
+            code: 'booking.time_conflict',
+            title: 'Conflict',
+            status: 409,
+            conflicting_shift: { title: 'Gate', date: '2026-05-24', start_time: 'x:y' },
+          },
+        }),
+      )
+
+      expect(message).toBe('This shift overlaps your shift “Gate” (Sun, May 24)')
     })
 
     it('falls back to the plain time_conflict message without a conflicting shift', () => {
@@ -389,7 +418,7 @@ describe('normalizeApiError', () => {
   })
 
   describe('legacy FastAPI detail bodies', () => {
-    it('formats a list of legacy validation items (keeping the body prefix)', () => {
+    it('says the same for a list of legacy validation items', () => {
       const result = normalizeApiError(
         axiosError({
           status: 422,
@@ -399,7 +428,7 @@ describe('normalizeApiError', () => {
         }),
       )
 
-      expect(result.message).toBe('Please check your entry: body.email: invalid email address')
+      expect(result.message).toBe(EN.validation)
       expect(result.status).toBe(422)
     })
 
@@ -411,7 +440,7 @@ describe('normalizeApiError', () => {
         }),
       )
 
-      expect(result.message).toBe('Please check your entry: only msg')
+      expect(result.message).toBe(EN.validation)
     })
 
     it('falls through to a top-level message when the legacy list yields nothing', () => {
@@ -653,7 +682,9 @@ describe('normalizeApiError', () => {
         }),
       )
 
-      expect(result.message).toBe('Bitte prüfe deine Eingabe: name: Field required')
+      expect(result.message).toBe(
+        'Etwas an deiner Eingabe stimmt noch nicht. Bitte prüfe sie und versuche es noch einmal.',
+      )
     })
 
     it('translates network errors', () => {

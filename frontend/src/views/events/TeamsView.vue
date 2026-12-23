@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { Plus, UsersRound } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -28,6 +28,8 @@ import type {
   EventTeamRead,
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusIsLost } from '@/lib/focus'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * The Teams page of one event (`/app/teams/:eventId?`, falling back to the
@@ -138,9 +140,27 @@ async function refresh() {
   if (eventId.value) void authStore.refreshSelectedEvent(eventId.value)
 }
 
-function onRequestsUpdated() {
+async function onRequestsUpdated() {
   rosterVersion.value += 1
-  void refresh()
+  await refresh()
+  // The last request took the list with it; otherwise the list moves focus on.
+  if (requests.value.length === 0) await focusHeadingIfLost()
+}
+
+const pageHeading = useTemplateRef<HTMLElement>('pageHeading')
+
+async function focusHeadingIfLost() {
+  await nextTick()
+  if (focusIsLost()) focusHeading(pageHeading.value)
+}
+
+/**
+ * Joining, asking, leaving and withdrawing move the team between the two
+ * lists, and the button pressed goes with the old row. Follow the team.
+ */
+async function focusTeam(id: string) {
+  await nextTick()
+  if (focusIsLost()) document.getElementById(`team-focus-${id}`)?.focus()
 }
 
 watch(
@@ -155,13 +175,35 @@ watch(
   { immediate: true },
 )
 
-// Land on the team a link pointed at once it is on the page.
+// Land on the team a link pointed at once it is on the page, and on the one
+// chosen in the admin's board. On a phone that one replaces the list, and with
+// it the row that had focus.
 watch(
   [focusTeamId, loading],
-  async ([id, isLoading]) => {
-    if (!id || isLoading) return
+  async ([id, isLoading], [previous]) => {
+    if (isLoading) return
     await nextTick()
-    document.getElementById(`team-${id}`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    if (!id) {
+      // Back to the list on a phone: to the row the team was opened from.
+      if (previous && focusIsLost()) document.getElementById(`team-row-${previous}`)?.focus()
+      return
+    }
+    const heading = document.getElementById(`team-panel-${id}`)
+    if (!heading) {
+      document
+        .getElementById(`team-${id}`)
+        ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      return
+    }
+    // Beside its list the panel is usually in view already, and whoever is
+    // going through the list keeps their place in it.
+    const inList = !!document.activeElement?.closest?.('[data-testid="teams-manage-list"]')
+    if (inList && !focusIsLost()) {
+      heading.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+      return
+    }
+    document.getElementById(`team-${id}`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    focusHeading(heading)
   },
   { immediate: true },
 )
@@ -200,6 +242,14 @@ async function join(team: EventTeamRead) {
   } finally {
     busyTeamId.value = null
   }
+  await focusTeam(team.id)
+}
+
+/** The request went out: its team is among "Your teams" now, waiting. */
+async function onAsked() {
+  const id = joining.value?.id
+  await refresh()
+  if (id) await focusTeam(id)
 }
 
 async function leave(team: EventTeamRead) {
@@ -222,6 +272,7 @@ async function leave(team: EventTeamRead) {
   } finally {
     busyTeamId.value = null
   }
+  await focusTeam(team.id)
 }
 
 // --- Admin: create, edit, delete ----------------------------------------
@@ -260,6 +311,7 @@ async function remove(team: EventTeamRead) {
     toast.success(t('teams.manage.deleted'))
     if (focusTeamId.value === team.id) selectTeam(null)
     await refresh()
+    await focusHeadingIfLost()
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -273,7 +325,7 @@ async function remove(team: EventTeamRead) {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0 space-y-1">
         <p v-if="event" class="text-sm text-muted-foreground">{{ event.name }}</p>
-        <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
+        <h1 ref="pageHeading" data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
           {{ t('teams.page.title') }}
         </h1>
         <p class="max-w-2xl text-muted-foreground">
@@ -406,7 +458,7 @@ async function remove(team: EventTeamRead) {
       :event-id="eventId"
       :team="joining"
       :sandbox="!!event?.is_sandbox"
-      @done="refresh"
+      @done="onAsked"
     />
   </div>
 </template>

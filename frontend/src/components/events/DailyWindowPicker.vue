@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 
 import { useI18n } from 'vue-i18n'
 
+import { useFormatters } from '@/composables/useFormatters'
+
+import Label from '@/components/ui/label/Label.vue'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+
 import ScrollRow from '@/components/utils/ScrollRow.vue'
 
-import { dailyTotalHours, formatHour } from '@/lib/availability-grid'
+import { dailyTotalHours, formatHour, localIsoDate } from '@/lib/availability-grid'
 
 const props = withDefaults(
   defineProps<{
@@ -30,6 +41,8 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const { formatDateLabel } = useFormatters()
+const id = useId()
 
 const trackEl = ref<HTMLDivElement | null>(null)
 
@@ -52,8 +65,40 @@ function toggleDay(di: number) {
   emit('update:excludedDays', next)
 }
 
+/** "Wed, Dec 23, 09:00–17:00": the chip's own text has no month. */
+function dayLabel(d: Date, di: number): string {
+  const day = formatDateLabel(localIsoDate(d))
+  return props.excludedDays.has(di) ? day : `${day}, ${fromLabel.value}–${toLabel.value}`
+}
+
 const fromLabel = computed(() => formatHour(props.from))
 const toLabel = computed(() => formatHour(props.to, true))
+
+// ── Choosing the hours from a list ──────────────────────────────────────────
+// What everyone can use; dragging the bar below is the quick way for a mouse.
+
+const track = computed(() => Array.from({ length: SPAN + 1 }, (_, i) => props.trackStart + i))
+const fromOptions = computed(() => track.value.slice(0, -1))
+const toOptions = computed(() => track.value.slice(1))
+
+const endLabel = (h: number) =>
+  h > SPAN
+    ? `${formatHour(h, true)} (${t('duties.availability.nextMorning')})`
+    : formatHour(h, true)
+
+/** A start at or after the end takes the end along, and the other way round. */
+function setFrom(h: number) {
+  if (h >= props.to) {
+    emit('update:to', Math.min(h + props.to - props.from, props.trackStart + SPAN))
+  }
+  emit('update:from', h)
+}
+function setTo(h: number) {
+  if (h <= props.from) {
+    emit('update:from', Math.max(h - (props.to - props.from), props.trackStart))
+  }
+  emit('update:to', h)
+}
 
 function handleDown(edge: 'from' | 'to', e: PointerEvent) {
   e.preventDefault()
@@ -74,9 +119,11 @@ function handleDown(edge: 'from' | 'to', e: PointerEvent) {
   const up = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
 }
 
 // Every third hour on the track, labelled with its clock hour.
@@ -92,24 +139,62 @@ const ticks = computed(() => {
 
 <template>
   <div>
-    <div class="mb-3 flex items-baseline justify-between">
-      <div class="text-muted-foreground text-xs">
-        <span>{{ t('duties.availability.fields.startTime') }}</span>
-        <strong class="text-foreground mx-1.5 text-[15px] font-semibold">{{ fromLabel }}</strong>
-        <span>—</span>
-        <strong class="text-foreground mx-1.5 text-[15px] font-semibold">{{ toLabel }}</strong>
-        <span v-if="endsNextDay" data-testid="daily-ends-next-day">
+    <div class="mb-7 flex flex-wrap items-end gap-3">
+      <div class="space-y-1.5 max-sm:flex-1">
+        <Label :for="`${id}-from`">{{ t('duties.availability.fields.startTime') }}</Label>
+        <Select :model-value="String(from)" @update:model-value="(v) => setFrom(Number(v))">
+          <SelectTrigger
+            :id="`${id}-from`"
+            class="max-sm:w-full max-sm:data-[size=default]:h-11 sm:min-w-28"
+            data-testid="daily-from"
+          >
+            <SelectValue>{{ fromLabel }}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="h in fromOptions" :key="h" :value="String(h)">
+              {{ formatHour(h) }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div class="space-y-1.5 max-sm:flex-1">
+        <Label :for="`${id}-to`">{{ t('duties.availability.fields.endTime') }}</Label>
+        <Select :model-value="String(to)" @update:model-value="(v) => setTo(Number(v))">
+          <SelectTrigger
+            :id="`${id}-to`"
+            class="max-sm:w-full max-sm:data-[size=default]:h-11 sm:min-w-28"
+            :aria-describedby="endsNextDay ? `${id}-next` : undefined"
+            data-testid="daily-to"
+          >
+            <SelectValue>{{ toLabel }}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="h in toOptions" :key="h" :value="String(h)">
+              {{ endLabel(h) }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <p
+        class="text-muted-foreground flex flex-wrap gap-x-2 text-xs max-sm:basis-full sm:min-h-9 sm:items-center"
+      >
+        <span
+          v-if="endsNextDay"
+          :id="`${id}-next`"
+          class="text-foreground"
+          data-testid="daily-ends-next-day"
+        >
           {{ t('duties.availability.nextMorning') }}
         </span>
-      </div>
-      <div class="text-muted-foreground text-[11px]">
-        {{ t('duties.availability.dailyTotalHours', { count: totalHours }) }}
-      </div>
+        <span>{{ t('duties.availability.dailyTotalHours', { count: totalHours }) }}</span>
+      </p>
     </div>
 
+    <!-- The same two hours to drag; the fields above say and set them for everyone. -->
     <div
       ref="trackEl"
       data-testid="daily-track"
+      aria-hidden="true"
       class="bg-background border-border relative h-11 select-none rounded-md border"
     >
       <div
@@ -119,7 +204,7 @@ const ticks = computed(() => {
         :style="{ left: `${tick.at}%` }"
       >
         <div
-          class="text-muted-foreground absolute -top-4 -translate-x-1/2 text-[9px] font-semibold"
+          class="text-muted-foreground absolute -top-[18px] -translate-x-1/2 text-[11px] font-medium"
         >
           {{ tick.label }}
         </div>
@@ -131,14 +216,14 @@ const ticks = computed(() => {
       />
 
       <div
-        class="absolute top-0 bottom-0 flex w-5 cursor-ew-resize items-center justify-center"
+        class="absolute top-0 bottom-0 flex w-5 cursor-ew-resize touch-pan-y items-center pointer-coarse:w-10 justify-center"
         :style="{ left: `${fromPct}%`, transform: 'translateX(-50%)' }"
         @pointerdown="(e) => handleDown('from', e)"
       >
         <div class="bg-foreground h-7 w-1 rounded-sm shadow-sm" />
       </div>
       <div
-        class="absolute top-0 bottom-0 flex w-5 cursor-ew-resize items-center justify-center"
+        class="absolute top-0 bottom-0 flex w-5 cursor-ew-resize touch-pan-y items-center pointer-coarse:w-10 justify-center"
         :style="{ left: `${toPct}%`, transform: 'translateX(-50%)' }"
         @pointerdown="(e) => handleDown('to', e)"
       >
@@ -148,26 +233,28 @@ const ticks = computed(() => {
 
     <!-- Day chips: click to toggle availability for that day. Horizontally
          scrollable on small screens; flex-grow on wide screens so they fill. -->
-    <ScrollRow class="mt-3" content-class="gap-2 py-1">
+    <p class="text-muted-foreground mt-4 text-xs">{{ t('duties.availability.dailyDaysHint') }}</p>
+    <ScrollRow class="mt-1" content-class="gap-2 py-1">
       <button
         v-for="(d, i) in days"
         :key="i"
         type="button"
         :data-testid="`daily-day-${i}`"
+        :aria-label="dayLabel(d, i)"
         :aria-pressed="!excludedDays.has(i)"
-        class="flex min-w-[88px] shrink-0 grow basis-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-2.5 text-center transition-colors"
+        class="focus-visible:ring-ring/50 flex min-w-[88px] shrink-0 grow basis-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-2.5 text-center outline-none transition-colors focus-visible:ring-[3px]"
         :class="
           excludedDays.has(i)
-            ? 'border-border bg-background text-muted-foreground/70 hover:border-primary/40'
+            ? 'border-border bg-background text-muted-foreground hover:border-primary/40'
             : 'border-primary bg-primary/10 text-primary hover:bg-primary/20'
         "
         @click="toggleDay(i)"
       >
-        <span class="text-[10px] font-semibold uppercase tracking-wider">
+        <span class="text-[11px] font-semibold uppercase">
           {{ d.toLocaleDateString(locale, { weekday: 'short' }) }}
         </span>
         <span class="text-[15px] font-semibold leading-none">{{ d.getDate() }}</span>
-        <span class="text-[10px] font-medium opacity-75">
+        <span class="text-[11px] font-medium">
           {{ excludedDays.has(i) ? '—' : `${fromLabel}–${toLabel}` }}
         </span>
       </button>

@@ -377,6 +377,20 @@ describe('useNotificationStore', () => {
       expect(store.unreadCount).toBe(1)
     })
 
+    it('counts a notice once when the stream brings the new count first', async () => {
+      const store = useNotificationStore()
+      store.notifications = [makeNotification({ id: 'n1' })]
+      store.unreadCount = 3
+      api.patch.mockImplementation(async () => {
+        store.unreadCount = 2
+        return { data: makeNotification({ id: 'n1', is_read: true }) }
+      })
+
+      await store.markAsRead('n1')
+
+      expect(store.unreadCount).toBe(2)
+    })
+
     it('never drives the unread count below zero', async () => {
       const store = useNotificationStore()
       store.notifications = [makeNotification({ id: 'n1' })]
@@ -454,14 +468,37 @@ describe('useNotificationStore', () => {
       expect(store.notifications.map((n) => n.id)).toEqual(['n2'])
     })
 
+    it('takes it off the total, and off the unread count if it was unread', async () => {
+      const store = useNotificationStore()
+      store.notifications = [
+        makeNotification({ id: 'n1' }),
+        makeNotification({ id: 'n2', is_read: true }),
+      ]
+      store.total = 2
+      store.unreadCount = 1
+      api.del.mockResolvedValue(undefined)
+
+      await store.dismissNotification('n2')
+      expect(store.total).toBe(1)
+      expect(store.unreadCount).toBe(1)
+
+      await store.dismissNotification('n1')
+      expect(store.hasMore).toBe(false)
+      expect(store.hasUnread).toBe(false)
+    })
+
     it('is a no-op for an id that is not loaded', async () => {
       const store = useNotificationStore()
       store.notifications = [makeNotification({ id: 'n1' })]
+      store.total = 1
+      store.unreadCount = 1
       api.del.mockResolvedValue(undefined)
 
       await store.dismissNotification('ghost')
 
       expect(store.notifications.map((n) => n.id)).toEqual(['n1'])
+      expect(store.total).toBe(1)
+      expect(store.unreadCount).toBe(1)
     })
 
     it('rethrows and keeps the notification on failure', async () => {

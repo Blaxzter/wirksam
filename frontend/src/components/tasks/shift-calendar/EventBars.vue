@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 
 import type { CalendarEvent, EventBar } from './types'
+import { BAR_HEIGHT, LANE_HEIGHT } from './types'
 
 defineProps<{
   bars: EventBar[]
@@ -10,7 +11,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  navigateGroup: [event: CalendarEvent]
+  navigateEvent: [event: CalendarEvent]
   hover: [eventId: string | null]
 }>()
 
@@ -21,15 +22,18 @@ const { t } = useI18n()
   <div
     v-for="bar in bars"
     :key="'bar-' + bar.event.id"
-    class="absolute z-10 hidden sm:block cursor-pointer"
+    class="absolute z-10"
     :style="{
-      top: `${(topOffset ?? 28) + bar.lane * 22}px`,
+      top: `${(topOffset ?? 28) + bar.lane * LANE_HEIGHT}px`,
       left: `calc(${bar.startCol} / 7 * 100% + 4px)`,
       width: `calc(${bar.span} / 7 * 100% - 8px)`,
-      height: '20px',
+      height: `${BAR_HEIGHT}px`,
     }"
   >
-    <button
+    <!-- A name to read for everyone, a button only for those with a page to open. -->
+    <component
+      :is="bar.event.canOpen ? 'button' : 'div'"
+      :type="bar.event.canOpen ? 'button' : undefined"
       class="flex h-full w-full items-center truncate px-1.5 text-left text-xs font-medium text-amber-800 dark:text-amber-400 transition-colors"
       :class="[
         bar.isStart && bar.isEnd
@@ -39,7 +43,9 @@ const { t } = useI18n()
             : bar.isEnd
               ? 'rounded-r'
               : '',
-        hoveredEventId === bar.event.id ? 'bg-amber-500/25' : 'bg-amber-500/15',
+        bar.event.canOpen && hoveredEventId === bar.event.id
+          ? 'bg-amber-500/25'
+          : 'bg-amber-500/15',
       ]"
       :style="{
         marginLeft: bar.isStart ? '0' : '-4px',
@@ -53,12 +59,16 @@ const { t } = useI18n()
                 ? 'calc(100% + 4px)'
                 : undefined,
       }"
-      :aria-label="t('duties.tasks.calendar.openEvent', { name: bar.event.name })"
+      :aria-label="
+        bar.event.canOpen
+          ? t('duties.tasks.calendar.openEvent', { name: bar.event.name })
+          : undefined
+      "
       @mouseenter="emit('hover', bar.event.id)"
       @mouseleave="emit('hover', null)"
-      @click="emit('navigateGroup', bar.event)"
+      @click="bar.event.canOpen && emit('navigateEvent', bar.event)"
     >
       <span v-if="bar.isStart || bar.startCol === 0" class="truncate">{{ bar.event.name }}</span>
-    </button>
+    </component>
   </div>
 </template>

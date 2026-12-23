@@ -13,20 +13,11 @@
  *     components that must not import `tour/engine.ts` — and with it driver.js
  *     — merely to say so. They dispatch a window event the engine listens for.
  *
- * Which is why this module imports nothing but `vue`, `tour/quiet.ts` and a
- * type: everything that can ask for a tour can afford to import *this*.
- *
- * ── Why offering also goes quiet ─────────────────────────────────────────────
- * `setTourRunning` is what keeps `notifyPendingJoinRequests` off a popover it
- * would cover, and the welcome dialog has exactly the same problem — it is
- * modal, so a toast landing behind it is a toast with dead buttons. Holding
- * from the moment the offer is made means the question gets a clean screen
- * either way: accept and the engine keeps holding, decline and the held work
- * runs the moment the visitor is free to click it.
+ * Which is why this module imports nothing but `vue` and a type: everything
+ * that can ask for a tour can afford to import *this*.
  */
 import { readonly, ref } from 'vue'
 
-import { setTourRunning } from '@/tour/quiet'
 import type { TourTrackId } from '@/tour/types'
 
 /**
@@ -57,23 +48,14 @@ export const offeredTrack = readonly(offered)
 /** Put the question on screen. */
 export function offerTour(track: TourTrackId): void {
   offered.value = track
-  setTourRunning(true)
 }
 
 /** "No thanks, I'll look around myself." */
 export function declineTour(): void {
   offered.value = null
-  setTourRunning(false)
 }
 
-/**
- * Run a track from the top, whoever asked.
- *
- * The offer is cleared without releasing the quiet flag: the engine's own
- * `start()` sets it again a moment later, and letting it drop in between would
- * flush a held toast onto the tour's first step — the exact collision the flag
- * exists to prevent.
- */
+/** Run a track from the top, whoever asked. */
 export function requestTour(track: TourTrackId): void {
   offered.value = null
   window.dispatchEvent(new CustomEvent(TOUR_RESTART_EVENT, { detail: { track } }))
@@ -83,13 +65,12 @@ export function requestTour(track: TourTrackId): void {
  * Put away whatever the tour currently has on screen — an unanswered offer, a
  * running track, or nothing at all.
  *
- * For the one caller that has to wipe the slate rather than answer anything: a
+ * For the callers that have to wipe the slate rather than answer anything: a
  * new demo in the same tab, which is a new first impression and must not
- * inherit the last one's half-finished tour. Releases the quiet flag, because
- * nothing is holding the screen afterwards.
+ * inherit the last one's half-finished tour, and the demo bar's "Exit demo",
+ * whose question the tour would cover.
  */
 export function endTour(): void {
   offered.value = null
   window.dispatchEvent(new CustomEvent(TOUR_STOP_EVENT))
-  setTourRunning(false)
 }

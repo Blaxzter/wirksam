@@ -48,6 +48,20 @@ describe('useFocusReturn', () => {
     expect(event.defaultPrevented).toBe(true)
   })
 
+  it('gives it back to a drawn control, such as a pin on the map', () => {
+    const { sheet, row } = renderPage()
+    document.body.insertAdjacentHTML('beforeend', '<svg><g id="pin" tabindex="0"></g></svg>')
+    const pin = document.querySelector<SVGElement>('#pin')!
+    const focus = useFocusReturn()
+
+    pin.focus()
+    focus.remember()
+    row.focus()
+    focus.restore(closeEvent(sheet))
+
+    expect(document.activeElement).toBe(pin)
+  })
+
   it('also when focus had already dropped to the page', () => {
     const { opener, sheet } = renderPage()
     const focus = useFocusReturn()

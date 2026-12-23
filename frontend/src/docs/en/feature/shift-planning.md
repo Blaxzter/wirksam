@@ -26,7 +26,7 @@ Under "Task Dates" you choose the days. "One day" is selected to begin with, and
 Under "Schedule & Shifts" you set how each of those days is split up:
 
 - "Default Start Time" and "Default End Time", filled in with 10:00 and 18:00
-- "Shift Duration" of 15, 30, 45, 60, 90 or 120 minutes, filled in with 30
+- "Shift Duration" of 15, 30, 45, 60, 90, 120, 180 or 240 minutes, filled in with 30
 - "People per Shift", filled in with 2
 
 The "Preview" lists every shift, day by day, with the total above. Nothing is created until you press "Create Task".

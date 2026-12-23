@@ -1,14 +1,15 @@
 <template>
   <Card>
     <CardHeader>
-      <div class="flex items-center justify-between">
-        <CardTitle class="flex items-center gap-2">
+      <div class="flex items-center justify-between gap-3">
+        <CardTitle as="h2" class="flex items-center gap-2">
           <CalendarIcon class="h-5 w-5" />
-          {{ t('user.settings.calendarSync.title') }}
+          <span ref="title">{{ t('user.settings.calendarSync.title') }}</span>
         </CardTitle>
         <Switch
           v-if="feedSettings"
           :model-value="feedSettings.is_enabled"
+          :aria-label="t('user.settings.calendarSync.title')"
           @update:model-value="(v: boolean) => handleToggle(v)"
         />
       </div>
@@ -21,6 +22,13 @@
       <div v-if="loading" class="flex items-center justify-center py-4">
         <LoaderIcon class="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
+
+      <!-- Unknown: never the "set it up" button, it may well be on already. -->
+      <LoadError
+        v-else-if="loadFailed"
+        :message="t('user.settings.calendarSync.loadError')"
+        @retry="retry"
+      />
 
       <!-- Never set up -->
       <div v-else-if="!feedSettings" class="space-y-3">
@@ -164,7 +172,7 @@
                 <p class="text-xs text-muted-foreground">
                   <template v-if="feedSettings.last_accessed_at">
                     {{ t('user.settings.calendarSync.lastSynced') }}:
-                    {{ new Date(feedSettings.last_accessed_at).toLocaleString() }}
+                    {{ lastSynced }}
                   </template>
                   <template v-else>
                     {{ t('user.settings.calendarSync.neverSynced') }}
@@ -180,7 +188,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 
 import {
   CalendarIcon,
@@ -196,6 +204,8 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useCalendarFeedStore } from '@/stores/calendarFeed'
+
+import { useFormatters } from '@/composables/useFormatters'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -213,11 +223,30 @@ import {
 import { Switch } from '@/components/ui/switch'
 
 import MicrosoftIcon from '@/components/icons/MicrosoftIcon.vue'
+import LoadError from '@/components/utils/LoadError.vue'
 import SimpleIcon from '@/components/utils/SimpleIcon.vue'
+
+import { parseServerDate } from '@/lib/server-time'
+import { focusHeading } from '@/lib/utils'
 
 const { t } = useI18n()
 const store = useCalendarFeedStore()
-const { feedSettings, loading } = storeToRefs(store)
+const { feedSettings, loading, loadFailed } = storeToRefs(store)
+const { formatDateTime } = useFormatters()
+
+const lastSynced = computed(() => {
+  const at = parseServerDate(feedSettings.value?.last_accessed_at)
+  if (!at) return ''
+  return formatDateTime(at.toISOString(), { year: 'numeric', month: 'short', day: 'numeric' })
+})
+
+const title = useTemplateRef<HTMLElement>('title')
+
+/** The button goes with the message, so focus waits at the title. */
+function retry() {
+  focusHeading(title.value)
+  void store.fetchFeedSettings()
+}
 
 const copied = ref(false)
 const showRegenerateDialog = ref(false)

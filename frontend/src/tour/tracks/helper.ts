@@ -235,11 +235,6 @@ export const helperTrack = defineTrack('helper', [
     // Straight after the header, in the order the dialog reads: who is on it
     // comes before where it is.
     element: '[data-testid="shift-roster"]',
-    // Below `sm` the dialog is a bottom sheet, and the roster fills most of it
-    // — there is nowhere left to put a card beside it. The title is a one-line
-    // anchor at the top of the same sheet, so the popover has the whole of the
-    // screen above to sit in and the roster stays visible underneath.
-    mobileElement: '[data-testid="shift-detail-title"]',
     waitFor: SHIFT_FOOTER,
     inOverlay: true,
     side: 'top',

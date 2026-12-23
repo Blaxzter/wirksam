@@ -12,7 +12,7 @@ useI18n()
 <template>
   <Card>
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <GlobeIcon class="h-5 w-5" />
         {{ $t('user.settings.language.title') }}
       </CardTitle>

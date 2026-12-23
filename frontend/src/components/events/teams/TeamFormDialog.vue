@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { Plus, ShieldCheck, Trash2, UsersRound } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -55,6 +55,24 @@ const contact = ref('')
 const requiresApproval = ref(true)
 const requirements = ref<RequirementDraft[]>([])
 const saving = ref(false)
+/** Set by the first "Save": from then on empty and doubled names are marked. */
+const checked = ref(false)
+
+const nameMissing = computed(() => checked.value && !name.value.trim())
+
+/** What is wrong with a check's name, by draft key; the second of two equal ones is marked. */
+const labelErrors = computed(() => {
+  const errors = new Map<string, string>()
+  if (!checked.value) return errors
+  const seen = new Set<string>()
+  for (const draft of requirements.value) {
+    const key = labelKey(draft.label)
+    if (!key) errors.set(draft.key, t('teams.form.labelRequired'))
+    else if (seen.has(key)) errors.set(draft.key, t('teams.form.labelDuplicate'))
+    seen.add(key)
+  }
+  return errors
+})
 
 const isEdit = computed(() => !!props.team)
 /** Checks only make sense when someone decides, so they pin approval on. */
@@ -65,12 +83,14 @@ const atLimit = computed(() => requirements.value.length >= MAX_REQUIREMENTS)
  * waiting and deletes the files they attached, so that gets said first.
  */
 const approvalLeavingFor = computed(() => {
-  const leaving = !!props.team?.requires_approval && !requiresApproval.value && !approvalLocked.value
+  const leaving =
+    !!props.team?.requires_approval && !requiresApproval.value && !approvalLocked.value
   return leaving ? (props.team?.pending_count ?? 0) : 0
 })
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  checked.value = false
   name.value = props.team?.name ?? ''
   description.value = props.team?.description ?? ''
   contact.value = props.team?.contact ?? ''
@@ -116,17 +136,14 @@ function setYears(draft: RequirementDraft, value: string | number) {
 }
 
 async function save() {
-  if (!name.value.trim()) {
-    toast.error(t('teams.form.nameRequired'))
-    return
-  }
-  if (requirements.value.some((r) => !r.label.trim())) {
-    toast.error(t('teams.form.labelRequired'))
-    return
-  }
-  const labels = requirements.value.map((r) => labelKey(r.label))
-  if (new Set(labels).size !== labels.length) {
-    toast.error(t('teams.form.labelDuplicate'))
+  checked.value = true
+  const wrong = requirements.value.find((r) => labelErrors.value.has(r.key))
+  if (nameMissing.value || wrong) {
+    await nextTick()
+    // Focusing scrolls the field into view inside the dialog as well.
+    document
+      .getElementById(nameMissing.value ? 'team-name' : `team-req-label-${wrong!.key}`)
+      ?.focus()
     return
   }
   saving.value = true
@@ -180,8 +197,18 @@ async function save() {
             v-model="name"
             maxlength="100"
             :placeholder="t('teams.form.namePlaceholder')"
+            :aria-invalid="nameMissing || undefined"
+            :aria-describedby="nameMissing ? 'team-name-error' : undefined"
             data-testid="team-name"
           />
+          <p
+            v-if="nameMissing"
+            id="team-name-error"
+            class="text-sm text-destructive"
+            data-testid="team-name-error"
+          >
+            {{ t('teams.form.nameRequired') }}
+          </p>
         </div>
         <div class="space-y-2">
           <Label for="team-description">{{ t('teams.form.about') }}</Label>
@@ -231,7 +258,9 @@ async function save() {
           role="note"
           data-testid="team-approval-off-warning"
         >
-          {{ t('teams.form.approvalOffWarning', { count: approvalLeavingFor }, approvalLeavingFor) }}
+          {{
+            t('teams.form.approvalOffWarning', { count: approvalLeavingFor }, approvalLeavingFor)
+          }}
         </p>
 
         <section class="space-y-3" aria-labelledby="team-requirements-title">
@@ -258,8 +287,20 @@ async function save() {
                   v-model="draft.label"
                   maxlength="200"
                   :placeholder="t('teams.form.requirementLabelPlaceholder')"
+                  :aria-invalid="labelErrors.has(draft.key) || undefined"
+                  :aria-describedby="
+                    labelErrors.has(draft.key) ? `team-req-label-error-${draft.key}` : undefined
+                  "
                   :data-testid="`team-requirement-label-${index}`"
                 />
+                <p
+                  v-if="labelErrors.has(draft.key)"
+                  :id="`team-req-label-error-${draft.key}`"
+                  class="text-xs text-destructive"
+                  :data-testid="`team-requirement-label-error-${index}`"
+                >
+                  {{ labelErrors.get(draft.key) }}
+                </p>
               </div>
               <Button
                 variant="ghost"

@@ -91,7 +91,9 @@
     "marker": {
         "close": "Schließen",
         "delete": "Markierung entfernen",
-        "deleteConfirm": "Die Markierung „{name}“ von diesem Plan entfernen?",
+        "deleteConfirm": "„{name}“ verschwindet von diesem Plan.",
+        "deleteTitle": "Diese Markierung entfernen?",
+        "deleted": "Markierung entfernt",
         "kind": "Art",
         "label": "Beschriftung",
         "labelPlaceholder": "z. B. Nordtor",
@@ -111,7 +113,8 @@
     "picture": {
         "add": "Bild darunterlegen",
         "remove": "Bild entfernen",
-        "removeConfirm": "Das Bild von „{name}“ entfernen? Deine Zeichnung und die Markierungen bleiben.",
+        "removeConfirm": "Bei „{name}“ bleiben deine Zeichnung und die Markierungen.",
+        "removeTitle": "Das Bild entfernen?",
         "removed": "Bild entfernt",
         "replace": "Bild ersetzen",
         "title": "Bild"
@@ -120,7 +123,8 @@
         "added": "Markierung gesetzt",
         "banner": "Tipp auf die Stelle, wo „{name}“ ist.",
         "cancel": "Abbrechen",
-        "centre": "In die Mitte setzen"
+        "centre": "In die Mitte setzen",
+        "undo": "Rückgängig"
     },
     "plans": {
         "actions": "Plan-Optionen",
@@ -128,7 +132,8 @@
         "addTitle": "Neuer Plan",
         "created": "Plan hinzugefügt",
         "delete": "Plan löschen",
-        "deleteConfirm": "Den Plan „{name}“ mit allen Markierungen löschen? Die Orte selbst bleiben erhalten.",
+        "deleteConfirm": "Alle Markierungen darauf verschwinden mit. Die Orte selbst bleiben erhalten.",
+        "deleteTitle": "Den Plan „{name}“ löschen?",
         "deleted": "Plan gelöscht",
         "empty": "Noch kein Plan",
         "emptyHint": "Fang mit einem Plan an, zum Beispiel vom ganzen Gelände. Weitere kannst du später hinzufügen, etwa einen pro Stockwerk.",
@@ -156,7 +161,8 @@
         "actions": "Optionen für die Vorlage „{name}“",
         "createdFrom": "Plan aus der Vorlage hinzugefügt. Setz jetzt deine Markierungen.",
         "delete": "Vorlage löschen",
-        "deleteConfirm": "Die Vorlage „{name}“ löschen? Pläne, die du schon daraus angelegt hast, bleiben, wie sie sind.",
+        "deleteConfirm": "Pläne, die du schon daraus angelegt hast, bleiben, wie sie sind.",
+        "deleteTitle": "Die Vorlage „{name}“ löschen?",
         "deleted": "Vorlage gelöscht",
         "empty": "Noch keine Vorlagen",
         "emptyHint": "Öffne einen Plan, den du gezeichnet hast, und wähle in seinem Menü (⋮) „Als Vorlage speichern“. Dann kannst du in all deinen Veranstaltungen neue Pläne daraus anlegen.",
@@ -180,12 +186,12 @@
         "polygon": "Fläche",
         "prop": "Deko",
         "rect": "Rechteck",
-        "redo": "Wiederholen",
+        "redo": "Zeichenschritt wiederholen",
         "select": "Auswählen",
         "shortcutsHint": "Tastenkürzel: V Auswählen, R Rechteck, P Fläche, L Linie, T Text, D Deko, G Einrasten. Bei ausgewählter Deko: Q/E drehen, +/− Größe. Strg+Z macht Zeichenschritte rückgängig (keine Markierungen).",
         "snap": "Am Raster einrasten",
         "title": "Zeichenwerkzeuge",
-        "undo": "Rückgängig"
+        "undo": "Zeichenschritt rückgängig machen"
     },
     "upload": {
         "choose": "Bild auswählen",

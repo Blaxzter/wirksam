@@ -71,10 +71,14 @@ describe('WizardTaskPicker: vouchers', () => {
         team: { id: 'team-1', name: 'Crew' },
       }),
     ])
-    const hint = w.find('[data-testid="wizard-task-vouchers-task-1"]')
-    expect(hint.text()).toBe('Earns vouchers, also for people without an account.')
+    expect(w.find('[data-testid="wizard-task-vouchers-task-1"]').text()).toBe('Vouchers')
+    // Said once, under the list, and read out with each task it is about.
+    const hints = w.findAll('[data-testid="wizard-vouchers-hint"]')
+    expect(hints.map((hint) => hint.text())).toEqual([
+      'Tasks marked “Vouchers” earn them, also for people without an account.',
+    ])
     expect(w.find('[data-testid="wizard-task-check-task-1"]').attributes('aria-describedby')).toBe(
-      'wizard-task-meta-task-1 wizard-task-vouchers-task-1',
+      `wizard-task-meta-task-1 ${hints[0]!.attributes('id')}`,
     )
     expect(w.find('[data-testid="wizard-task-vouchers-task-2"]').exists()).toBe(false)
     expect(w.find('[data-testid="wizard-task-check-task-2"]').attributes('aria-describedby')).toBe(
@@ -84,11 +88,17 @@ describe('WizardTaskPicker: vouchers', () => {
     expect(w.find('[data-testid="wizard-task-vouchers-task-3"]').exists()).toBe(false)
   })
 
+  it('says nothing about vouchers where no task gives any', async () => {
+    const w = await mountPicker([candidate()])
+    expect(w.find('[data-testid="wizard-vouchers-hint"]').exists()).toBe(false)
+  })
+
   it('reads in German', async () => {
     i18n.global.locale.value = 'de'
     const w = await mountPicker([candidate({ earns_vouchers: true })])
-    expect(w.find('[data-testid="wizard-task-vouchers-task-1"]').text()).toBe(
-      'Gibt Marken, auch für alle ohne Konto.',
+    expect(w.find('[data-testid="wizard-task-vouchers-task-1"]').text()).toBe('Marken')
+    expect(w.find('[data-testid="wizard-vouchers-hint"]').text()).toBe(
+      'Für Aufgaben mit „Marken“ gibt es Marken, auch für alle ohne Konto.',
     )
   })
 })

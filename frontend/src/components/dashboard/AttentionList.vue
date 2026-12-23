@@ -22,9 +22,8 @@ import { teamsPageLocation } from '@/composables/useTeams'
 
 import {
   type AttentionItem,
-  type AttentionKey,
   type AttentionTone,
-  OPEN_SHIFTS_ROUTE,
+  attentionShiftsRoute,
   formatCount,
 } from '@/lib/dashboard'
 
@@ -45,8 +44,11 @@ const TONE_CLASS: Record<AttentionTone, string> = {
   neutral: 'bg-muted text-foreground',
 }
 
-function linkFor(key: AttentionKey): RouteLocationRaw {
-  switch (key) {
+function linkFor(item: AttentionItem): RouteLocationRaw {
+  switch (item.key) {
+    case 'empty':
+    case 'short':
+      return attentionShiftsRoute(item.key, item.days)
     case 'requests':
       // Join requests are decided on the event's People tab.
       return {
@@ -56,10 +58,8 @@ function linkFor(key: AttentionKey): RouteLocationRaw {
       }
     case 'team-requests':
       return teamsPageLocation(props.eventId)
-    case 'drafts':
-      return { name: 'tasks' }
     default:
-      return OPEN_SHIFTS_ROUTE
+      return { name: 'tasks' }
   }
 }
 
@@ -98,7 +98,7 @@ function labelFor(item: AttentionItem): string {
     <ul class="px-2 pt-1 pb-2">
       <li v-for="item in items" :key="item.key">
         <RouterLink
-          :to="linkFor(item.key)"
+          :to="linkFor(item)"
           :data-testid="'attention-' + item.key"
           class="flex min-h-[52px] items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >

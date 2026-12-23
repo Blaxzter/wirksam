@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import {
   ChevronDown,
@@ -61,6 +61,7 @@ import type {
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 import { initials } from '@/lib/format'
+import { rememberPlace } from '@/lib/keep-focus'
 import { shiftHasEnded, shiftHasStarted } from '@/lib/shift-time'
 
 const props = withDefaults(
@@ -147,11 +148,20 @@ const resolvedMyBooking = computed(() => {
   return { id: entry.id, notes: entry.notes ?? null } as { id: string; notes: string | null }
 })
 
+/**
+ * Where the dialog was opened from. A booking may take that away (a card of
+ * "Open shifts", say), and the dialog then has nothing to give focus back to.
+ */
+let keepFocus = rememberPlace(null)
+
 // Load data when dialog opens
 watch(
   () => props.open,
   async (isOpen) => {
-    if (!isOpen) {
+    if (isOpen) {
+      keepFocus = rememberPlace(document.activeElement)
+    } else {
+      keepFocus()
       shiftBookings.value = []
       fetchedShift.value = null
       return
@@ -295,13 +305,17 @@ const managerAvatar = (m: TaskManagerBrief) =>
 /**
  * What the shift *is*, in the reader's terms.
  *
- * The task name is what someone recognises ("Reception"), so it leads. The
- * shift's own `title` is generated as `"<task> <HH:MM>-<HH:MM>"`, which would
- * repeat both the heading and the line under it, so it is only a fallback for
- * the callers that do not pass a task name at all.
+ * The task name is what someone recognises ("Reception"), so it leads: from the
+ * caller, or from the task read above. The shift's own `title` is generated as
+ * `"<task> <HH:MM>-<HH:MM>"`, which would repeat the line under the heading, so
+ * it stands in without its times, and only until the task is there.
  */
 const headline = computed(
-  () => props.taskName || resolvedShift.value?.title || t('duties.shifts.detail.title'),
+  () =>
+    props.taskName ||
+    fetchedTask.value?.name ||
+    resolvedShift.value?.title.replace(/\s+\d{2}:\d{2}-\d{2}:\d{2}$/, '') ||
+    t('duties.shifts.detail.title'),
 )
 
 const capacity = computed(() => resolvedShift.value?.max_bookings ?? 1)
@@ -387,6 +401,10 @@ const hasEnded = computed(() => {
   return !!s && shiftHasEnded(s.date, s.start_time, s.end_time, s.event_timezone)
 })
 
+/** Whoever runs the task may ask people for it, or put them on it, until it is over. */
+const canStaff = computed(() => canManage.value && !hasEnded.value)
+const staffing = useTemplateRef<InstanceType<typeof ShiftStaffing>>('staffing')
+
 /** A voucher shift that has begun, for someone who does not run the task. */
 const startedForVouchers = computed(() => {
   const s = resolvedShift.value
@@ -434,7 +452,12 @@ const handleBook = async () => {
 
 const handleCancelBooking = async () => {
   if (!resolvedMyBooking.value) return
-  const confirmed = await confirmDestructive(t('duties.bookings.cancelConfirm'))
+  const confirmed = await confirmDestructive({
+    title: t('duties.bookings.cancelTitle', { task: headline.value }),
+    text: whenLine.value,
+    confirmText: t('duties.bookings.cancel'),
+    cancelText: t('duties.bookings.cancelKeep'),
+  })
   if (!confirmed) return
   bookingInProgress.value = true
   try {
@@ -477,10 +500,16 @@ const facts = computed(
     earns.value,
 )
 
-/** A footer note fills the row on a phone and sits left of the buttons on a desktop. */
-const noteClass = computed(() =>
-  isPhone.value ? 'flex-1 text-sm text-muted-foreground' : 'text-sm text-muted-foreground',
-)
+/**
+ * A footer note sits left of the buttons on a desktop. On a phone it gets the
+ * full width above the button; with no button beside it, it fills the row.
+ */
+const noteClass = computed(() => {
+  if (!isPhone.value) return 'text-sm text-muted-foreground'
+  return canBook.value || lockedByTeam.value
+    ? 'order-first basis-full text-sm text-muted-foreground'
+    : 'flex-1 text-sm text-muted-foreground'
+})
 
 /** Thumb-sized and full width on a phone; a 44px row on a desktop. */
 const actionClass = computed(() =>
@@ -593,10 +622,13 @@ const actionClass = computed(() =>
             :hide-free="hasEnded"
             :compact="isPhone"
             :my-id="myId"
+            :can-fill="canStaff"
+            @fill="staffing?.show()"
           />
 
           <ShiftStaffing
-            v-if="canManage && !hasEnded"
+            v-if="canStaff"
+            ref="staffing"
             :shift-id="resolvedShift.id"
             :open-places="openPlaces"
             :compact="isPhone"
@@ -657,7 +689,9 @@ const actionClass = computed(() =>
         v-if="resolvedShift"
         data-testid="shift-detail-footer"
         layout="row"
-        :class="isPhone ? 'pb-[max(1.25rem,env(safe-area-inset-bottom))]' : 'px-7 pt-5 pb-6'"
+        :class="
+          isPhone ? 'flex-wrap pb-[max(1.25rem,env(safe-area-inset-bottom))]' : 'px-7 pt-5 pb-6'
+        "
       >
         <DropdownMenu v-if="hasMenuItems">
           <DropdownMenuTrigger as-child>

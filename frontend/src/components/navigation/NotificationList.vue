@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 import NotificationRow from '@/components/notifications/NotificationRow.vue'
 
+import { rememberPlace } from '@/lib/keep-focus'
 import { groupByDay, notificationTarget } from '@/lib/notifications'
 
 /**
@@ -51,6 +52,13 @@ watch(sentinel, (el) => {
     observer.observe(el)
   }
 })
+
+/** Both buttons go with what they did; focus then goes to the heading of the day. */
+function act(run: () => unknown) {
+  const watchFocus = rememberPlace(document.activeElement)
+  void run()
+  watchFocus()
+}
 
 function open(notification: NotificationItem) {
   if (!notification.is_read) notificationStore.markAsRead(notification.id)
@@ -104,8 +112,8 @@ function open(notification: NotificationItem) {
               :now="now"
               dense
               @open="open(notification)"
-              @read="notificationStore.markAsRead(notification.id)"
-              @dismiss="notificationStore.dismissNotification(notification.id)"
+              @read="act(() => notificationStore.markAsRead(notification.id))"
+              @dismiss="act(() => notificationStore.dismissNotification(notification.id))"
             />
           </li>
         </ul>

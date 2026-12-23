@@ -57,8 +57,9 @@ const { t } = useI18n()
 
 const demoDialogOpen = ref(false)
 
-function signIn() {
-  router.push({ name: 'login' })
+/** "Start an event": whoever presses it has no account yet. */
+function start() {
+  router.push({ name: 'register' })
 }
 
 function goToDashboard() {
@@ -122,7 +123,7 @@ function openDemo() {
               data-testid="content-cta-primary"
               size="lg"
               class="w-full gap-2 sm:w-auto"
-              @click="authStore.isAuthenticated ? goToDashboard() : signIn()"
+              @click="authStore.isAuthenticated ? goToDashboard() : start()"
             >
               {{
                 authStore.isAuthenticated
@@ -160,7 +161,7 @@ function openDemo() {
       :is-authenticated="authStore.isAuthenticated"
       :demo-enabled="sandboxStore.enabled"
       :title="ctaTitle"
-      @sign-in="signIn"
+      @start="start"
       @dashboard="goToDashboard"
       @demo="openDemo"
     />

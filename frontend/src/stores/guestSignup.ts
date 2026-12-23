@@ -40,8 +40,11 @@ import i18n from '@/locales/i18n'
 /** Where a page's data stands: `missing` is a link that does not (or no longer) work. */
 export type LoadState = 'idle' | 'loading' | 'ready' | 'missing' | 'failed'
 
-/** The manage page, plus the two ends a guest can bring it to. */
-export type ManageState = LoadState | 'erased' | 'rejected'
+/**
+ * The manage page, plus opened without a token (`unopened`: reloaded, since the
+ * address bar no longer has it) and the two ends a guest can bring it to.
+ */
+export type ManageState = LoadState | 'unopened' | 'erased' | 'rejected'
 
 /** What the form needs to send besides the fields: the shift and what it showed. */
 export interface SignupInput {
@@ -56,6 +59,8 @@ export interface SignupInput {
 export interface SignupFailure {
   message: string
   field?: GuestField
+  /** This shift cannot be had, whatever the fields say: only another one can. */
+  pickAnother?: true
 }
 
 export type SignupOutcome =
@@ -68,7 +73,18 @@ interface Chain {
   mailedTo: string | null
   /** The first sign-up got no mail, so the page shows the manage link instead. */
   showsLink: boolean
+  /** An address was given all the same, so the guest waits for a mail that never comes. */
+  mailMissing: boolean
 }
+
+/** Refusals that are about the shift, not about what was typed. */
+const SHIFT_REFUSED = new Set([
+  'booking.slot_full',
+  'booking.time_conflict',
+  'shared_list.already_signed_up',
+  'shared_list.shift_not_offered',
+  'shared_list.shift_started',
+])
 
 /** Refusals after which the list on screen is out of date. */
 const STALE_LIST = new Set([
@@ -109,13 +125,24 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
   const list = ref<PublicSharedList | null>(null)
   const listState = ref<LoadState>('idle')
   const fields = reactive<GuestFields>(emptyFields())
+  /** This visit's sign-ups that stand, oldest first. */
+  const signups = ref<PublicSignupResult[]>([])
   /** The sign-up the done step shows. */
-  const last = ref<PublicSignupResult | null>(null)
+  const last = computed(() => signups.value.at(-1) ?? null)
+  /** Shifts the server said the guest has already, from an earlier visit. */
+  const refusedAsTaken = ref<string[]>([])
+  /** The shifts the guest is known to have, so the list does not offer them again. */
+  const taken = computed<ReadonlySet<string>>(
+    () => new Set([...signups.value.map((signup) => signup.shift.id), ...refusedAsTaken.value]),
+  )
   const chain = ref<Chain | null>(null)
+  /** The guest has copied or shared the link the page showed them. */
+  const linkSaved = ref(false)
 
   /** The manage token, while the done step should show it as a link to keep. */
   const linkToKeep = computed(() => (chain.value?.showsLink ? chain.value.token : null))
   const mailedTo = computed(() => chain.value?.mailedTo ?? null)
+  const mailMissing = computed(() => chain.value?.mailMissing ?? false)
 
   /**
    * Fetch the list behind `listCode`. A different code starts afresh: nothing a
@@ -153,8 +180,14 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
     return code.value ? load(code.value, { silent: true }) : Promise.resolve()
   }
 
-  /** What to tell the guest about a refused sign-up, and which field it concerns. */
+  /** What to tell the guest about a refused sign-up, and what they can do about it. */
   function failure(problem: NormalizedApiError): SignupFailure {
+    const why = reason(problem)
+    return SHIFT_REFUSED.has(problem.code ?? '') ? { ...why, pickAnother: true } : why
+  }
+
+  /** The refusal in words, and which field it concerns. */
+  function reason(problem: NormalizedApiError): SignupFailure {
     switch (problem.code) {
       case 'booking.slot_full':
         return { message: t('guestSignup.form.errors.slotFull') }
@@ -206,9 +239,11 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
           token: result.guest_token,
           mailedTo: result.mail_queued ? (result.email ?? null) : null,
           showsLink: result.show_manage_link,
+          mailMissing: Boolean(email) && result.show_manage_link,
         }
+        linkSaved.value = false
       }
-      last.value = result
+      signups.value = [...signups.value, result]
       // The answer carries the shift as it is now, so the list needs no refetch
       // (which would count as another view of the page).
       if (list.value) list.value = withShift(list.value, result.shift)
@@ -218,6 +253,9 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
       // A chain that no longer resolves (erased in the meantime) cannot be
       // continued; the next attempt starts a new one.
       if (problem.code === 'shared_list.guest_token_invalid') chain.value = null
+      if (problem.code === 'shared_list.already_signed_up') {
+        refusedAsTaken.value = [...refusedAsTaken.value, input.shiftId]
+      }
       if (problem.code && STALE_LIST.has(problem.code)) void refresh()
       return { ok: false, ...failure(problem) }
     }
@@ -236,7 +274,7 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
         body: { token: last.value.guest_token, booking_id: last.value.booking_id },
         throwOnError: true,
       })
-      last.value = null
+      signups.value = signups.value.slice(0, -1)
       void refresh()
       return true
     } catch (error) {
@@ -247,8 +285,10 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
 
   function clearSignup(): void {
     Object.assign(fields, emptyFields())
-    last.value = null
+    signups.value = []
+    refusedAsTaken.value = []
     chain.value = null
+    linkSaved.value = false
   }
 
   /**
@@ -292,7 +332,7 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
     manageToken = token || null
     manageView.value = null
     if (!manageToken) {
-      manageState.value = 'missing'
+      manageState.value = 'unopened'
       return
     }
     manageState.value = 'loading'
@@ -413,9 +453,13 @@ export const useGuestSignupStore = defineStore('guestSignup', () => {
     list,
     listState,
     fields,
+    signups,
     last,
+    taken,
     linkToKeep,
+    linkSaved,
     mailedTo,
+    mailMissing,
     load,
     signUp,
     undo,

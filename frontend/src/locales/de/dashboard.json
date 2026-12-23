@@ -18,17 +18,29 @@
             "toPlan": "Zum Plan"
         },
         "dayOfEvent": "Tag {day} von {total}",
+        "emptyPlan": {
+            "createTask": "Erste Aufgabe anlegen",
+            "drafts": {
+                "body": "Entwürfe sehen nur die Organisator:innen. Veröffentliche deine Aufgaben, damit sich Leute eintragen können.",
+                "title": "Noch ist nichts veröffentlicht"
+            },
+            "invite": "Leute einladen",
+            "member": {
+                "body": "Bisher gibt es nichts zum Eintragen. Schau später wieder vorbei.",
+                "title": "Der Plan ist noch leer"
+            },
+            "organiser": {
+                "body": "Leg eine Aufgabe mit ihren Schichten an und lade dann die Leute ein, die mithelfen.",
+                "title": "Dein Plan ist noch leer"
+            },
+            "toTasks": "Zu den Aufgaben"
+        },
         "findShift": "Schicht finden",
         "greeting": {
             "afternoon": "Guten Tag",
             "evening": "Guten Abend",
             "morning": "Guten Morgen",
             "withName": "{greeting}, {name}"
-        },
-        "joinRequestToast": {
-            "action": "Ansehen",
-            "dismiss": "Später",
-            "message": "1 Person möchte mitmachen | {count} Personen möchten mitmachen"
         },
         "next": {
             "countdown": {

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import { CalendarRange } from '@lucide/vue'
-import { toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
+import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -39,7 +39,7 @@ async function toggleSidebarSwitcher(value: boolean) {
 <template>
   <Card>
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <CalendarRange class="h-5 w-5" />
         {{ t('user.settings.activeEvent.title') }}
       </CardTitle>
@@ -98,6 +98,7 @@ async function toggleSidebarSwitcher(value: boolean) {
         <Switch
           :model-value="authStore.profile?.show_event_switcher_in_nav ?? false"
           :disabled="togglePending"
+          :aria-label="t('user.settings.activeEvent.sidebarToggle.label')"
           data-testid="settings-active-event-sidebar-toggle"
           @update:model-value="(v: boolean) => toggleSidebarSwitcher(v)"
         />

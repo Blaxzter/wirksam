@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import { ArrowRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -38,6 +38,33 @@ const phone = computed({
   set: (v: string) => emit('update:phoneNumber', v),
 })
 
+const phoneInput = ref<InstanceType<typeof Input> | null>(null)
+/** Judged once the field has been left, not while the number is being typed. */
+const phoneTouched = ref(false)
+
+/**
+ * Loose on purpose: people write numbers with spaces, slashes, brackets and
+ * dashes. It only catches what cannot be a number at all. The field is optional.
+ */
+const phoneError = computed(() => {
+  const value = props.phoneNumber.trim()
+  if (!phoneTouched.value || !value) return null
+  const digits = value.replace(/\D/g, '')
+  return /^[+\d(][\d\s()/.-]*$/.test(value) && digits.length >= 6
+    ? null
+    : t('duties.selectEvent.notifications.phoneInvalid')
+})
+
+async function finish() {
+  phoneTouched.value = true
+  if (!phoneError.value) {
+    emit('finish')
+    return
+  }
+  await nextTick()
+  ;(phoneInput.value?.$el as HTMLElement | undefined)?.focus()
+}
+
 async function toggleChannel(
   field: 'notify_email' | 'notify_push' | 'notify_telegram',
   enabled: boolean,
@@ -66,6 +93,7 @@ onMounted(() => {
             <CardTitle>{{ t('notifications.email.title') }}</CardTitle>
           </div>
           <Switch
+            :aria-label="t('notifications.email.title')"
             :model-value="globalChannelSettings.notify_email"
             @update:model-value="(v: boolean) => toggleChannel('notify_email', v)"
           />
@@ -99,10 +127,26 @@ onMounted(() => {
         </Label>
         <Input
           id="phone-onboard"
+          ref="phoneInput"
           v-model="phone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          maxlength="30"
+          :aria-invalid="!!phoneError"
+          :aria-describedby="phoneError ? 'phone-onboard-error' : undefined"
           :placeholder="t('duties.selectEvent.notifications.phonePlaceholder')"
           data-testid="input-phone"
+          @blur="phoneTouched = true"
         />
+        <p
+          v-if="phoneError"
+          id="phone-onboard-error"
+          class="text-sm text-destructive"
+          data-testid="phone-error"
+        >
+          {{ phoneError }}
+        </p>
       </CardContent>
     </Card>
   </div>
@@ -115,7 +159,7 @@ onMounted(() => {
       class="w-full sm:w-auto"
       data-testid="btn-finish-onboarding"
       :disabled="props.savingPhone"
-      @click="$emit('finish')"
+      @click="finish"
     >
       {{ t('duties.selectEvent.notifications.finish') }}
       <ArrowRight class="ml-2 h-4 w-4" />

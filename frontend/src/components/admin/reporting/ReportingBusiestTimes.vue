@@ -14,6 +14,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
+import { useReportNumbers } from '@/components/admin/reporting/useReportNumbers'
+
 import type { BookingsByHour } from '@/client/types.gen'
 
 const props = defineProps<{
@@ -21,6 +23,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { formatCount } = useReportNumbers()
 const { formatTime } = useFormatters()
 
 function formatHour(hour: number): string {
@@ -60,7 +63,7 @@ function barSize(count: number): string {
     <CardHeader>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div>
-          <CardTitle>{{ t('admin.reporting.busiestTimes.title') }}</CardTitle>
+          <CardTitle as="h2">{{ t('admin.reporting.busiestTimes.title') }}</CardTitle>
           <CardDescription>{{ t('admin.reporting.busiestTimes.description') }}</CardDescription>
         </div>
         <div class="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
@@ -116,10 +119,10 @@ function barSize(count: number): string {
             />
           </div>
           <span
-            class="text-[11px] tabular-nums w-6 text-right shrink-0 transition-opacity"
+            class="text-[11px] tabular-nums min-w-6 text-right shrink-0 transition-opacity"
             :class="bar.count > 0 ? 'text-foreground font-medium' : 'text-muted-foreground'"
           >
-            {{ bar.count }}
+            {{ formatCount(bar.count) }}
           </span>
         </div>
       </div>

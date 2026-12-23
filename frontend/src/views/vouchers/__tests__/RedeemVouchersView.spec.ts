@@ -229,3 +229,53 @@ describe('RedeemVouchersView: picking the person', () => {
     expect(w.find('[data-testid="btn-voucher-pick-person"]').exists()).toBe(false)
   })
 })
+
+describe('RedeemVouchersView: when something does not work', () => {
+  it('does not claim there is no place when the places could not be read', async () => {
+    const answer = api.get.getMockImplementation()!
+    api.get.mockRejectedValueOnce(new Error('offline'))
+    const w = await mountView()
+    expect(w.find('[data-testid="load-error"]').exists()).toBe(true)
+    expect(w.find('[data-testid="voucher-redeem-empty"]').exists()).toBe(false)
+
+    api.get.mockImplementation(answer)
+    await w.get('[data-testid="load-error-retry"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="load-error"]').exists()).toBe(false)
+    expect(w.find('[data-testid="voucher-point"]').exists()).toBe(true)
+  })
+
+  it('offers the camera again after it was refused, but not on an insecure address', async () => {
+    const w = await mountView()
+    const scanner = () => w.findComponent({ name: 'VoucherScanner' })
+    scanner().vm.$emit('error', 'denied')
+    await flushPromises()
+    expect(scanner().exists()).toBe(false)
+
+    await w.get('[data-testid="btn-voucher-camera-retry"]').trigger('click')
+    await flushPromises()
+    expect(scanner().exists()).toBe(true)
+    expect(w.find('[data-testid="voucher-scanner-error"]').exists()).toBe(false)
+
+    scanner().vm.$emit('error', 'insecure')
+    await flushPromises()
+    expect(w.find('[data-testid="btn-voucher-camera-retry"]').exists()).toBe(false)
+  })
+
+  it('answers a typed code at the field, until the next key', async () => {
+    const w = await mountView()
+    api.post.mockRejectedValueOnce({ code: 'voucher.code_invalid', message: 'Not valid' })
+    await w.get('[data-testid="btn-voucher-type-code"]').trigger('click')
+    await flushPromises()
+    const input = w.get('[data-testid="voucher-code-input"]')
+    await input.setValue('K7M4QX')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+
+    const problem = w.get('form [data-testid="voucher-check-problem"]')
+    expect(problem.text()).toBe('Not valid')
+    expect(input.attributes('aria-describedby')).toBe(problem.attributes('id'))
+    await input.setValue('K7M4Q')
+    expect(w.find('[data-testid="voucher-check-problem"]').exists()).toBe(false)
+  })
+})

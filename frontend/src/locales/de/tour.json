@@ -59,7 +59,7 @@
             "title": "Alles, wozu du Ja gesagt hast"
         },
         "myHours": {
-            "body": "wirksam rechnet zusammen, wie viel Zeit du dieser Veranstaltung schon geschenkt hast und wie viel noch vor dir liegt. In der Aufschlüsselung siehst du, aus welchen Schichten die Stunden kommen.",
+            "body": "WirkSam rechnet zusammen, wie viel Zeit du dieser Veranstaltung schon geschenkt hast und wie viel noch vor dir liegt. In der Aufschlüsselung siehst du, aus welchen Schichten die Stunden kommen.",
             "next": "Verfügbarkeit öffnen",
             "title": "Deine Stunden"
         },
@@ -123,7 +123,7 @@
             "title": "Zum Mitnehmen"
         },
         "finish": {
-            "body": "Eine Aufgabe einmal beschreiben, wirksam daraus Schichten machen lassen, die knapp besetzten im Blick behalten und hinterher nachlesen, wie es lief. Alles, was du gesehen hast, funktioniert in einer echten Veranstaltung genauso, und die Person, die beitreten möchte, wartet vielleicht noch. Schau dich in Ruhe um, die Demo gehört dir, bis die Zeit abläuft.",
+            "body": "Eine Aufgabe einmal beschreiben, WirkSam daraus Schichten machen lassen, die knapp besetzten im Blick behalten und hinterher nachlesen, wie es lief. Alles, was du gesehen hast, funktioniert in einer echten Veranstaltung genauso, und die Person, die beitreten möchte, wartet vielleicht noch. Schau dich in Ruhe um, die Demo gehört dir, bis die Zeit abläuft.",
             "title": "Das ist der ganze Kreislauf"
         },
         "formIntro": {
@@ -172,7 +172,7 @@
             "title": "Jetzt wird es echt"
         },
         "shiftLength": {
-            "body": "Wie lang eine Schicht dauert. wirksam teilt das Zeitfenster darüber in Schichten dieser Länge auf, an jedem gewählten Tag, damit du keine vierzig Zeilen von Hand eintippen musst. Änder sie mal und schau, wie sich die Zahl in der Vorschau ändert.",
+            "body": "Wie lang eine Schicht dauert. WirkSam teilt das Zeitfenster darüber in Schichten dieser Länge auf, an jedem gewählten Tag, damit du keine vierzig Zeilen von Hand eintippen musst. Änder sie mal und schau, wie sich die Zahl in der Vorschau ändert.",
             "title": "Hier entstehen die Schichten"
         },
         "shiftPreview": {

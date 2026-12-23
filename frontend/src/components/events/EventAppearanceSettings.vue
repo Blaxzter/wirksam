@@ -21,6 +21,7 @@ import type { EventRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 import type { ColourKind } from '@/lib/custom-colour'
 import { hasDarkTile } from '@/lib/event-appearance'
+import { rememberPlace } from '@/lib/keep-focus'
 
 /**
  * The event's look, for its admins: a logo (with an optional version for
@@ -108,13 +109,17 @@ function onFileSelected(e: Event, variant: Variant) {
 }
 
 async function removeLogo(variant: Variant) {
+  if (removing.value) return
   removing.value = variant
+  const keepFocus = rememberPlace(document.activeElement)
   try {
     const res = await del<{ data: EventRead }>({
       url: `/events/${props.event.id}/${LOGO[variant].path}`,
     })
     applied(res.data)
     toast.success(t(`${LOGO[variant].copy}.removed`))
+    // Its button goes with the logo.
+    keepFocus()
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -165,8 +170,8 @@ async function pickColour(kind: ColourKind, next: string | null) {
 <template>
   <Card data-testid="event-appearance">
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
-        <Palette class="size-5" />
+      <CardTitle as="h2" class="flex items-center gap-2">
+        <Palette class="size-5 shrink-0" />
         {{ t('duties.events.appearance.title') }}
       </CardTitle>
       <CardDescription>{{ t('duties.events.appearance.description') }}</CardDescription>
@@ -202,7 +207,8 @@ async function pickColour(kind: ColourKind, next: string | null) {
             <Button
               v-if="hasLogo"
               variant="ghost"
-              :disabled="!!removing"
+              class="aria-disabled:opacity-50"
+              :aria-disabled="!!removing || undefined"
               data-testid="btn-event-logo-remove"
               @click="removeLogo('light')"
             >
@@ -269,7 +275,8 @@ async function pickColour(kind: ColourKind, next: string | null) {
               <Button
                 v-if="hasDarkLogo"
                 variant="ghost"
-                :disabled="!!removing"
+                class="aria-disabled:opacity-50"
+                :aria-disabled="!!removing || undefined"
                 data-testid="btn-event-logo-dark-remove"
                 @click="removeLogo('dark')"
               >

@@ -91,9 +91,10 @@ function setOpen(id: string, value: boolean) {
   openIds.value = next
 }
 
+/** With the month in full: it ends a sentence, and "22. Dez." brings its own dot. */
 function formatDay(iso: string | null | undefined): string {
   if (!iso) return ''
-  return new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'long' })
 }
 
 function summary(team: EventTeamRead): string {
@@ -186,6 +187,7 @@ async function detach(team: EventTeamRead, requirementId: string) {
           @update:open="(value: boolean) => setOpen(team.id, value)"
         >
           <CollapsibleTrigger
+            :id="`team-focus-${team.id}`"
             class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             :data-testid="`btn-toggle-team-${team.id}`"
           >
@@ -282,7 +284,7 @@ async function detach(team: EventTeamRead, requirementId: string) {
                     :key="req.id"
                     class="flex flex-col gap-2 rounded-md border px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div class="min-w-0">
+                    <div class="min-w-0 sm:flex-1">
                       <p class="text-sm font-medium">{{ req.label }}</p>
                       <p v-if="req.description" class="text-xs text-muted-foreground">
                         {{ req.description }}
@@ -290,6 +292,7 @@ async function detach(team: EventTeamRead, requirementId: string) {
                     </div>
                     <TeamFileField
                       v-if="req.accepts_document && !sandbox"
+                      class="sm:max-w-[60%]"
                       :filename="documentFor(team, req.id)?.filename"
                       :label="req.label"
                       :busy="fileBusy === team.id"
@@ -326,7 +329,7 @@ async function detach(team: EventTeamRead, requirementId: string) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  class="text-muted-foreground"
+                  class="text-muted-foreground max-sm:w-full max-sm:border max-sm:border-input"
                   :disabled="busyTeamId === team.id"
                   :aria-label="
                     team.my_status === 'pending'

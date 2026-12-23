@@ -47,13 +47,15 @@ test('the viewport really is a phone', async ({ adminPage }) => {
 const sidewaysOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-test('lists are cards with a sort control, and nothing scrolls sideways', async ({ adminPage }) => {
+test('lists are cards with a sort menu, and nothing scrolls sideways', async ({ adminPage }) => {
   // The narrowest phone the app is laid out for, narrower than the device's own.
   await adminPage.setViewportSize({ width: 375, height: 812 })
   await openPage(adminPage)
 
   await expect(adminPage.getByTestId('shared-lists-table')).toHaveCount(0)
-  await expect(adminPage.getByTestId('sort-select')).toBeVisible()
+  await expect(adminPage.getByTestId('sort-menu')).toBeVisible()
+  // The rare emergency stop waits in that menu, and asks in a sheet.
+  await expect(adminPage.getByTestId('shared-lists-pause-all')).toHaveCount(0)
   await expect(adminPage.getByTestId(`shared-list-row-${lists[0].id}`)).toContainText('Elternchat')
   // The filter chips scroll inside their own row instead of widening the page.
   expect(await sidewaysOverflow(adminPage)).toBeLessThanOrEqual(0)

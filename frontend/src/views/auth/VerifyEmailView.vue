@@ -23,7 +23,7 @@
  * takes the account over like a reset and signs every device out, this one
  * included, so it ends on "sign in".
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import { CircleCheckBigIcon, KeyRoundIcon, LoaderIcon, MailWarningIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label'
 
 import AuthShell from '@/components/auth/AuthShell.vue'
 import PasswordRequirement from '@/components/auth/PasswordRequirement.vue'
+import { refocusSubmit } from '@/components/auth/form-focus'
 import FormError from '@/components/utils/FormError.vue'
 
 import { client } from '@/client/client.gen'
@@ -66,6 +67,8 @@ const confirmPassword = ref('')
 const attempted = ref(false)
 const busy = ref(false)
 const submitError = ref<string | null>(null)
+const formRef = ref<HTMLFormElement | null>(null)
+const shellRef = ref<InstanceType<typeof AuthShell> | null>(null)
 
 const passwordLongEnough = computed(() => password.value.length >= PASSWORD_MIN_LENGTH)
 const passwordError = computed(() => {
@@ -122,6 +125,10 @@ async function choosePassword(): Promise<void> {
     else submitError.value = toastApiError(error).message
   } finally {
     busy.value = false
+    await nextTick()
+    if (state.value === 'choosePassword') void refocusSubmit(formRef.value)
+    // The form is gone, and focus with it: read out what came of it instead.
+    else shellRef.value?.focusTitle()
   }
 }
 
@@ -154,6 +161,7 @@ onMounted(async () => {
 
 <template>
   <AuthShell
+    ref="shellRef"
     hero="verifyEmail"
     :hero-problem="isProblem"
     :icon="stateIcon"
@@ -165,6 +173,7 @@ onMounted(async () => {
   >
     <form
       v-if="state === 'choosePassword'"
+      ref="formRef"
       class="space-y-4"
       novalidate
       data-testid="verify-email-password-form"

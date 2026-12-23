@@ -1,6 +1,7 @@
 {
     "allTasks": "Print all tasks",
     "contactColumn": "Contact",
+    "eventNotFound": "This event doesn't exist, or you can't see it.",
     "freeColumn": "Free",
     "list": {
         "closesSoon": "The QR code only takes sign-ups {ends}.",
@@ -55,11 +56,11 @@
     "printTask": "Print task",
     "scanToSignUp": "Scan to sign up online",
     "shiftsRegion": "Shifts",
+    "taskNotFound": "This task doesn't exist, or you can't see it.",
     "toolbar": {
-        "close": "Close print options",
         "filterDates": "Filter dates",
         "includeNames": "Show booked names",
-        "open": "Open print options",
+        "options": "Options",
         "paperLines": "Lines to sign up on paper",
         "repeatHeader": "Repeat header on each page",
         "showLocation": "Show location column",

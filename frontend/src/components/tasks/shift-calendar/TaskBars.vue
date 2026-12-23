@@ -3,6 +3,7 @@ import { Lock } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import type { CalendarTask, TaskBar } from './types'
+import { BAR_HEIGHT, LANE_HEIGHT } from './types'
 
 defineProps<{
   bars: TaskBar[]
@@ -22,12 +23,12 @@ const { t } = useI18n()
   <div
     v-for="bar in bars"
     :key="'ebar-' + bar.task.id"
-    class="absolute z-10 hidden sm:block"
+    class="absolute z-10"
     :style="{
-      top: `${(topOffset ?? 28) + bar.lane * 22}px`,
+      top: `${(topOffset ?? 28) + bar.lane * LANE_HEIGHT}px`,
       left: `calc(${bar.startCol} / 7 * 100% + 4px)`,
       width: `calc(${bar.span} / 7 * 100% - 8px)`,
-      height: '20px',
+      height: `${BAR_HEIGHT}px`,
     }"
   >
     <button

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 
-import { useDebounceFn } from '@vueuse/core'
 import { Check, LoaderCircle } from '@lucide/vue'
+import { useDebounceFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
@@ -19,12 +19,16 @@ import DefaultRemindersCard from '@/components/notifications/DefaultRemindersCar
 import PerTypePreferencesSection from '@/components/notifications/PerTypePreferencesSection.vue'
 import PushChannelCard from '@/components/notifications/PushChannelCard.vue'
 import TelegramChannelCard from '@/components/notifications/TelegramChannelCard.vue'
+import LoadError from '@/components/utils/LoadError.vue'
 
-const { t } = useI18n()
+import { focusHeading } from '@/lib/utils'
+
+const { t, locale } = useI18n()
 const notificationStore = useNotificationStore()
 const reminderStore = useBookingReminderStore()
 
 const loading = ref(true)
+const loadFailed = ref(false)
 const types = ref<NotificationType[]>([])
 const preferences = ref<Map<string, { email: boolean; push: boolean; telegram: boolean }>>(
   new Map(),
@@ -40,6 +44,18 @@ const reminderChannels = computed(() => {
   if (telegramConnected.value) channels.push('telegram')
   return channels
 })
+
+/** Channels the person has but has switched off as a whole, above the table. */
+const channelsOff = computed(() =>
+  reminderChannels.value.filter(
+    (ch) => !globalChannelSettings.value[`notify_${ch}` as 'notify_email'],
+  ),
+)
+const channelsOffNames = computed(() =>
+  new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(
+    channelsOff.value.map((ch) => t(`notifications.channels.${ch}`)),
+  ),
+)
 
 const mailIconRef = ref<InstanceType<typeof AnimatedMail>>()
 
@@ -114,7 +130,17 @@ function setPreference(typeId: string, channel: 'email' | 'push' | 'telegram', v
 const defaultReminderEntries = ref<ReminderOffsetEntry[]>([])
 
 // Lifecycle
-onMounted(async () => {
+const heading = useTemplateRef<HTMLElement>('heading')
+
+/** The button goes with the message, so focus waits at the title. */
+function retry() {
+  focusHeading(heading.value)
+  void load()
+}
+
+async function load() {
+  loading.value = true
+  loadFailed.value = false
   try {
     const [typesData, prefsData] = await Promise.all([
       notificationStore.fetchNotificationTypes(),
@@ -151,17 +177,27 @@ onMounted(async () => {
     }
 
     preferences.value = prefMap
+  } catch {
+    // The switches save the whole list at once, so none may show before what is
+    // stored is known.
+    loadFailed.value = true
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
   <div class="mx-auto max-w-5xl space-y-6">
     <!-- Header -->
     <div class="pb-3">
-      <h1 data-testid="page-heading" class="text-2xl sm:text-3xl font-bold tracking-tight break-words">
+      <h1
+        ref="heading"
+        data-testid="page-heading"
+        class="text-2xl sm:text-3xl font-bold tracking-tight break-words hyphens-auto"
+      >
         {{ t('notifications.preferences.title') }}
       </h1>
       <p class="text-muted-foreground mt-2">
@@ -172,6 +208,12 @@ onMounted(async () => {
     <div v-if="loading" class="flex items-center justify-center py-12">
       <div class="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
     </div>
+
+    <LoadError
+      v-else-if="loadFailed"
+      :message="t('notifications.preferences.loadError')"
+      @retry="retry"
+    />
 
     <template v-else>
       <!-- ── Delivery Channels ─────────────────────────────────── -->
@@ -190,7 +232,7 @@ onMounted(async () => {
         ]"
       >
         <CardHeader>
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2">
               <AnimatedMail
                 ref="mailIconRef"
@@ -206,6 +248,7 @@ onMounted(async () => {
             </div>
             <Switch
               :model-value="globalChannelSettings.notify_email"
+              :aria-label="t('notifications.email.title')"
               @update:model-value="(v: boolean) => toggleGlobalChannel('notify_email', v)"
             />
           </div>
@@ -245,11 +288,26 @@ onMounted(async () => {
       <h2 class="text-xl font-semibold tracking-tight pt-4">
         {{ t('notifications.preferences.perTypeTitle') }}
       </h2>
+      <p
+        v-if="channelsOff.length > 0"
+        class="text-sm text-muted-foreground"
+        data-testid="channels-off-hint"
+      >
+        {{
+          t(
+            'notifications.preferences.channelsOff',
+            { channels: channelsOffNames },
+            channelsOff.length,
+          )
+        }}
+      </p>
 
       <PerTypePreferencesSection
         data-testid="section-per-type"
         :grouped-types="groupedTypes"
         :preferences="preferences"
+        :channels="reminderChannels"
+        :channels-off="channelsOff"
         @set-preference="setPreference"
       />
     </template>

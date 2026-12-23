@@ -122,7 +122,7 @@ describe('NavMain: task badges', () => {
 })
 
 describe('NavMain: group label', () => {
-  async function mountGroup(groupLabelKey?: string) {
+  async function mountGroup(groupLabelKey?: string, groupLabel?: string) {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -144,7 +144,8 @@ describe('NavMain: group label', () => {
     ]
     return mount(
       {
-        render: () => h(SidebarProvider, () => h(NavMain, { open: true, items, groupLabelKey })),
+        render: () =>
+          h(SidebarProvider, () => h(NavMain, { open: true, items, groupLabelKey, groupLabel })),
       },
       { global: { plugins: [i18n, router] } },
     )
@@ -162,6 +163,11 @@ describe('NavMain: group label', () => {
     const w = await mountGroup('admin.sidebar.section')
 
     expect(w.find('[data-sidebar$="-label"]').text()).toBe('Administration')
+  })
+
+  it('heads the group with a name, such as the event', async () => {
+    const w = await mountGroup(undefined, 'Sommerfest')
+    expect(w.find('[data-sidebar$="-label"]').text()).toBe('Sommerfest')
   })
 })
 

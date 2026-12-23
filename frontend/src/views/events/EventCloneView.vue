@@ -23,6 +23,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useFormatters } from '@/composables/useFormatters'
 import { type PreviewShift, eachDateInRange } from '@/composables/useShiftPreview'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
@@ -120,26 +121,6 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((toUtcMs(toIso) - toUtcMs(fromIso)) / DAY_MS)
 }
 
-/**
- * The one shape the API's `dt.time` accepts, spelled out.
- *
- * TimePicker's editor is a plain text input that emits whatever is typed, so
- * '9:30' reaches us intact; `dt.time` rejects the single-digit hour with a
- * body-level 422 the user cannot act on. Both the validator and the request
- * builder go through here.
- */
-const CLOCK_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
-
-function isClock(value: string): boolean {
-  return CLOCK_RE.test(value)
-}
-
-/** '9:30' → '09:30'. Defensive: the validator already refuses the former. */
-function padClock(value: string): string {
-  const [h = '', m = ''] = value.split(':')
-  return `${h.padStart(2, '0')}:${m.padStart(2, '0')}`
-}
-
 function timeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':')
   const hi = Number.parseInt(h, 10)
@@ -167,7 +148,14 @@ function toClock(value: string | null | undefined, fallback: string): string {
 // locale, plus a cache keyed by the ISO string, keeps it off the render path.
 
 const dateLabelFormat = computed(
-  () => new Intl.DateTimeFormat(locale.value, { weekday: 'short', month: 'short', day: 'numeric' }),
+  () =>
+    // With the year: a copy usually lands in the next one.
+    new Intl.DateTimeFormat(locale.value, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }),
 )
 const dateLabelCache = new Map<string, string>()
 
@@ -347,6 +335,18 @@ function buildTaskConfig(task: TaskRead, offset: number): TaskConfig {
     expanded: false,
   }
 }
+
+/** One choice for every task; '' while they differ. Each can still be changed below. */
+const allStatus = computed<string>({
+  get() {
+    const [first, ...rest] = configuredTasks.value.map((task) => taskConfigs.value[task.id].status)
+    return first && rest.every((status) => status === first) ? first : ''
+  },
+  set(value) {
+    if (value !== 'draft' && value !== 'published') return
+    for (const task of configuredTasks.value) taskConfigs.value[task.id].status = value
+  },
+})
 
 // Moving the event moves every task that has not been re-dated by hand.
 watch(offsetDays, (offset) => {
@@ -631,6 +631,8 @@ watch(canAnnounce, (value) => {
 // --- Wizard plumbing ----------------------------------------------------
 
 const submitting = ref(false)
+/** The copy exists; the next page may still be loading, and a second press would make another. */
+const cloned = ref(false)
 
 const sections = ['when', 'tasks', 'adjust', 'announce', 'review'] as const
 
@@ -699,7 +701,7 @@ const taskProblems = computed<Record<string, string>>(() => {
       continue
     }
     if (cfg.mode === 'regenerate') {
-      if (!isClock(cfg.startTime) || !isClock(cfg.endTime)) {
+      if (!cfg.startTime || !cfg.endTime) {
         problems[task.id] = t('duties.events.clone.adjust.errors.timeFormat')
         continue
       }
@@ -1036,14 +1038,36 @@ async function applyPrefill() {
   }
   taskConfigs.value = configs
   selectedTaskIds.value = new Set(selectableTaskIds.value)
+  prefilled = formState()
 }
 
 onMounted(loadSource)
 
+// --- Unsaved changes ----------------------------------------------------
+
+/** The form as it came up; '' until then, and again once the copy exists. */
+let prefilled = ''
+
+/** Everything the organiser can change, as one string. */
+function formState(): string {
+  return JSON.stringify([
+    name.value,
+    newStartIso.value,
+    newEndIso.value,
+    [...selectedTaskIds.value].sort(),
+    copyMembers.value,
+    announceSend.value,
+    announceNote.value,
+    Object.entries(taskConfigs.value).map(([id, config]) => [id, { ...config, expanded: false }]),
+  ])
+}
+
+useUnsavedChanges(() => prefilled !== '' && formState() !== prefilled)
+
 // --- Submit -------------------------------------------------------------
 
 async function handleSubmit() {
-  if (!isValid.value || submitting.value) return
+  if (!isValid.value || submitting.value || cloned.value) return
   submitting.value = true
 
   try {
@@ -1076,8 +1100,8 @@ async function handleSubmit() {
         entry.location = cfg.location.trim() || null
       }
       if (cfg.mode === 'regenerate') {
-        entry.default_start_time = `${padClock(cfg.startTime)}:00`
-        entry.default_end_time = `${padClock(cfg.endTime)}:00`
+        entry.default_start_time = `${cfg.startTime}:00`
+        entry.default_end_time = `${cfg.endTime}:00`
         entry.shift_duration_minutes = cfg.durationMinutes
         entry.people_per_shift = cfg.peoplePerShift
       }
@@ -1104,10 +1128,23 @@ async function handleSubmit() {
       body,
     })
 
+    cloned.value = true
+    prefilled = ''
+    // The menu follows the selected event: left on the original, "People" beside
+    // the copy would open the original's people. Selecting it also reads the
+    // profile again, which holds your role per event; without that the settings
+    // show only the Details tab until a reload.
+    const selected = await authStore.setSelectedEvent(res.data.event.id).then(
+      () => true,
+      () => false,
+    )
+    if (!selected) await authStore.loadProfile().catch(() => {})
+
     // What the server did, not what was asked for: it skips suspended members
     // and sends nothing when that leaves nobody.
     const parts = [
       t('duties.events.clone.success', {
+        name: res.data.event.name,
         tasks: res.data.tasks_created,
         shifts: res.data.shifts_created,
       }),
@@ -1128,10 +1165,8 @@ async function handleSubmit() {
           : t('duties.events.clone.successNotNotified'),
       )
     }
+    if (selected) parts.push(t('duties.events.nowShown'))
     toast.success(parts.join(' '))
-    // The profile holds your role per event, and doesn't know the new one yet.
-    // Without it the settings show only the Details tab until a reload.
-    await authStore.loadProfile().catch(() => {})
     void router.push({ name: 'event-settings', params: { eventId: res.data.event.id } })
   } catch (error) {
     toastApiError(error)
@@ -1152,7 +1187,7 @@ async function handleSubmit() {
         class="-ml-2 max-xl:hidden"
         @click="goBack"
       >
-        <ArrowLeft class="mr-1.5 h-4 w-4" />
+        <ArrowLeft />
         {{ t('common.actions.back') }}
       </Button>
       <h1 data-testid="page-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -1176,6 +1211,7 @@ async function handleSubmit() {
       <Stepper
         data-testid="clone-stepper"
         class="w-full items-start gap-0"
+        :aria-label="t('duties.events.clone.stepsLabel')"
         :linear="false"
         :model-value="currentStepNumber"
         @update:model-value="onStepChange"
@@ -1214,6 +1250,7 @@ async function handleSubmit() {
                  so the three states survive a reader who cannot tell the
                  accent hue from the muted one. -->
             <StepperTitle
+              as="span"
               class="hidden text-xs sm:block"
               :class="
                 section === activeSection
@@ -1235,6 +1272,7 @@ async function handleSubmit() {
           <!-- Focus lands here on every step change, so the heading and the
                description below it are what a screen reader reads out. -->
           <CardTitle
+            as="h2"
             data-testid="clone-step-heading"
             tabindex="-1"
             class="flex items-center gap-2 outline-none"
@@ -1301,12 +1339,17 @@ async function handleSubmit() {
                  checked in script instead. -->
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="space-y-2" data-testid="picker-clone-start-date">
-                <Label>{{ t('duties.events.fields.startDate') }} *</Label>
-                <DatePicker v-model="startDate" :placeholder="t('duties.events.pickDate')" />
+                <Label for="clone-start-date">{{ t('duties.events.fields.startDate') }} *</Label>
+                <DatePicker
+                  id="clone-start-date"
+                  v-model="startDate"
+                  :placeholder="t('duties.events.pickDate')"
+                />
               </div>
               <div class="space-y-2" data-testid="picker-clone-end-date">
-                <Label>{{ t('duties.events.fields.endDate') }} *</Label>
+                <Label for="clone-end-date">{{ t('duties.events.fields.endDate') }} *</Label>
                 <DatePicker
+                  id="clone-end-date"
                   :model-value="endDate"
                   :highlight="startDate"
                   :placeholder="t('duties.events.pickDate')"
@@ -1405,7 +1448,7 @@ async function handleSubmit() {
                   <span v-else class="mt-0.5 block text-xs text-muted-foreground">
                     {{
                       t(
-                        'duties.events.clone.tasks.shiftCount',
+                        'duties.events.clone.review.shiftCount',
                         { count: sourceShiftCount(task.id) },
                         sourceShiftCount(task.id),
                       )
@@ -1490,6 +1533,34 @@ async function handleSubmit() {
               {{ t('duties.events.clone.adjust.none') }}
             </p>
 
+            <!-- Publishing the event leaves its tasks alone, so opening them
+                 all for booking would otherwise mean unfolding every row. -->
+            <div
+              v-if="configuredTasks.length > 1"
+              class="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6"
+            >
+              <p id="clone-all-status" class="text-sm font-medium">
+                {{ t('duties.events.clone.adjust.allStatusLabel') }}
+              </p>
+              <RadioGroup
+                v-model="allStatus"
+                aria-labelledby="clone-all-status"
+                class="flex flex-wrap gap-x-6 gap-y-3"
+                data-testid="radio-all-status"
+              >
+                <div
+                  v-for="option in ['draft', 'published'] as const"
+                  :key="option"
+                  class="flex items-center gap-2"
+                >
+                  <RadioGroupItem :id="`all-status-${option}`" :value="option" />
+                  <Label :for="`all-status-${option}`" class="cursor-pointer font-normal">
+                    {{ t(`duties.events.clone.adjust.status.${option}.label`) }}
+                  </Label>
+                </div>
+              </RadioGroup>
+            </div>
+
             <Collapsible
               v-for="task in configuredTasks"
               :key="task.id"
@@ -1497,18 +1568,20 @@ async function handleSubmit() {
               class="rounded-lg border bg-muted/40"
               :class="taskProblems[task.id] ? 'border-destructive' : ''"
             >
+              <!-- On a phone the badges go on a line of their own under the text,
+                   and the arrow stays in the corner. -->
               <CollapsibleTrigger
-                class="flex w-full items-center gap-3 p-3 text-left"
+                class="relative flex w-full flex-wrap items-center gap-x-3 gap-y-2 p-3 pr-10 text-left sm:flex-nowrap sm:pr-3"
                 :data-testid="`btn-adjust-task-${task.id}`"
               >
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-medium">
+                <span class="w-full min-w-0 sm:w-auto sm:flex-1">
+                  <span class="block text-sm font-medium break-words sm:truncate">
                     {{ taskConfigs[task.id].name || task.name }}
                   </span>
                   <span class="mt-0.5 block text-xs text-muted-foreground">
                     {{ dateLabel(taskConfigs[task.id].startDate) }} –
                     {{ dateLabel(taskConfigs[task.id].endDate) }} ·
-                    {{
+                    <span class="whitespace-nowrap">{{
                       countUnknownFor(task.id)
                         ? t('duties.events.clone.tasks.shiftCountUnknown')
                         : t(
@@ -1516,7 +1589,7 @@ async function handleSubmit() {
                             { count: shiftCountFor(task.id) },
                             shiftCountFor(task.id),
                           )
-                    }}
+                    }}</span>
                   </span>
                 </span>
                 <!-- A per-task error lives inside this panel, which starts
@@ -1535,7 +1608,7 @@ async function handleSubmit() {
                   {{ t(`duties.events.clone.adjust.status.${taskConfigs[task.id].status}.short`) }}
                 </Badge>
                 <ChevronDown
-                  class="h-4 w-4 shrink-0 text-muted-foreground transition-transform"
+                  class="absolute top-3.5 right-3 h-4 w-4 shrink-0 text-muted-foreground transition-transform sm:static"
                   :class="taskConfigs[task.id].expanded ? 'rotate-180' : ''"
                 />
               </CollapsibleTrigger>
@@ -1578,8 +1651,11 @@ async function handleSubmit() {
 
                   <div class="grid gap-4 sm:grid-cols-2">
                     <div class="space-y-2" :data-testid="`picker-task-start-${task.id}`">
-                      <Label>{{ t('duties.tasks.fields.startDate') }}</Label>
+                      <Label :for="`clone-task-start-${task.id}`">
+                        {{ t('duties.tasks.fields.startDate') }}
+                      </Label>
                       <DatePicker
+                        :id="`clone-task-start-${task.id}`"
                         :model-value="taskDateValue(taskConfigs[task.id].startDate)"
                         :min-value="startDate"
                         :max-value="endDate"
@@ -1590,8 +1666,11 @@ async function handleSubmit() {
                       />
                     </div>
                     <div class="space-y-2" :data-testid="`picker-task-end-${task.id}`">
-                      <Label>{{ t('duties.tasks.fields.endDate') }}</Label>
+                      <Label :for="`clone-task-end-${task.id}`">
+                        {{ t('duties.tasks.fields.endDate') }}
+                      </Label>
                       <DatePicker
+                        :id="`clone-task-end-${task.id}`"
                         :model-value="taskDateValue(taskConfigs[task.id].endDate)"
                         :min-value="startDate"
                         :max-value="endDate"
@@ -1604,8 +1683,11 @@ async function handleSubmit() {
                   </div>
 
                   <div class="space-y-2">
-                    <Label>{{ t('duties.events.clone.adjust.modeLabel') }}</Label>
+                    <p :id="`clone-mode-${task.id}`" class="text-sm leading-none font-medium">
+                      {{ t('duties.events.clone.adjust.modeLabel') }}
+                    </p>
                     <RadioGroup
+                      :aria-labelledby="`clone-mode-${task.id}`"
                       v-model="taskConfigs[task.id].mode"
                       class="grid gap-2 sm:grid-cols-2"
                       :data-testid="`radio-task-mode-${task.id}`"
@@ -1620,7 +1702,10 @@ async function handleSubmit() {
                           :value="option"
                           class="mt-0.5"
                         />
-                        <Label :for="`mode-${option}-${task.id}`" class="cursor-pointer">
+                        <Label
+                          :for="`mode-${option}-${task.id}`"
+                          class="block cursor-pointer leading-normal"
+                        >
                           <span class="block text-sm font-medium">
                             {{ t(`duties.events.clone.adjust.mode.${option}.label`) }}
                           </span>
@@ -1635,8 +1720,11 @@ async function handleSubmit() {
                   <!-- The only thing that decides whether anyone can book the
                        copy: publishing the event leaves its tasks alone. -->
                   <div class="space-y-2">
-                    <Label>{{ t('duties.events.clone.adjust.statusLabel') }}</Label>
+                    <p :id="`clone-status-${task.id}`" class="text-sm leading-none font-medium">
+                      {{ t('duties.events.clone.adjust.statusLabel') }}
+                    </p>
                     <RadioGroup
+                      :aria-labelledby="`clone-status-${task.id}`"
                       v-model="taskConfigs[task.id].status"
                       class="grid gap-2 sm:grid-cols-2"
                       :data-testid="`radio-task-status-${task.id}`"
@@ -1651,7 +1739,10 @@ async function handleSubmit() {
                           :value="option"
                           class="mt-0.5"
                         />
-                        <Label :for="`status-${option}-${task.id}`" class="cursor-pointer">
+                        <Label
+                          :for="`status-${option}-${task.id}`"
+                          class="block cursor-pointer leading-normal"
+                        >
                           <span class="block text-sm font-medium">
                             {{ t(`duties.events.clone.adjust.status.${option}.label`) }}
                           </span>
@@ -1666,16 +1757,22 @@ async function handleSubmit() {
                   <div v-if="taskConfigs[task.id].mode === 'regenerate'" class="space-y-4">
                     <div class="grid gap-4 sm:grid-cols-2">
                       <div class="space-y-2">
-                        <Label>{{ t('duties.tasks.createView.schedule.defaultStartTime') }}</Label>
+                        <Label :for="`clone-task-start-time-${task.id}`">
+                          {{ t('duties.tasks.createView.schedule.defaultStartTime') }}
+                        </Label>
                         <TimePicker
+                          :id="`clone-task-start-time-${task.id}`"
                           v-model="taskConfigs[task.id].startTime"
                           class="w-full"
                           :placeholder="t('duties.events.fields.timeOptional')"
                         />
                       </div>
                       <div class="space-y-2">
-                        <Label>{{ t('duties.tasks.createView.schedule.defaultEndTime') }}</Label>
+                        <Label :for="`clone-task-end-time-${task.id}`">
+                          {{ t('duties.tasks.createView.schedule.defaultEndTime') }}
+                        </Label>
                         <TimePicker
+                          :id="`clone-task-end-time-${task.id}`"
                           v-model="taskConfigs[task.id].endTime"
                           class="w-full"
                           :placeholder="t('duties.events.fields.timeOptional')"
@@ -1684,11 +1781,11 @@ async function handleSubmit() {
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                       <div class="space-y-2" :data-testid="`select-duration-${task.id}`">
-                        <Label>{{ t('duties.tasks.createView.schedule.slotDuration') }}</Label>
+                        <Label :for="`clone-duration-${task.id}`">
+                          {{ t('duties.tasks.createView.schedule.slotDuration') }}
+                        </Label>
                         <Select v-model="taskConfigs[task.id].durationMinutes">
-                          <SelectTrigger
-                            :aria-label="t('duties.tasks.createView.schedule.slotDuration')"
-                          >
+                          <SelectTrigger :id="`clone-duration-${task.id}`">
                             <SelectValue
                               :placeholder="t('duties.tasks.createView.schedule.slotDuration')"
                             />
@@ -1867,6 +1964,13 @@ async function handleSubmit() {
 
           <!-- Step 5: Review -->
           <div v-else data-testid="section-review" class="space-y-4">
+            <div data-testid="review-event">
+              <p class="text-lg leading-snug font-semibold break-words">{{ name }}</p>
+              <p class="text-sm text-muted-foreground">
+                {{ dateLabel(newStartIso) }} – {{ dateLabel(newEndIso) }}
+              </p>
+            </div>
+
             <div class="grid gap-3 sm:grid-cols-2" data-testid="review-summary">
               <div class="rounded-lg border bg-muted/40 p-3">
                 <p class="text-xs uppercase tracking-wide text-muted-foreground">
@@ -1972,7 +2076,7 @@ async function handleSubmit() {
                     </template>
                   </span>
                 </span>
-                <span class="flex items-center gap-2">
+                <span class="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">
                     {{ t(`duties.events.clone.adjust.mode.${taskConfigs[task.id].mode}.short`) }}
                   </Badge>
@@ -2024,7 +2128,7 @@ async function handleSubmit() {
               :disabled="currentStepIndex === 0"
               @click="goToPrevious"
             >
-              <ArrowLeft class="mr-1.5 h-4 w-4" />
+              <ArrowLeft />
               {{ t('common.actions.previousStep') }}
             </Button>
 
@@ -2060,11 +2164,15 @@ async function handleSubmit() {
                 <Button
                   data-testid="btn-submit"
                   class="w-full sm:w-auto"
-                  :disabled="!isValid || submitting"
+                  :disabled="!isValid || submitting || cloned"
                   @click="handleSubmit"
                 >
-                  <Copy class="mr-2 h-4 w-4" />
-                  {{ submitting ? t('common.states.saving') : t('duties.events.clone.submit') }}
+                  <Copy />
+                  {{
+                    submitting || cloned
+                      ? t('common.states.saving')
+                      : t('duties.events.clone.submit')
+                  }}
                 </Button>
               </template>
               <Button

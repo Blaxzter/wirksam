@@ -275,6 +275,32 @@ describe('creating a list', () => {
       'wizard-step-blocked',
     )
     expect(byTestId(wrapper, 'wizard-step-position').text()).toBe('Step 1 of 3')
+    // No field takes this message, so it is announced.
+    expect(byTestId(wrapper, 'wizard-step-blocked').attributes('role')).toBe('alert')
+  })
+
+  it('marks an empty heading and puts focus on it when the list is to be shared', async () => {
+    const wrapper = await open()
+    await byTestId(wrapper, 'wizard-task-check-kitchen').trigger('click')
+    await flushPromises()
+    await byTestId(wrapper, 'btn-step-next').trigger('click')
+    await flushPromises()
+    await byTestId(wrapper, 'wizard-title').setValue('')
+
+    await byTestId(wrapper, 'btn-submit').trigger('click')
+    await flushPromises()
+    const title = byTestId(wrapper, 'wizard-title')
+    expect(document.activeElement).toBe(title.element)
+    expect(title.attributes('aria-invalid')).toBe('true')
+    expect(title.attributes('aria-describedby')).toContain('wizard-title-error')
+    expect(byTestId(wrapper, 'wizard-title-error').text()).toBe('Give the list a heading.')
+    // Still beside the button too, but said once, by the field.
+    expect(byTestId(wrapper, 'wizard-step-blocked').text()).toBe('Give the list a heading.')
+    expect(byTestId(wrapper, 'wizard-step-blocked').attributes('role')).toBeUndefined()
+    expect(byTestId(wrapper, 'wizard-ends-on-error').exists()).toBe(false)
+
+    await title.setValue('Kitchen helpers')
+    expect(byTestId(wrapper, 'wizard-title').attributes('aria-invalid')).toBeUndefined()
   })
 
   it('follows the tasks with the title and moves on with focus on the next heading', async () => {
@@ -540,6 +566,9 @@ describe('editing a list', () => {
     expect(byTestId(wrapper, 'wizard-step-blocked').text()).toBe('That day is already over.')
     await byTestId(wrapper, 'btn-submit').trigger('click')
     expect(api.update).not.toHaveBeenCalled()
+    await flushPromises()
+    expect(byTestId(wrapper, 'wizard-ends-on-error').text()).toBe('That day is already over.')
+    expect(document.activeElement?.id).toBe('wizard-ends-on-date')
   })
 
   const withTent = () =>

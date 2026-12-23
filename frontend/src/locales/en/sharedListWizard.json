@@ -2,7 +2,7 @@
     "actions": {
         "done": "Done",
         "preview": "Preview",
-        "publish": "Open the list",
+        "publish": "Create link",
         "retry": "Try again"
     },
     "autoTitle": {
@@ -64,7 +64,8 @@
         "searchPlaceholder": "Task or place…",
         "teamOnly": "Only for the team “{team}”, not possible without an account",
         "unpick": "Remove {name}",
-        "vouchers": "Earns vouchers, also for people without an account."
+        "vouchers": "Tasks marked “Vouchers” earn them, also for people without an account.",
+        "vouchersBadge": "Vouchers"
     },
     "sections": {
         "settings": {
@@ -184,6 +185,7 @@
         "share": "Share",
         "tasks": "Tasks"
     },
+    "stepsLabel": "Steps",
     "summary": {
         "onlyDays": "Only on these days: {days}",
         "places": "no free place | 1 free place | {count} free places",

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 import { ExternalLinkIcon } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import type { ScreenshotItem } from '@/composables/useScreenshotSource'
@@ -18,6 +19,7 @@ import {
   COMPARED_TOOLS,
   COMPARISON_SCREENSHOTS,
   type ComparedTool,
+  captureOf,
   pageLook,
 } from '@/lib/content-pages'
 
@@ -38,9 +40,16 @@ const linkLabel = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/
 /** The sources below a card, without the homepage the card header already links to. */
 const extraSources = (tool: ComparedTool) => tool.sources.filter((source) => source !== tool.url)
 
+// The phone's own capture on a phone: the computer's is too small to read there.
+const isPhone = useMediaQuery('(max-width: 767px)')
+const captures = computed(() =>
+  COMPARISON_SCREENSHOTS.map((shot) => captureOf(shot.screenshot, isPhone.value)),
+)
+
 const gallery = computed<ScreenshotItem[]>(() =>
-  COMPARISON_SCREENSHOTS.map((shot) => ({
-    name: shot.screenshot,
+  COMPARISON_SCREENSHOTS.map((shot, index) => ({
+    name: captures.value[index]!.name,
+    phone: captures.value[index]!.phone,
     alt: t(`preauth.landing.features.rows.${shot.key}.screenshotAlt`),
     caption: t(`preauth.landing.features.rows.${shot.key}.title`),
   })),
@@ -77,12 +86,12 @@ const zoomed = ref<number | null>(null)
         :lede="t(`${A}.fit.lede`)"
       />
 
-      <ul class="mt-12 grid gap-6 md:grid-cols-2">
+      <ul class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
         <li
           v-for="tool in COMPARED_TOOLS"
           :id="`tool-${tool.key}`"
           :key="tool.key"
-          class="flex scroll-mt-36 flex-col rounded-2xl border bg-card p-6 shadow-sm"
+          class="flex min-w-0 scroll-mt-36 flex-col rounded-2xl border bg-card p-6 shadow-sm"
           :class="tool.key === 'wirksam' ? 'border-primary/40' : ''"
         >
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -143,7 +152,12 @@ const zoomed = ref<number | null>(null)
       />
       <ul class="mt-12 grid gap-8 md:grid-cols-3">
         <li v-for="(shot, index) in gallery" :key="shot.name">
-          <ScreenshotFrame :name="shot.name" :alt="shot.alt" @zoom="zoomed = index" />
+          <ScreenshotFrame
+            v-bind="captures[index]!"
+            :alt="shot.alt"
+            :class="captures[index]!.phone ? 'mx-auto max-w-sm' : ''"
+            @zoom="zoomed = index"
+          />
           <p class="mt-3 text-center text-sm font-medium">{{ shot.caption }}</p>
         </li>
       </ul>

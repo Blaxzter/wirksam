@@ -39,12 +39,15 @@ const saved = computed<Mode>(() => props.event.help_requests ?? 'in_charge')
 const mode = ref<Mode>(saved.value)
 const saving = ref(false)
 watch(saved, (m) => (mode.value = m))
+const dirty = computed(() => mode.value !== saved.value)
+defineExpose({ dirty })
 
 function setMode(value: unknown) {
   if (MODES.includes(value as Mode)) mode.value = value as Mode
 }
 
 async function save() {
+  if (!dirty.value || saving.value) return
   saving.value = true
   try {
     const res = await patch<{ data: EventRead }>({
@@ -63,9 +66,9 @@ async function save() {
 </script>
 
 <template>
-  <Card class="rounded-[20px] sm:rounded-[22px]" data-testid="section-event-help-calls">
+  <Card data-testid="section-event-help-calls">
     <CardHeader>
-      <CardTitle id="help-calls-title" class="text-[17px] leading-snug font-bold sm:text-lg">
+      <CardTitle id="help-calls-title" as="h2">
         {{ t('staffing.settings.title') }}
       </CardTitle>
       <CardDescription id="help-calls-hint">
@@ -105,11 +108,12 @@ async function save() {
       </RadioGroup>
       <div class="flex justify-end">
         <Button
-          :disabled="saving || mode === saved"
+          class="aria-disabled:opacity-50"
+          :aria-disabled="!dirty || saving || undefined"
           data-testid="btn-save-help-calls"
           @click="save"
         >
-          {{ t('common.actions.save') }}
+          {{ saving ? t('common.states.saving') : t('common.actions.save') }}
         </Button>
       </div>
     </CardContent>

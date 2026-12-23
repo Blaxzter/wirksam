@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -19,6 +19,12 @@ vi.mock('@/composables/useAuthenticatedClient', () => ({ useAuthenticatedClient:
 
 const dialog = vi.hoisted(() => ({ confirmDestructive: vi.fn() }))
 vi.mock('@/composables/useDialog', () => ({ useDialog: () => dialog }))
+
+/** The wide layout, a table; below 1280 px the events are cards. */
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useMediaQuery: () => ref(true),
+}))
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),

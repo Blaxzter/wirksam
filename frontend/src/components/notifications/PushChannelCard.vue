@@ -152,7 +152,7 @@ defineExpose({ pushSupported })
     ]"
   >
     <CardHeader>
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <AnimatedSmartphone
             ref="iconRef"
@@ -164,7 +164,11 @@ defineExpose({ pushSupported })
           />
           <CardTitle>{{ t('notifications.push.title') }}</CardTitle>
         </div>
-        <Switch :model-value="enabled" @update:model-value="handleToggle" />
+        <Switch
+          :model-value="enabled"
+          :aria-label="t('notifications.push.title')"
+          @update:model-value="handleToggle"
+        />
       </div>
       <CardDescription>
         {{ t('notifications.push.description') }}

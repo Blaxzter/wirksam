@@ -52,6 +52,7 @@ import i18n from '@/locales/i18n'
 import {
   ANCHOR_CLASS,
   firstVisible,
+  letFocusIntoPopover,
   observeAnchorRemoval,
   openAccordionSection,
   prefersReducedMotion,
@@ -68,7 +69,6 @@ import {
   nudgePopover,
   releaseStageProxy,
 } from '@/tour/placement'
-import { setTourRunning } from '@/tour/quiet'
 import type { TourStep, TourTrackId } from '@/tour/types'
 
 /**
@@ -265,6 +265,8 @@ export function createTourController(router: Router): TourController {
   let lastRenderedStep: TourStep | null = null
   /** Disconnects the "did the anchor just leave the DOM?" observer. */
   let stopWatchingAnchor: (() => void) | null = null
+  /** Takes `letFocusIntoPopover` off again; set while an instance is alive. */
+  let stopLettingFocusIn: (() => void) | null = null
 
   const routeName = () => String(router.currentRoute.value.name ?? '')
 
@@ -319,6 +321,8 @@ export function createTourController(router: Router): TourController {
 
     if (!instance) return
     const dying = instance
+    stopLettingFocusIn?.()
+    stopLettingFocusIn = null
     instance = null
     instanceRoute = null
     // `destroy()` deliberately does not run driver's `onDestroyStarted`, so
@@ -352,14 +356,12 @@ export function createTourController(router: Router): TourController {
     dismissOverlay(useTourStore().currentStep)
     useTourStore().stop()
     teardown()
-    setTourRunning(false)
   }
 
   function finish() {
     dismissOverlay(useTourStore().currentStep)
     useTourStore().finish()
     teardown()
-    setTourRunning(false)
   }
 
   async function advance() {
@@ -543,6 +545,7 @@ export function createTourController(router: Router): TourController {
         onDestroyStarted: () => stop(),
       })
       instanceRoute = route
+      stopLettingFocusIn = letFocusIntoPopover()
     }
 
     // Measured against the popover that is still on screen — the previous
@@ -607,7 +610,10 @@ export function createTourController(router: Router): TourController {
           // reads both of these.
           popover.nextButton.dataset.tourLast = String(store.isLastStep)
           popover.nextButton.dataset.tourStep = step.id
-          if (step.inOverlay && element) settleOverlayFocus(element)
+          // driver focuses the first control of the card as soon as this hook
+          // returns, and that is the close button: Enter would end the tour.
+          // Going on is what a visitor presses Enter for, so Next gets it.
+          queueMicrotask(() => popover.nextButton.focus({ preventScroll: true }))
         },
       },
     }
@@ -677,33 +683,9 @@ export function createTourController(router: Router): TourController {
   }
 
   function start(track: TourTrackId) {
-    // Before the store, so that anything the first screen fires while the tour
-    // is being prepared — `notifyPendingJoinRequests` is the one that matters —
-    // is held rather than dropped on top of step one.
-    setTourRunning(true)
     useTourStore().start(track)
     void show({ navigate: true })
   }
 
   return { start, stop, handleRouteChange }
-}
-
-/**
- * Stop driver.js and a modal's focus trap arguing over the caret.
- *
- * `ShiftDetailDialog` is a reka-ui `Dialog`: teleported to `body`, with a focus
- * scope that pulls focus back into the dialog whenever it lands outside. Driver
- * focuses the first control in its own popover as soon as it renders — the
- * popover is outside the dialog, so the scope takes it back, and if driver were
- * to insist the two would trade it for as long as the step is on screen.
- *
- * Settling focus on the highlighted control instead ends the argument on the
- * first frame, and costs nothing that matters: the control is inside the dialog
- * so the trap is satisfied, driver has already wired `aria-controls` and
- * `aria-describedby` from that control to the popover, and the popover's own
- * buttons stay clickable because driver's stylesheet re-enables pointer events
- * on them regardless of the `pointer-events: none` the modal puts on `body`.
- */
-function settleOverlayFocus(element: HTMLElement) {
-  window.requestAnimationFrame(() => element.focus({ preventScroll: true }))
 }

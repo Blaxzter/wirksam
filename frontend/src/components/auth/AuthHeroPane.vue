@@ -41,11 +41,7 @@ import AuthShiftMotif from '@/components/auth/AuthShiftMotif.vue'
 
 /** One per auth screen. Names match the `auth.*` locale keys they read. */
 export type AuthHeroVariant =
-  | 'login'
-  | 'register'
-  | 'forgotPassword'
-  | 'resetPassword'
-  | 'verifyEmail'
+  'login' | 'register' | 'forgotPassword' | 'resetPassword' | 'verifyEmail'
 
 const props = withDefaults(
   defineProps<{
@@ -101,8 +97,8 @@ const POINTS: Record<AuthHeroVariant, readonly (readonly [string, LucideIcon])[]
  * `--hero` is a dark saturated green in *both* themes — `oklch(0.40 …)` in
  * light and `oklch(0.30 …)` in dark — so the surface under the logo never gets
  * light enough for the dark-ink variant to be legible on it. Switching the
- * asset by colour mode, as the select-event pane does, paints near-black ink on
- * dark green the moment the app is in dark mode.
+ * asset by colour mode would paint near-black ink on dark green the moment the
+ * app is in dark mode. `SelectEventHeroPane` does the same.
  */
 const visualLogo = wirksamLightLogo
 

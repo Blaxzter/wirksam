@@ -8,6 +8,7 @@ import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
 
 import type { VolunteerHoursDetail, WorkLogRead } from '@/client/types.gen'
+import { shiftHeadline } from '@/lib/dashboard'
 import { formatHours } from '@/lib/format'
 
 defineProps<{
@@ -23,6 +24,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { formatDateLabel, formatTimeRange } = useFormatters()
+
+/** The date and time are on the line below, so the title only where it says more than the task. */
+function shiftLabel(shift: VolunteerHoursDetail['shifts'][number]): string {
+  const { headline, taskLine } = shiftHeadline(shift.title, shift.task_name)
+  return taskLine ? `${taskLine} · ${headline}` : headline
+}
 
 const hoursLabel = (minutes: number) => t('duties.hours.unit', { value: formatHours(minutes) })
 </script>
@@ -42,7 +49,7 @@ const hoursLabel = (minutes: number) => t('duties.hours.unit', { value: formatHo
           :class="{ 'text-muted-foreground': !shift.completed }"
         >
           <div class="min-w-0">
-            <p class="truncate font-medium">{{ shift.task_name }} · {{ shift.title }}</p>
+            <p class="truncate font-medium">{{ shiftLabel(shift) }}</p>
             <p class="text-xs text-muted-foreground">
               {{ formatDateLabel(shift.date) }}
               <template v-if="shift.start_time && shift.end_time">

@@ -6,17 +6,11 @@ import { useFormatters } from '@/composables/useFormatters'
 
 import EventBars from './EventBars.vue'
 import TaskBars from './TaskBars.vue'
-import type {
-  BookingCalendarItem,
-  CalendarDay,
-  CalendarEvent,
-  CalendarTask,
-  CalendarWeek,
-} from './types'
-import { isMultiDayTask, isToday } from './types'
+import type { CalendarDay, CalendarEvent, CalendarTask, CalendarWeek } from './types'
+import { LANE_HEIGHT, isMultiDayTask, isToday } from './types'
 
 const { t } = useI18n()
-const { formatTimeRange } = useFormatters()
+const { formatDateLabel } = useFormatters()
 
 defineProps<{
   week: CalendarWeek
@@ -27,9 +21,8 @@ defineProps<{
 
 const emit = defineEmits<{
   navigateTask: [task: CalendarTask]
-  navigateGroup: [event: CalendarEvent]
-  navigateBooking: [booking: BookingCalendarItem]
-  hoverGroup: [eventId: string | null]
+  navigateEvent: [event: CalendarEvent]
+  hoverEvent: [eventId: string | null]
   hoverTask: [eventId: string | null]
   selectDay: [day: CalendarDay]
 }>()
@@ -45,6 +38,10 @@ const emit = defineEmits<{
           v-if="day.date"
           class="mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold hover:bg-muted transition-colors"
           :class="isToday(day.date) ? 'bg-primary text-primary-foreground hover:bg-primary/80' : ''"
+          :aria-label="
+            formatDateLabel(day.dateStr!, { weekday: 'long', day: 'numeric', month: 'long' })
+          "
+          :aria-current="isToday(day.date) ? 'date' : undefined"
           @click="emit('selectDay', day)"
         >
           {{ day.date.getDate() }}
@@ -59,15 +56,15 @@ const emit = defineEmits<{
         :bars="week.groupBars"
         :hovered-event-id="hoveredEventId"
         :top-offset="4"
-        @navigate-event="emit('navigateGroup', $event)"
-        @hover="emit('hoverGroup', $event)"
+        @navigate-event="emit('navigateEvent', $event)"
+        @hover="emit('hoverEvent', $event)"
       />
 
       <!-- Task bars (multi-day tasks) -->
       <TaskBars
         :bars="week.eventBars"
         :hovered-task-id="hoveredTaskId"
-        :top-offset="4 + week.barLaneCount * 22"
+        :top-offset="4 + week.barLaneCount * LANE_HEIGHT"
         @navigate-task="emit('navigateTask', $event)"
         @hover="emit('hoverTask', $event)"
       />
@@ -77,7 +74,7 @@ const emit = defineEmits<{
         <div
           v-for="(day, dayIdx) in week.days"
           :key="dayIdx"
-          class="min-h-[200px] p-1.5 sm:min-h-[280px] sm:p-2"
+          class="min-h-[280px] p-2"
           :class="[
             day.date ? (isToday(day.date) ? 'bg-primary/5' : 'bg-background') : 'bg-muted/30',
             dayIdx < 6 ? 'border-r border-border' : '',
@@ -87,8 +84,7 @@ const emit = defineEmits<{
             <!-- Spacer for event + task bar lanes -->
             <div
               v-if="week.barLaneCount + week.eventBarLaneCount > 0"
-              class="hidden sm:block"
-              :style="{ height: `${(week.barLaneCount + week.eventBarLaneCount) * 22 + 4}px` }"
+              :style="{ height: `${(week.barLaneCount + week.eventBarLaneCount) * LANE_HEIGHT + 4}px` }"
             />
 
             <!-- All items (no truncation in week view; multi-day tasks shown as bars) -->
@@ -112,18 +108,6 @@ const emit = defineEmits<{
                     role="img"
                     :aria-label="t('teamLocks.badge.locked', { name: task.team_name ?? '' })"
                   />{{ task.name }}
-                </button>
-              </template>
-
-              <template v-for="booking in day.bookings" :key="'wb-' + booking.id">
-                <button
-                  class="w-full rounded px-1.5 py-1 text-left text-xs transition-opacity hover:opacity-75 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  @click="emit('navigateBooking', booking)"
-                >
-                  <div class="truncate font-medium">{{ booking.title }}</div>
-                  <div v-if="booking.startTime" class="text-[10px] opacity-75">
-                    {{ formatTimeRange(booking.startTime, booking.endTime) }}
-                  </div>
                 </button>
               </template>
             </div>

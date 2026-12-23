@@ -48,6 +48,7 @@ import CommittedTile from '@/components/dashboard/CommittedTile.vue'
 import DashboardHeader from '@/components/dashboard/DashboardHeader.vue'
 import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue'
 import DashboardVoucherCard from '@/components/dashboard/DashboardVoucherCard.vue'
+import EmptyPlanCard from '@/components/dashboard/EmptyPlanCard.vue'
 import MyPlan from '@/components/dashboard/MyPlan.vue'
 import NextShiftHero from '@/components/dashboard/NextShiftHero.vue'
 import OnSiteToggle from '@/components/dashboard/OnSiteToggle.vue'
@@ -56,7 +57,7 @@ import RequestsForYou from '@/components/dashboard/RequestsForYou.vue'
 import ShiftDetailDialog from '@/components/tasks/ShiftDetailDialog.vue'
 import VoucherCodeDialog from '@/components/vouchers/VoucherCodeDialog.vue'
 
-import type { DashboardFeedResponse, DashboardShift } from '@/client'
+import type { DashboardFeedResponse, DashboardShift, TaskListResponse } from '@/client'
 import { toastApiError } from '@/lib/api-errors'
 import {
   attentionItems,
@@ -73,6 +74,8 @@ const { get } = useAuthenticatedClient()
 const vouchers = useMyVoucherAccount()
 
 const feed = ref<DashboardFeedResponse | null>(null)
+/** The event has no published task: an empty plan, not a full one. */
+const noPlan = ref(false)
 const loading = ref(true)
 /** Bumped per request, so an answer for an event no longer selected is dropped. */
 let feedRequest = 0
@@ -88,6 +91,8 @@ watch(useDocumentVisibility(), (visibility) => {
 })
 
 const detailShiftId = ref<string | null>(null)
+/** The dialog's title. The shift's own one often repeats its times. */
+const detailTaskName = ref<string | null>(null)
 const showShiftDetail = ref(false)
 const codeOpen = ref(false)
 
@@ -112,7 +117,7 @@ const venueMapEventId = computed(() => {
   const event = authStore.selectedEvent
   return event && (event.venue_plan_count ?? 0) > 0 ? event.id : null
 })
-const showHeaderFindShift = computed(() => !authStore.selectedEvent?.is_expired)
+const showHeaderFindShift = computed(() => !authStore.selectedEvent?.is_expired && !noPlan.value)
 
 /** Changes when another of your shifts ends, so the feed is re-read then. */
 const endedShifts = computed(() => endedShiftsKey(myShifts.value, now.value))
@@ -120,6 +125,24 @@ const endedShifts = computed(() => endedShiftsKey(myShifts.value, now.value))
 const voucherShiftsDue = computed(() =>
   voucherShiftsDueKey(vouchers.account.value?.shifts ?? [], now.value),
 )
+
+/**
+ * Whether nothing is open because nothing is planned. The feed counts only
+ * open shifts, so with none it takes a second look; a page with shifts on it
+ * never pays for that. Unsure (the request failed) counts as planned.
+ */
+async function hasNoPlan(data: DashboardFeedResponse): Promise<boolean> {
+  if (!data.event_id || data.open_shift_count > 0) return false
+  try {
+    const res = await get<{ data: TaskListResponse }>({
+      url: '/tasks/',
+      query: { event_id: data.event_id, status: 'published', limit: 1 },
+    })
+    return res.data.total === 0
+  } catch {
+    return false
+  }
+}
 
 async function loadFeed({ silent = false }: { silent?: boolean } = {}) {
   const id = ++feedRequest
@@ -129,13 +152,15 @@ async function loadFeed({ silent = false }: { silent?: boolean } = {}) {
     // it fail, the page must not go on showing the old event's open shifts
     // and to-do list under the new event's name.
     feed.value = null
+    noPlan.value = false
   }
   try {
     const res = await get<{ data: DashboardFeedResponse }>({ url: '/dashboard/feed' })
     if (id !== feedRequest) return
+    const empty = await hasNoPlan(res.data)
+    if (id !== feedRequest) return
     feed.value = res.data
-    // Join requests waiting on this user, across every event they run.
-    authStore.notifyPendingJoinRequests(res.data.pending_join_request_count ?? 0)
+    noPlan.value = empty
     // The feed counts team requests across every event; the Teams badge
     // shows the selected event's share. Re-read that whenever either side
     // has any, so the badge follows the dashboard (none anywhere: nothing
@@ -156,6 +181,8 @@ async function loadFeed({ silent = false }: { silent?: boolean } = {}) {
 }
 
 const openShiftDetail = (shiftId: string) => {
+  const shifts = [...myShifts.value, ...(feed.value?.open_shifts ?? [])]
+  detailTaskName.value = shifts.find((s) => s.shift_id === shiftId)?.task_name ?? null
   detailShiftId.value = shiftId
   showShiftDetail.value = true
 }
@@ -181,11 +208,13 @@ function goToPlan() {
 onMounted(() => void loadFeed())
 
 // Switching event from the header used to leave the old event's open shifts on
-// screen until the next visit.
+// screen until the next visit. No event at all is somebody leaving (signing out,
+// ending the demo): the page goes in a moment, and a request without a session
+// would send them off with an error.
 watch(
   () => authStore.selectedEventId,
-  (next, prev) => {
-    if (next !== prev) void loadFeed()
+  (next) => {
+    if (next) void loadFeed()
   },
 )
 
@@ -211,7 +240,7 @@ watch([voucherShiftsDue, now], ([due]) => {
 
 <template>
   <div
-    class="@container mx-auto max-w-[70rem] space-y-5 pt-4 pb-7 lg:space-y-6 lg:px-6 lg:pt-6 lg:pb-12"
+    class="@container mx-auto max-w-6xl space-y-5 pt-4 pb-7 lg:space-y-6 lg:px-6 lg:pt-6 lg:pb-12"
   >
     <DashboardHeader
       :now="now"
@@ -230,8 +259,12 @@ watch([voucherShiftsDue, now], ([due]) => {
       <OnSiteToggle :event="authStore.selectedEvent" :now="now" />
 
       <!-- Row 1: the next shift, and beside it what you have -->
-      <div class="grid grid-cols-2 gap-x-3 gap-y-5 @4xl:grid-cols-3 @4xl:gap-6">
+      <div
+        v-if="hasShift || showVouchers || !noPlan"
+        class="grid grid-cols-2 gap-x-3 gap-y-5 @4xl:grid-cols-3 @4xl:gap-6"
+      >
         <NextShiftHero
+          v-if="hasShift || !noPlan"
           class="col-span-2"
           :class="showVouchers ? '@4xl:col-span-2' : '@4xl:col-span-3'"
           :shift="nextShift"
@@ -259,6 +292,13 @@ watch([voucherShiftsDue, now], ([due]) => {
           @to-plan="goToPlan"
         />
       </div>
+
+      <EmptyPlanCard
+        v-if="noPlan && feed?.event_id"
+        :event-id="feed.event_id"
+        :can-manage="authStore.canManageEvent(feed.event_id)"
+        :draft-count="feed.attention?.draft_tasks ?? 0"
+      />
 
       <!-- Row 2: what needs the organiser, and your plan -->
       <div
@@ -289,6 +329,7 @@ watch([voucherShiftsDue, now], ([due]) => {
       </div>
 
       <OpenShiftsSection
+        v-if="!noPlan"
         :shifts="feed?.open_shifts ?? []"
         :total-count="feed?.open_shift_count ?? 0"
         :open-places="feed?.open_places ?? 0"
@@ -301,6 +342,7 @@ watch([voucherShiftsDue, now], ([due]) => {
     <ShiftDetailDialog
       v-model:open="showShiftDetail"
       :shift-id="detailShiftId"
+      :task-name="detailTaskName"
       @booking-updated="onBookingChanged"
       @team-joined="onBookingChanged"
     />

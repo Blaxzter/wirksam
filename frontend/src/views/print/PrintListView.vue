@@ -16,7 +16,6 @@ import { useRoute } from 'vue-router'
 import { useSharedListsStore } from '@/stores/sharedLists'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
-import { useFormatters } from '@/composables/useFormatters'
 import { usePrintSheet } from '@/composables/usePrintSheet'
 
 import PrintListStatus from '@/components/print/PrintListStatus.vue'
@@ -26,6 +25,7 @@ import PrintToolbar from '@/components/print/PrintToolbar.vue'
 import { canManageList } from '@/components/shared-lists/useSharedListActions'
 
 import type { EventRead, SharedListDetail } from '@/client/types.gen'
+import { formatDate } from '@/lib/format'
 import type { SheetSection } from '@/lib/print-sheet'
 import { lockedForManager, sharedListUrl } from '@/lib/shared-lists'
 import { sharedLocationId } from '@/lib/venue-map'
@@ -33,7 +33,6 @@ import { sharedLocationId } from '@/lib/venue-map'
 const { t } = useI18n()
 const route = useRoute()
 const { get } = useAuthenticatedClient()
-const { formatDaySpan } = useFormatters()
 const store = useSharedListsStore()
 const sheet = usePrintSheet()
 
@@ -43,12 +42,24 @@ const list = ref<SharedListDetail | null>(null)
 const event = ref<EventRead | null>(null)
 const sections = ref<SheetSection[]>([])
 const loading = ref(true)
+/** The event's days, written as on the other sheets. */
+const eventDays = computed(() => {
+  if (!list.value) return ''
+  const { start_date, end_date } = list.value.event
+  const first = formatDate(start_date)
+  return end_date === start_date ? first : `${first} – ${formatDate(end_date)}`
+})
 const sheetEl = useTemplateRef<InstanceType<typeof PrintSheet>>('sheetEl')
 const toolbar = useTemplateRef<InstanceType<typeof PrintToolbar>>('toolbar')
 
 const live = computed(() => list.value?.effective_status === 'live')
 const locked = computed(() => !!list.value && lockedForManager(list.value, event.value))
 const map = computed(() => sheet.mapFor(list.value?.event.id))
+const backTo = computed(() =>
+  list.value
+    ? { name: 'shared-list-detail', params: { eventId: list.value.event.id, listId: listId.value } }
+    : { name: 'shared-lists' },
+)
 
 const shownSections = computed(() =>
   sections.value
@@ -104,16 +115,21 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="print-page mx-auto max-w-5xl w-full space-y-4 p-4 print:p-0">
+  <div
+    class="print-page mx-auto w-full max-w-5xl max-lg:pb-24 lg:flex lg:max-w-[82rem] lg:flex-row-reverse lg:items-start lg:gap-6 print:block"
+  >
     <PrintToolbar
       ref="toolbar"
       data-testid="print-toolbar"
       :disabled="loading || sheet.bookingsLoading.value || !live"
+      :back-to="backTo"
+      :has-options="live"
       @print="print"
     >
-      <PrintListStatus v-if="list" :list="list" :locked="locked" @changed="refreshList" />
+      <template v-if="list" #status>
+        <PrintListStatus :list="list" :locked="locked" @changed="refreshList" />
+      </template>
       <PrintSheetOptions
-        v-if="live"
         v-model:show-title="sheet.showTitle.value"
         v-model:show-location="sheet.showLocation.value"
         v-model:repeat-header="sheet.repeatHeader.value"
@@ -129,25 +145,25 @@ onMounted(async () => {
       />
     </PrintToolbar>
 
-    <p v-if="loading" class="py-12 text-center text-muted-foreground">
+    <p v-if="loading" class="flex-1 py-12 text-center text-muted-foreground">
       {{ t('common.states.loading') }}
     </p>
 
     <p
       v-else-if="!list"
-      class="py-12 text-center text-muted-foreground"
+      class="flex-1 py-12 text-center text-muted-foreground"
       data-testid="print-list-missing"
     >
       {{ t('print.list.notFound') }}
     </p>
 
-    <div v-else data-testid="print-content">
+    <div v-else class="min-w-0 flex-1" data-testid="print-content">
       <PrintSheet
         ref="sheetEl"
         :heading="list.title"
         :kicker="list.event.name"
         :text="list.intro"
-        :meta="{ days: formatDaySpan(list.event.start_date, list.event.end_date) }"
+        :meta="{ days: eventDays }"
         :qr="live ? { url: sharedListUrl(list.code), caption: t('print.listQrCaption') } : null"
         :sections="shownSections"
         :options="sheet.options.value"

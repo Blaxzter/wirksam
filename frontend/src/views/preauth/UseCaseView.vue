@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import type { ScreenshotItem } from '@/composables/useScreenshotSource'
@@ -13,7 +14,7 @@ import ScreenshotFrame from '@/components/landing/ScreenshotFrame.vue'
 import ScreenshotLightbox from '@/components/landing/ScreenshotLightbox.vue'
 import SectionHeading from '@/components/landing/SectionHeading.vue'
 
-import { USE_CASES, type UseCaseKey, pageLook } from '@/lib/content-pages'
+import { USE_CASES, type UseCaseKey, captureOf, pageLook } from '@/lib/content-pages'
 
 /**
  * One page per kind of event (club festival, …), all with the same shape: the
@@ -31,9 +32,16 @@ const { t } = useI18n()
 const config = computed(() => USE_CASES[props.useCase])
 const base = computed(() => `preauth.useCases.${props.useCase}`)
 
+// The phone's own capture on a phone: the computer's is too small to read there.
+const isPhone = useMediaQuery('(max-width: 767px)')
+const captures = computed(() =>
+  config.value.steps.map((step) => captureOf(step.screenshot, isPhone.value)),
+)
+
 const gallery = computed<ScreenshotItem[]>(() =>
-  config.value.steps.map((step) => ({
-    name: step.screenshot,
+  config.value.steps.map((step, index) => ({
+    name: captures.value[index]!.name,
+    phone: captures.value[index]!.phone,
     alt: t(`${base.value}.steps.items.${step.key}.screenshotAlt`),
     caption: t(`${base.value}.steps.items.${step.key}.title`),
   })),
@@ -105,9 +113,12 @@ const look = computed(() => pageLook(props.useCase))
           </div>
 
           <ScreenshotFrame
-            :name="step.screenshot"
+            v-bind="captures[index]!"
             :alt="t(`${base}.steps.items.${step.key}.screenshotAlt`)"
-            :class="index % 2 === 1 ? 'lg:order-1' : ''"
+            :class="[
+              index % 2 === 1 ? 'lg:order-1' : '',
+              captures[index]!.phone ? 'mx-auto max-w-sm' : '',
+            ]"
             @zoom="zoomed = index"
           />
         </li>

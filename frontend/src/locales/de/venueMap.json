@@ -35,6 +35,7 @@
         "label": "Orte",
         "mine": "Du hast hier eine Schicht",
         "noPlaces": "Noch keine Orte.",
+        "noneLeft": "An diesem Tag kannst du hier nichts mehr buchen",
         "notOnMap": "Nicht auf dem Plan",
         "openSlots": "Noch {count} Platz frei | Noch {count} Plätze frei",
         "overviewOn": "Besetzung · {day}",

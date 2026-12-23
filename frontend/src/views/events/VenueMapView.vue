@@ -400,6 +400,16 @@ function onSelectMarker(marker: VenueMarkerRead) {
   }
 }
 
+/**
+ * A place without a pin: its details, and the whole plan again. Staying zoomed
+ * in on the place before would look as if that were the one chosen.
+ */
+function showUnpinned(location: LocationRead) {
+  selectedMarkerId.value = null
+  canvas.value?.reset()
+  openLocation(location)
+}
+
 /** Switch to the marker's plan, centre it and select it. */
 async function showMarker(marker: VenueMarkerRead) {
   if (marker.plan_id !== planId.value) {
@@ -419,7 +429,7 @@ async function selectPlace(location: LocationRead) {
   overviewOpen.value = false
   const marker = markerForLocation(location.id)
   if (marker) await showMarker(marker)
-  else openLocation(location)
+  else showUnpinned(location)
 }
 
 // === Focus in the side panel ===
@@ -468,7 +478,7 @@ function applyDeepLink() {
     return
   }
   const location = locationsById.value.get(locationId)
-  if (location) openLocation(location)
+  if (location) showUnpinned(location)
 }
 
 // A map link followed while already here (e.g. a mini-map in a shift dialog):
@@ -614,7 +624,7 @@ function pickResult(result: SearchResult) {
   searchOpen.value = false
   ;(document.activeElement as HTMLElement | null)?.blur()
   if (result.marker) void showMarker(result.marker)
-  else if (result.location) openLocation(result.location)
+  else if (result.location) showUnpinned(result.location)
 }
 
 function onSearchKey(event: KeyboardEvent) {
@@ -680,10 +690,11 @@ const moreButton = useTemplateRef<ComponentPublicInstance>('moreButton')
     </VenueMapEditor>
 
     <template v-else>
-      <!-- One toolbar row: plans, search, my shifts, day, edit (a menu on small screens). -->
+      <!-- One toolbar row: plans, search, my shifts, day, edit (a menu on small screens).
+           The page cuts off whatever sticks out above it; the padding is for the focus rings. -->
       <div
         v-if="day && (plans.length > 0 || loadError)"
-        class="flex min-w-0 items-center gap-2"
+        class="flex min-w-0 items-center gap-2 pt-1"
         data-testid="map-toolbar"
       >
         <div v-if="plans.length > 1 && activePlan" class="hidden min-w-0 flex-1 lg:block">
@@ -733,7 +744,7 @@ const moreButton = useTemplateRef<ComponentPublicInstance>('moreButton')
           <Input
             v-model="searchQuery"
             type="search"
-            class="h-9 pl-8"
+            class="h-9 pl-8 [&::-webkit-search-cancel-button]:hidden"
             role="combobox"
             autocomplete="off"
             :placeholder="t('venueMap.view.search')"
@@ -1109,6 +1120,7 @@ const moreButton = useTemplateRef<ComponentPublicInstance>('moreButton')
                 :location="selectedLocation"
                 :day="dataDay"
                 :stat="selectedStat"
+                :pinned="!!markerForLocation(selectedLocation.id)"
                 @booked="onBooked"
               />
             </div>
@@ -1164,6 +1176,7 @@ const moreButton = useTemplateRef<ComponentPublicInstance>('moreButton')
       :location="selectedLocation"
       :stat="selectedStat"
       :day="dataDay"
+      :pinned="!!selectedLocation && !!markerForLocation(selectedLocation.id)"
       @booked="onBooked"
     />
 

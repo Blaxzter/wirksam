@@ -44,7 +44,7 @@
             "copyUrl": "Kalender-URL kopieren",
             "description": "Abonniere deine gebuchten Schichten in der Kalender-App, die du ohnehin nutzt.",
             "disabled": "Kalender-Synchronisation deaktiviert",
-            "disabledMessage": "Die Kalender-Synchronisation ist derzeit pausiert. Aktiviere sie, um deine Buchungen in deiner Kalender-App zu abonnieren.",
+            "disabledMessage": "Die Kalender-Synchronisation ist aus. Schalte sie ein, um deine gebuchten Schichten in deiner Kalender-App zu sehen.",
             "enableButton": "Kalender-Synchronisation aktivieren",
             "enableError": "Kalender-Synchronisation konnte nicht aktualisiert werden. Bitte versuche es erneut.",
             "enabled": "Kalender-Synchronisation aktiviert",
@@ -59,6 +59,7 @@
                 "title": "So abonnierst du"
             },
             "lastSynced": "Zuletzt synchronisiert",
+            "loadError": "Die Kalender-Einstellungen konnten nicht geladen werden.",
             "manual": {
                 "title": "Manuell mit URL hinzufügen"
             },
@@ -106,6 +107,7 @@
             "calendar": "Kalender",
             "dataPrivacy": "Daten & Datenschutz",
             "event": "Aktive Veranstaltung",
+            "label": "Kontobereiche",
             "language": "Sprache",
             "notifications": "Benachrichtigungen",
             "profile": "Profil",
@@ -125,7 +127,8 @@
                 "currentPassword": {
                     "label": "Aktuelles Passwort",
                     "placeholder": "Das bisherige Passwort",
-                    "required": "Bitte das aktuelle Passwort eingeben."
+                    "required": "Bitte das aktuelle Passwort eingeben.",
+                    "wrong": "Das aktuelle Passwort stimmt nicht."
                 },
                 "newPassword": {
                     "label": "Neues Passwort",
@@ -148,17 +151,12 @@
                 },
                 "fields": {
                     "email": "E-Mail",
-                    "name": "Name",
-                    "nickname": "Spitzname",
-                    "notProvided": "Nicht angegeben",
                     "unverified": "Nicht verifiziert",
                     "verified": "Verifiziert"
                 },
                 "messages": {
                     "verificationSent": "Wir haben einen neuen Bestätigungslink an {email} geschickt."
-                },
-                "subtitle": "Deine aktuellen Profilangaben.",
-                "title": "Aktuelles Profil"
+                }
             },
             "edit": {
                 "actions": {
@@ -177,7 +175,8 @@
                     "displayName": {
                         "description": "Der Name, den andere sehen.",
                         "label": "Anzeigename",
-                        "placeholder": "Gib deinen Anzeigenamen ein"
+                        "placeholder": "Gib deinen Anzeigenamen ein",
+                        "required": "Bitte gib einen Namen ein. Ohne ihn würden andere deine E-Mail-Adresse sehen."
                     },
                     "nickname": {
                         "description": "Ein kürzerer Name für dein Profil.",
@@ -185,7 +184,7 @@
                         "placeholder": "Gib deinen Spitznamen ein"
                     },
                     "phoneNumber": {
-                        "description": "Damit Organisatoren dich bei Bedarf erreichen können.",
+                        "description": "Damit das Orga-Team dich bei Bedarf erreichen kann.",
                         "label": "Telefonnummer",
                         "placeholder": "+49 123 456789"
                     },
@@ -202,14 +201,15 @@
                         "label": "Profilbild",
                         "remove": "Entfernen",
                         "removeSuccess": "Profilbild entfernt.",
+                        "unreadable": "Dieses Bild lässt sich nicht öffnen. Nimm ein PNG, JPEG oder WebP.",
                         "upload": "Bild hochladen",
                         "uploadSuccess": "Profilbild aktualisiert.",
                         "uploading": "Wird hochgeladen..."
                     }
                 },
-                "subtitle": "Aktualisiere deine Profilangaben.",
+                "subtitle": "Dein Bild und dein Name, wie andere sie sehen, und wie man dich erreicht.",
                 "success": "Profil aktualisiert.",
-                "title": "Profil aktualisieren"
+                "title": "Dein Profil"
             }
         },
         "sessions": {
@@ -218,8 +218,8 @@
                 "revoking": "Wird abgemeldet…"
             },
             "confirm": {
-                "text": "{device} wird abgemeldet und braucht das Passwort, um wieder hereinzukommen.",
-                "title": "Dieses Gerät abmelden?"
+                "text": "Danach braucht es das Passwort, um wieder hereinzukommen.",
+                "title": "„{device}“ abmelden?"
             },
             "empty": "Keine angemeldeten Geräte vorhanden.",
             "fields": {
@@ -230,6 +230,7 @@
                 "signedIn": "Angemeldet am {time}",
                 "unknownDevice": "Unbekanntes Gerät"
             },
+            "loadError": "Die Liste deiner Geräte konnte nicht geladen werden.",
             "messages": {
                 "revoked": "Das Gerät wurde abgemeldet."
             },
@@ -240,13 +241,13 @@
         "timeFormat": {
             "description": "Lege fest, wie Uhrzeiten in der App angezeigt werden.",
             "error": "Zeitformat konnte nicht gespeichert werden. Bitte erneut versuchen.",
-            "h12": "12-Stunden",
-            "h24": "24-Stunden",
+            "h12": "12 Std.",
+            "h24": "24 Std.",
             "label": "Anzeigeformat",
             "locale": "Automatisch",
             "preview": "Beispiel: {time}",
             "title": "Zeitformat"
         },
-        "title": "Benutzereinstellungen"
+        "title": "Konto"
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { type DateValue, parseDate } from '@internationalized/date'
 import { Clock } from '@lucide/vue'
@@ -47,7 +47,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ saved: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { post, patch } = useAuthenticatedClient()
 
 const MAX_HOURS = 24
@@ -57,6 +57,15 @@ const date = ref('')
 const hours = ref('')
 const note = ref('')
 const saving = ref(false)
+/** Save was pressed with something missing: from then on it is said at the field. */
+const attempted = ref(false)
+const fields = ref<HTMLElement | null>(null)
+
+/** "1.5", or "1,5" where that is how it is written. */
+const decimal = (value: number) =>
+  new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2, useGrouping: false }).format(
+    value,
+  )
 
 // The picker works in DateValues; the payload keeps the ISO string.
 const dateValue = computed({
@@ -78,8 +87,9 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   memberId.value = lockedUser.value ?? ''
   date.value = props.entry?.date ?? todayIso()
-  hours.value = props.entry ? String(props.entry.minutes / 60) : ''
+  hours.value = props.entry ? decimal(props.entry.minutes / 60) : ''
   note.value = props.entry?.description ?? ''
+  attempted.value = false
 })
 
 /** Accept "1,5" as well as "1.5" — German keyboards type the comma. */
@@ -88,18 +98,26 @@ const minutes = computed(() => {
   return Number.isFinite(value) ? Math.round(value * 60) : NaN
 })
 
-const valid = computed(
-  () =>
-    !!memberId.value &&
-    !!date.value &&
-    minutes.value > 0 &&
-    minutes.value <= MAX_HOURS * 60 &&
-    note.value.trim().length > 0,
+const problems = computed(() => ({
+  member: memberId.value ? null : t('duties.hours.form.memberRequired'),
+  date: date.value ? null : t('duties.events.fields.dateRequired'),
+  hours:
+    minutes.value > 0 && minutes.value <= MAX_HOURS * 60
+      ? null
+      : t('duties.hours.form.hoursInvalid', { max: MAX_HOURS }),
+  note: note.value.trim() ? null : t('duties.hours.form.noteRequired'),
+}))
+/** What each field says, once saving was tried. */
+const errors = computed(() =>
+  attempted.value ? problems.value : { member: null, date: null, hours: null, note: null },
 )
 
 async function save() {
-  if (!valid.value) {
-    toast.error(t('duties.hours.form.invalid'))
+  if (saving.value) return
+  attempted.value = true
+  if (Object.values(problems.value).some(Boolean)) {
+    await nextTick()
+    fields.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
     return
   }
   saving.value = true
@@ -138,60 +156,96 @@ async function save() {
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
 
-      <ResponsiveDialogBody class="space-y-4 pb-2">
-        <div v-if="!lockedUser" class="space-y-2">
-          <Label for="work-log-member">{{ t('duties.hours.form.member') }}</Label>
-          <Select v-model="memberId">
-            <SelectTrigger id="work-log-member" class="w-full" data-testid="work-log-member">
-              <SelectValue :placeholder="t('duties.hours.form.memberPlaceholder')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem v-for="m in members" :key="m.user_id" :value="m.user_id">
-                {{ m.name ?? m.email }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+      <ResponsiveDialogBody class="pb-2">
+        <div ref="fields" class="space-y-4">
+          <div v-if="!lockedUser" class="space-y-2">
+            <Label for="work-log-member">{{ t('duties.hours.form.member') }}</Label>
+            <Select v-model="memberId">
+              <SelectTrigger
+                id="work-log-member"
+                class="w-full"
+                :aria-invalid="!!errors.member || undefined"
+                :aria-describedby="errors.member ? 'work-log-member-error' : undefined"
+                data-testid="work-log-member"
+              >
+                <SelectValue :placeholder="t('duties.hours.form.memberPlaceholder')" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="m in members" :key="m.user_id" :value="m.user_id">
+                  {{ m.name ?? m.email }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p v-if="errors.member" id="work-log-member-error" class="text-sm text-destructive">
+              {{ errors.member }}
+            </p>
+          </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-2">
-            <Label id="work-log-date-label">{{ t('duties.hours.form.date') }}</Label>
-            <div role="group" aria-labelledby="work-log-date-label" data-testid="work-log-date">
-              <DatePicker v-model="dateValue" />
+          <div class="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+            <div class="space-y-2" data-testid="work-log-date">
+              <Label for="work-log-date">{{ t('duties.hours.form.date') }}</Label>
+              <DatePicker
+                id="work-log-date"
+                v-model="dateValue"
+                :aria-invalid="!!errors.date || undefined"
+                :aria-describedby="errors.date ? 'work-log-date-error' : undefined"
+              />
+              <p v-if="errors.date" id="work-log-date-error" class="text-sm text-destructive">
+                {{ errors.date }}
+              </p>
+            </div>
+            <div class="space-y-2">
+              <Label for="work-log-hours">{{ t('duties.hours.form.hours') }}</Label>
+              <Input
+                id="work-log-hours"
+                v-model="hours"
+                inputmode="decimal"
+                :placeholder="decimal(1.5)"
+                :aria-invalid="!!errors.hours || undefined"
+                :aria-describedby="
+                  errors.hours ? 'work-log-hours-error work-log-hours-hint' : 'work-log-hours-hint'
+                "
+                data-testid="work-log-hours"
+              />
+              <p v-if="errors.hours" id="work-log-hours-error" class="text-sm text-destructive">
+                {{ errors.hours }}
+              </p>
             </div>
           </div>
-          <div class="space-y-2">
-            <Label for="work-log-hours">{{ t('duties.hours.form.hours') }}</Label>
-            <Input
-              id="work-log-hours"
-              v-model="hours"
-              inputmode="decimal"
-              placeholder="1.5"
-              data-testid="work-log-hours"
-            />
-          </div>
-        </div>
-        <p class="-mt-2 text-xs text-muted-foreground">{{ t('duties.hours.form.hoursHint') }}</p>
+          <p id="work-log-hours-hint" class="-mt-2 text-xs text-muted-foreground">
+            {{ t('duties.hours.form.hoursHint') }}
+          </p>
 
-        <div class="space-y-2">
-          <Label for="work-log-note">{{ t('duties.hours.form.note') }}</Label>
-          <Textarea
-            id="work-log-note"
-            v-model="note"
-            :placeholder="t('duties.hours.form.notePlaceholder')"
-            maxlength="500"
-            rows="2"
-            data-testid="work-log-note"
-          />
+          <div class="space-y-2">
+            <Label for="work-log-note">{{ t('duties.hours.form.note') }}</Label>
+            <Textarea
+              id="work-log-note"
+              v-model="note"
+              :placeholder="t('duties.hours.form.notePlaceholder')"
+              maxlength="500"
+              rows="2"
+              :aria-invalid="!!errors.note || undefined"
+              :aria-describedby="errors.note ? 'work-log-note-error' : undefined"
+              data-testid="work-log-note"
+            />
+            <p v-if="errors.note" id="work-log-note-error" class="text-sm text-destructive">
+              {{ errors.note }}
+            </p>
+          </div>
         </div>
       </ResponsiveDialogBody>
 
-      <ResponsiveDialogFooter class="sm:justify-start">
+      <ResponsiveDialogFooter>
         <Button variant="outline" @click="open = false">
-          {{ t('common.dialog.confirm.cancelText') }}
+          {{ t('common.actions.cancel') }}
         </Button>
-        <Button :disabled="saving" data-testid="btn-save-work-log" @click="save">
-          {{ t('duties.hours.form.save') }}
+        <Button
+          class="aria-disabled:opacity-50"
+          :aria-disabled="saving || undefined"
+          data-testid="btn-save-work-log"
+          @click="save"
+        >
+          {{ saving ? t('common.states.saving') : t('common.actions.save') }}
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialogContent>

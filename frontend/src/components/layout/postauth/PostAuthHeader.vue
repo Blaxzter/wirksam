@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, useTemplateRef } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { useResizeObserver, useWindowScroll } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { useBreadcrumbStore } from '@/stores/breadcrumb'
 
@@ -114,9 +114,11 @@ const scrolled = computed(() => scrollY.value > 0)
             <BreadcrumbItem>
               <BreadcrumbLink
                 v-if="item.to && index < breadcrumbStore.breadcrumbs.length - 1"
-                @click="$router.push(item.to)"
+                as-child
               >
-                {{ resolveBreadcrumbTitle(item.title, item.titleKey) }}
+                <RouterLink :to="item.to">
+                  {{ resolveBreadcrumbTitle(item.title, item.titleKey) }}
+                </RouterLink>
               </BreadcrumbLink>
               <BreadcrumbPage v-else>
                 {{ resolveBreadcrumbTitle(item.title, item.titleKey) }}

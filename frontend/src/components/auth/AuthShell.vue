@@ -26,7 +26,7 @@
  * the landing page switched off, `/` would only bounce back to sign-in, so the
  * link is not drawn at all.
  */
-import type { Component } from 'vue'
+import { type Component, ref } from 'vue'
 
 import { ArrowLeftIcon } from '@lucide/vue'
 
@@ -34,6 +34,8 @@ import { isSwitchOn, useAppConfig } from '@/composables/useAppConfig'
 
 import AuthHeroPane, { type AuthHeroVariant } from '@/components/auth/AuthHeroPane.vue'
 import AuthShellFooter from '@/components/auth/AuthShellFooter.vue'
+
+import { focusHeading } from '@/lib/utils'
 
 withDefaults(
   defineProps<{
@@ -70,6 +72,11 @@ defineSlots<{
 }>()
 
 const landingEnabled = isSwitchOn(useAppConfig().LANDING_ENABLED)
+
+const titleRef = ref<HTMLElement | null>(null)
+
+/** For a screen that swaps its content in place: say what came instead. */
+defineExpose({ focusTitle: () => focusHeading(titleRef.value) })
 </script>
 
 <template>
@@ -113,6 +120,7 @@ const landingEnabled = isSwitchOn(useAppConfig().LANDING_ENABLED)
             </span>
 
             <h1
+              ref="titleRef"
               data-testid="page-heading"
               class="text-2xl font-bold tracking-tight text-balance sm:text-3xl"
             >

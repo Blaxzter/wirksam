@@ -24,7 +24,7 @@ test.describe('a11y – member routes', () => {
     // The greeting renders before the cards; scanning then would scan the
     // skeleton. The next-shift card (or its empty state) only comes with the
     // rest of the cards.
-    await expect(member.getByTestId('dashboard-next-shift')).toBeVisible()
+    await expect(member.getByTestId(/^dashboard-(next-shift|empty-plan)$/)).toBeVisible()
     await expectNoA11yViolations(member, { label: 'member dashboard (/app/home)' })
   })
 

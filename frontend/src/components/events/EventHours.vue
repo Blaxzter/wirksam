@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { AlertTriangle, Clock, Download, Plus } from '@lucide/vue'
+import { AlertTriangle, ChevronRight, Clock, Download, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
@@ -40,6 +40,7 @@ import type {
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 import { formatHours } from '@/lib/format'
+import { rememberPlace } from '@/lib/keep-focus'
 
 const props = defineProps<{
   eventId: string
@@ -70,6 +71,7 @@ const untimedCount = computed(() => props.hours.reduce((n, h) => n + h.untimed_s
 const exporting = ref(false)
 
 async function exportCsv() {
+  if (exporting.value) return
   exporting.value = true
   try {
     const response = await get<{ data: string }>({ url: `/events/${props.eventId}/hours/export` })
@@ -139,10 +141,17 @@ function editEntry(entry: WorkLogRead) {
 }
 
 async function deleteEntry(entry: WorkLogRead) {
-  if (!(await confirmDestructive(t('duties.hours.detail.deleteConfirm')))) return
+  const keepFocus = rememberPlace(document.activeElement)
+  const confirmed = await confirmDestructive({
+    title: t('duties.hours.detail.deleteTitle'),
+    text: t('duties.hours.detail.deleteConfirm'),
+    confirmText: t('duties.hours.detail.delete'),
+  })
+  if (!confirmed) return
   try {
     await del({ url: `/events/${props.eventId}/work-logs/${entry.id}` })
     toast.success(t('duties.hours.detail.deleted'))
+    keepFocus()
     await afterChange()
   } catch (error) {
     toastApiError(error)
@@ -161,26 +170,27 @@ async function afterChange() {
   <Card data-testid="section-event-hours">
     <CardHeader>
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="space-y-1">
-          <CardTitle class="flex items-center gap-2">
+        <div class="min-w-0 flex-1 space-y-1">
+          <CardTitle as="h2" class="flex items-center gap-2">
             <Clock class="h-5 w-5 shrink-0" />
             {{ t('duties.hours.event.title') }}
           </CardTitle>
           <CardDescription>{{ t('duties.hours.event.subtitle') }}</CardDescription>
         </div>
-        <div class="flex shrink-0 gap-2">
+        <div class="flex gap-2 max-sm:w-full max-sm:flex-wrap max-sm:*:flex-1">
           <Button
             variant="outline"
             size="sm"
+            class="aria-disabled:opacity-50"
             data-testid="btn-export-hours"
-            :disabled="exporting"
+            :aria-disabled="exporting || undefined"
             @click="exportCsv"
           >
-            <Download class="mr-1.5 h-4 w-4" />
+            <Download />
             {{ t('duties.hours.event.export') }}
           </Button>
           <Button size="sm" data-testid="btn-add-hours" @click="addEntry()">
-            <Plus class="mr-1.5 h-4 w-4" />
+            <Plus />
             {{ t('duties.hours.event.add') }}
           </Button>
         </div>
@@ -196,7 +206,9 @@ async function afterChange() {
         <TableHeader>
           <TableRow>
             <TableHead>{{ t('duties.hours.event.volunteer') }}</TableHead>
-            <TableHead class="text-right">{{ t('duties.hours.event.shifts') }}</TableHead>
+            <TableHead class="text-right max-[379px]:hidden">{{
+              t('duties.hours.event.shifts')
+            }}</TableHead>
             <TableHead class="hidden text-right sm:table-cell">
               {{ t('duties.hours.event.shiftHours') }}
             </TableHead>
@@ -204,6 +216,9 @@ async function afterChange() {
               {{ t('duties.hours.event.manual') }}
             </TableHead>
             <TableHead class="text-right">{{ t('duties.hours.event.total') }}</TableHead>
+            <TableHead class="w-10 px-0">
+              <span class="sr-only">{{ t('common.selection.actions') }}</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -212,12 +227,9 @@ async function afterChange() {
             :key="rowKey(row)"
             class="cursor-pointer"
             data-testid="event-hours-row"
-            tabindex="0"
-            :aria-label="t('duties.hours.event.openDetails', { name: displayName(row) })"
             @click="openDetail(row)"
-            @keydown.enter="openDetail(row)"
           >
-            <TableCell>
+            <TableCell class="whitespace-normal">
               <p class="flex flex-wrap items-center gap-2">
                 <span class="font-medium">{{ displayName(row) }}</span>
                 <!-- Never a member, so "former member" would be wrong for them. -->
@@ -227,7 +239,9 @@ async function afterChange() {
                 {{ t('duties.hours.event.formerMember') }}
               </p>
             </TableCell>
-            <TableCell class="text-right tabular-nums">{{ row.shift_count }}</TableCell>
+            <TableCell class="text-right tabular-nums max-[379px]:hidden">{{
+              row.shift_count
+            }}</TableCell>
             <TableCell class="hidden text-right tabular-nums sm:table-cell">
               {{ hoursLabel(row.shift_minutes) }}
             </TableCell>
@@ -236,6 +250,19 @@ async function afterChange() {
             </TableCell>
             <TableCell class="text-right font-semibold tabular-nums">
               {{ hoursLabel(row.total_minutes) }}
+            </TableCell>
+            <!-- The row is only a bigger target for the mouse; this is the control. -->
+            <TableCell class="px-0 py-1 text-right">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="text-muted-foreground"
+                :aria-label="t('duties.hours.event.openDetails', { name: displayName(row) })"
+                data-testid="event-hours-open"
+                @click.stop="openDetail(row)"
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
             </TableCell>
           </TableRow>
         </TableBody>
@@ -272,9 +299,9 @@ async function afterChange() {
         <HoursBreakdown v-else :detail="detail" can-edit @edit="editEntry" @delete="deleteEntry" />
       </ResponsiveDialogBody>
 
-      <ResponsiveDialogFooter v-if="detail?.summary.role" class="sm:justify-start">
-        <Button size="sm" @click="addEntry(detail.summary.user_id)">
-          <Plus class="mr-1.5 h-4 w-4" />
+      <ResponsiveDialogFooter v-if="detail?.summary.role">
+        <Button @click="addEntry(detail.summary.user_id)">
+          <Plus />
           {{ t('duties.hours.event.add') }}
         </Button>
       </ResponsiveDialogFooter>

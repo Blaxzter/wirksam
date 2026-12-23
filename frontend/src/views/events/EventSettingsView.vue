@@ -1,20 +1,31 @@
 <script setup lang="ts">
-import { type Ref, computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  type Component,
+  type Ref,
+  computed,
+  nextTick,
+  onMounted,
+  reactive,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
 import { Info, Map as MapIcon, MapPin, Pencil, Ticket, Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 import Button from '@/components/ui/button/Button.vue'
 
 import EventAppearanceSettings from '@/components/events/EventAppearanceSettings.vue'
-import EventHelpCallSettings from '@/components/events/EventHelpCallSettings.vue'
 import EventDetailsSummary from '@/components/events/EventDetailsSummary.vue'
 import EventEditForm from '@/components/events/EventEditForm.vue'
+import EventHelpCallSettings from '@/components/events/EventHelpCallSettings.vue'
 import EventHours from '@/components/events/EventHours.vue'
 import EventInvitations from '@/components/events/EventInvitations.vue'
 import EventJoinRequests from '@/components/events/EventJoinRequests.vue'
@@ -24,6 +35,7 @@ import EventVoucherSettings from '@/components/events/EventVoucherSettings.vue'
 import EventVouchers from '@/components/events/EventVouchers.vue'
 import StickyPageBar from '@/components/layout/StickyPageBar.vue'
 import EventLocations from '@/components/locations/EventLocations.vue'
+import LoadError from '@/components/utils/LoadError.vue'
 import ScrollRow from '@/components/utils/ScrollRow.vue'
 import VenueMapEditor from '@/components/venue-map/VenueMapEditor.vue'
 
@@ -36,7 +48,7 @@ import type {
   TaskRead,
   VolunteerHours,
 } from '@/client/types.gen'
-import { toastApiError } from '@/lib/api-errors'
+import { type NormalizedApiError, normalizeApiError } from '@/lib/api-errors'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -91,6 +103,11 @@ const invitations = ref<EventInvitationRead[]>([])
 const joinRequests = ref<EventJoinRequestRead[]>([])
 const hours = ref<VolunteerHours[]>([])
 const loading = ref(false)
+const loadError = ref<NormalizedApiError | null>(null)
+/** No such event, as far as this person may know; 422 is an address that is no id at all. */
+const missing = computed(
+  () => !targetEventId.value || [404, 422].includes(loadError.value?.status ?? 0),
+)
 
 const canManage = computed(() =>
   targetEventId.value ? authStore.canManageEvent(targetEventId.value) : false,
@@ -129,18 +146,51 @@ const shownTab = computed<Tab>(() => {
   return activeTab.value
 })
 
+const tabs = computed(() => {
+  const list: { key: Tab; label: string; icon: Component }[] = [
+    {
+      key: 'details',
+      label: t('duties.events.detail.nav.details'),
+      icon: canManage.value ? Pencil : Info,
+    },
+  ]
+  if (isMember.value)
+    list.push({ key: 'people', label: t('duties.events.detail.nav.people'), icon: Users })
+  if (!canManage.value) return list
+  if (usesVouchers.value)
+    list.push({ key: 'vouchers', label: t('vouchers.eventSettings.tab'), icon: Ticket })
+  list.push(
+    { key: 'locations', label: t('locations.settings.tab'), icon: MapPin },
+    { key: 'map', label: t('mapEditor.settings.tab'), icon: MapIcon },
+  )
+  return list
+})
+
+/** Tabs shown since the event was opened. */
+const opened = reactive(new Set<Tab>())
+
 // On a phone the tab row scrolls sideways: keep the chosen tab in view, so a
-// `?tab=map` link does not open with its tab cut off at the edge.
+// `?tab=map` link does not open with its tab cut off at the edge. Again when a
+// tab or the count beside "People" arrives and pushes the others along.
 const tabRow = useTemplateRef<InstanceType<typeof ScrollRow>>('tabRow')
 watch(
-  shownTab,
-  async (tab) => {
+  [shownTab, () => tabs.value.length, () => joinRequests.value.length > 0],
+  async ([tab]) => {
+    opened.add(tab)
     await nextTick()
     tabRow.value?.scroller
       ?.querySelector<HTMLElement>(`[data-testid="tab-${tab}"]`)
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
   },
   { immediate: true },
+)
+
+// One question for all of them, however many hold something unsaved.
+const editForm = useTemplateRef<InstanceType<typeof EventEditForm>>('editForm')
+const helpCalls = useTemplateRef<InstanceType<typeof EventHelpCallSettings>>('helpCalls')
+const voucherRules = useTemplateRef<InstanceType<typeof EventVoucherSettings>>('voucherRules')
+useUnsavedChanges(
+  () => !!(editForm.value?.dirty || helpCalls.value?.dirty || voucherRules.value?.dirty),
 )
 
 /**
@@ -205,24 +255,41 @@ async function handleLeft() {
   router.push({ name: 'select-event', query: { mode: 'switch' } })
 }
 
+function fetchTasks(id: string) {
+  return get<{ data: TaskListResponse }>({
+    url: '/tasks/',
+    query: { limit: 200, event_id: id, all_events: true },
+  })
+}
+
+/** Everything moved to other days: the tasks' dates mark the calendars. */
+async function loadTasks() {
+  const id = targetEventId.value
+  if (!id) return
+  try {
+    const res = await fetchTasks(id)
+    if (id === targetEventId.value) tasks.value = res.data.items
+  } catch {
+    // The marks in the calendar stay on the old days until the next load.
+  }
+}
+
 async function loadEvent() {
   const id = targetEventId.value
   if (!id) return
   loading.value = true
+  loadError.value = null
   try {
     const [eventRes, tasksRes] = await Promise.all([
       get<{ data: EventRead }>({ url: `/events/${id}` }),
-      get<{ data: TaskListResponse }>({
-        url: '/tasks/',
-        query: { limit: 200, event_id: id, all_events: true },
-      }),
+      fetchTasks(id),
     ])
     if (id !== targetEventId.value) return
     event.value = eventRes.data
     tasks.value = tasksRes.data.items
     if (isMember.value) await loadPeople()
   } catch (error) {
-    if (id === targetEventId.value) toastApiError(error)
+    if (id === targetEventId.value) loadError.value = normalizeApiError(error)
   } finally {
     if (id === targetEventId.value) loading.value = false
   }
@@ -232,6 +299,12 @@ function handleUpdated(updated: EventRead) {
   event.value = updated
 }
 
+/** Name, dates or status changed: the menu shows them too. */
+function handleSaved(updated: EventRead) {
+  handleUpdated(updated)
+  void authStore.refreshSelectedEvent(updated.id)
+}
+
 watch(targetEventId, () => {
   event.value = null
   members.value = []
@@ -239,6 +312,8 @@ watch(targetEventId, () => {
   joinRequests.value = []
   hours.value = []
   tasks.value = []
+  opened.clear()
+  opened.add(shownTab.value)
   loadEvent()
 })
 
@@ -267,115 +342,98 @@ onMounted(loadEvent)
          scrollbar. That rule is already the line under a pinned bar, so the
          bar's own hairline stays off. -->
     <StickyPageBar class="mt-0 py-0 data-stuck:shadow-none">
-      <ScrollRow
-        ref="tabRow"
-        content-class="items-center gap-2 shadow-[inset_0_-1px_0_var(--border)]"
-      >
-        <Button
-          variant="ghost"
-          :class="[
-            'shrink-0 rounded-none border-b-2',
-            shownTab === 'details' ? 'border-primary text-primary' : 'border-transparent',
-          ]"
-          data-testid="tab-details"
-          @click="setTab('details')"
+      <nav :aria-label="t('duties.events.detail.nav.label')">
+        <ScrollRow
+          ref="tabRow"
+          content-class="items-center gap-2 shadow-[inset_0_-1px_0_var(--border)]"
         >
-          <component :is="canManage ? Pencil : Info" class="mr-2 h-4 w-4" />
-          {{ t('duties.events.detail.nav.details') }}
-        </Button>
-        <Button
-          v-if="isMember"
-          variant="ghost"
-          :class="[
-            'shrink-0 rounded-none border-b-2',
-            shownTab === 'people' ? 'border-primary text-primary' : 'border-transparent',
-          ]"
-          data-testid="tab-people"
-          @click="setTab('people')"
-        >
-          <Users class="mr-2 h-4 w-4" />
-          {{ t('duties.events.detail.nav.people') }}
-          <span
-            v-if="joinRequests.length > 0"
-            class="ml-2 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground"
-            data-testid="people-tab-badge"
-          >
-            {{ joinRequests.length }}
-          </span>
-        </Button>
-        <template v-if="canManage">
           <Button
-            v-if="usesVouchers"
+            v-for="tab in tabs"
+            :key="tab.key"
             variant="ghost"
             :class="[
               'shrink-0 rounded-none border-b-2',
-              shownTab === 'vouchers' ? 'border-primary text-primary' : 'border-transparent',
+              shownTab === tab.key ? 'border-primary text-primary' : 'border-transparent',
             ]"
-            data-testid="tab-vouchers"
-            @click="setTab('vouchers')"
+            :aria-current="shownTab === tab.key ? 'page' : undefined"
+            :data-testid="`tab-${tab.key}`"
+            @click="setTab(tab.key)"
           >
-            <Ticket class="mr-2 h-4 w-4" />
-            {{ t('vouchers.eventSettings.tab') }}
+            <component :is="tab.icon" />
+            {{ tab.label }}
+            <span
+              v-if="tab.key === 'people' && joinRequests.length > 0"
+              class="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground"
+              data-testid="people-tab-badge"
+            >
+              {{ joinRequests.length }}
+            </span>
           </Button>
-          <Button
-            variant="ghost"
-            :class="[
-              'shrink-0 rounded-none border-b-2',
-              shownTab === 'locations' ? 'border-primary text-primary' : 'border-transparent',
-            ]"
-            data-testid="tab-locations"
-            @click="setTab('locations')"
-          >
-            <MapPin class="mr-2 h-4 w-4" />
-            {{ t('locations.settings.tab') }}
-          </Button>
-          <Button
-            variant="ghost"
-            :class="[
-              'shrink-0 rounded-none border-b-2',
-              shownTab === 'map' ? 'border-primary text-primary' : 'border-transparent',
-            ]"
-            data-testid="tab-map"
-            @click="setTab('map')"
-          >
-            <MapIcon class="mr-2 h-4 w-4" />
-            {{ t('mapEditor.settings.tab') }}
-          </Button>
-        </template>
-      </ScrollRow>
+        </ScrollRow>
+      </nav>
     </StickyPageBar>
 
     <div v-if="loading" class="py-12 text-center text-muted-foreground">
       {{ t('common.states.loading') }}
     </div>
 
-    <VenueMapEditor
-      v-else-if="event && targetEventId && shownTab === 'map'"
-      :event-id="targetEventId"
-      :sandbox="!!event.is_sandbox"
-    />
+    <div
+      v-else-if="missing"
+      class="space-y-4 py-12 text-center"
+      data-testid="event-settings-missing"
+    >
+      <div class="space-y-1">
+        <h2 class="text-lg font-semibold">{{ t('duties.events.detail.notFound.title') }}</h2>
+        <p class="text-sm text-muted-foreground">{{ t('duties.events.detail.notFound.hint') }}</p>
+      </div>
+      <Button as-child variant="outline">
+        <RouterLink v-if="authStore.isManager" :to="{ name: 'my-events' }">
+          {{ t('admin.events.title') }}
+        </RouterLink>
+        <RouterLink v-else :to="{ name: 'select-event', query: { mode: 'switch' } }">
+          {{ t('duties.events.detail.notFound.action') }}
+        </RouterLink>
+      </Button>
+    </div>
 
-    <div v-else-if="event && targetEventId" class="max-w-4xl">
-      <div v-if="shownTab === 'details'" class="space-y-6">
+    <LoadError v-else-if="loadError" :message="loadError.message" @retry="loadEvent" />
+
+    <template v-else-if="event && targetEventId">
+      <VenueMapEditor
+        v-if="shownTab === 'map'"
+        :event-id="targetEventId"
+        :sandbox="!!event.is_sandbox"
+      />
+
+      <!-- Details and the voucher rules hold something typed but not saved yet:
+           once opened they stay, only hidden, so a look at another tab keeps it. -->
+      <div v-if="opened.has('details')" v-show="shownTab === 'details'" class="max-w-4xl space-y-6">
         <template v-if="canManage">
           <EventEditForm
+            ref="editForm"
             :event="event"
             :event-id="targetEventId"
             :tasks="tasks"
-            @updated="handleUpdated"
-            @cancel="router.back()"
+            @updated="handleSaved"
+            @moved="loadTasks"
           />
           <EventAppearanceSettings :event="event" @updated="handleUpdated" />
-          <EventHelpCallSettings :event="event" @updated="handleUpdated" />
+          <EventHelpCallSettings ref="helpCalls" :event="event" @updated="handleUpdated" />
         </template>
         <EventDetailsSummary v-else :event="event" />
       </div>
-      <div v-else-if="shownTab === 'people'" class="space-y-6">
+      <div v-if="shownTab === 'people'" class="max-w-4xl space-y-6">
         <EventJoinRequests
           v-if="canManage"
           :event-id="targetEventId"
           :requests="joinRequests"
           @updated="handleJoinRequestsUpdated"
+        />
+        <EventInvitations
+          v-if="canManage"
+          :event-id="targetEventId"
+          :invitations="invitations"
+          @updated="loadInvitations"
         />
         <EventMembers
           :event-id="targetEventId"
@@ -393,18 +451,25 @@ onMounted(loadEvent)
           :members="members"
           @updated="loadHours"
         />
-        <EventInvitations
-          v-if="canManage"
+      </div>
+      <div
+        v-if="opened.has('vouchers')"
+        v-show="shownTab === 'vouchers'"
+        class="max-w-4xl space-y-6"
+      >
+        <EventVoucherSettings
+          ref="voucherRules"
+          :event="event"
+          :tasks="tasks"
+          @updated="handleUpdated"
+        />
+        <EventVouchers
+          v-if="shownTab === 'vouchers'"
           :event-id="targetEventId"
-          :invitations="invitations"
-          @updated="loadInvitations"
+          :members="members"
         />
       </div>
-      <div v-else-if="shownTab === 'vouchers'" class="space-y-6">
-        <EventVoucherSettings :event="event" :tasks="tasks" @updated="handleUpdated" />
-        <EventVouchers :event-id="targetEventId" :members="members" />
-      </div>
-      <EventLocations v-else-if="shownTab === 'locations'" :event-id="targetEventId" />
-    </div>
+      <EventLocations v-if="shownTab === 'locations'" class="max-w-4xl" :event-id="targetEventId" />
+    </template>
   </div>
 </template>

@@ -23,32 +23,30 @@ const { t } = useI18n()
 <template>
   <Card data-testid="event-details-summary">
     <CardHeader>
-      <CardTitle>{{ t('duties.events.detail.aboutTitle') }}</CardTitle>
+      <CardTitle as="h2">{{ t('duties.events.detail.aboutTitle') }}</CardTitle>
       <CardDescription>{{ t('duties.events.detail.aboutHint') }}</CardDescription>
     </CardHeader>
     <CardContent>
-      <dl class="space-y-4 text-sm">
-        <div v-if="event.description">
+      <dl class="grid grid-cols-2 gap-4 text-sm">
+        <div v-if="event.description" class="col-span-2">
           <dt class="font-medium">{{ t('duties.events.fields.description') }}</dt>
           <dd class="mt-1 text-muted-foreground">
             <MarkdownBody :source="event.description" data-testid="event-description" />
           </dd>
         </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <dt class="font-medium">{{ t('duties.events.fields.startDate') }}</dt>
-            <dd class="mt-1 text-muted-foreground">{{ formatDate(event.start_date) }}</dd>
-          </div>
-          <div>
-            <dt class="font-medium">{{ t('duties.events.fields.endDate') }}</dt>
-            <dd class="mt-1 text-muted-foreground">{{ formatDate(event.end_date) }}</dd>
-          </div>
+        <div>
+          <dt class="font-medium">{{ t('duties.events.fields.startDate') }}</dt>
+          <dd class="mt-1 text-muted-foreground">{{ formatDate(event.start_date) }}</dd>
         </div>
         <div>
+          <dt class="font-medium">{{ t('duties.events.fields.endDate') }}</dt>
+          <dd class="mt-1 text-muted-foreground">{{ formatDate(event.end_date) }}</dd>
+        </div>
+        <div class="col-span-2">
           <dt class="font-medium">{{ t('duties.events.timezone.label') }}</dt>
           <dd class="mt-1 text-muted-foreground">{{ timeZoneLabel(event.timezone) }}</dd>
         </div>
-        <div>
+        <div class="col-span-2">
           <dt class="font-medium">{{ t('duties.events.fields.visibility') }}</dt>
           <dd class="mt-1 text-muted-foreground">
             {{ t(`duties.events.visibility.${event.visibility ?? 'private'}.label`) }}:

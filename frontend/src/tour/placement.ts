@@ -39,7 +39,7 @@ const GAP = STAGE_PADDING + POPOVER_OFFSET
 const MARGIN = 8
 /** Below this a clamped stage stops reading as a highlight and starts reading as a glitch. */
 const MIN_STAGE = 56
-/** `.driver-popover.wirksam-tour { max-width: 23rem }` — see `index.css`. */
+/** The 23rem of `.driver-popover.wirksam-tour` in `index.css`. */
 const POPOVER_WIDTH = 368
 /**
  * The height to assume before there is a popover on screen to measure.

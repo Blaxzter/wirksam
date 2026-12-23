@@ -7,7 +7,7 @@
  * sees. It is read once, kept in memory, and taken out of the address bar
  * straight away, so it is not left in the history, in a bookmark or on a
  * screen someone else is looking at. Reloading the page therefore asks for the
- * link again, which is the point.
+ * link again, which is the point; it says so, and not that the link is dead.
  *
  * From here a guest takes their name off a shift, switches the reminder mail on
  * or off, or deletes their data. "Das war ich nicht" is offered only when the
@@ -18,7 +18,9 @@
  * Opened from a mail, the page also offers to confirm the address ("Ja, das
  * bin ich"). Every sign-up confirmed with it for the event then shows here,
  * with one balance of vouchers. The vouchers have a card per event with the
- * code to show at a stand, which comes through the same link.
+ * code to show at a stand, which comes through the same link. They come before
+ * the shifts only for somebody who opens the page with vouchers to use: until
+ * the first shift is over, people come to look up its time or to cancel it.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
@@ -97,6 +99,19 @@ const remindersOn = computed(() => upcoming.value.some((b) => b.reminder_on))
 /** What has not been redeemed yet, over every event: it expires with the data. */
 const unredeemed = computed(() =>
   (view.value?.vouchers ?? []).reduce((n, v) => n + v.account.summary.available, 0),
+)
+
+/**
+ * Which half comes first. Settled when the page opens: redeeming the last
+ * voucher must not move the card its code is open on.
+ */
+const halves = ref<readonly ('vouchers' | 'shifts')[]>(['shifts', 'vouchers'])
+watch(
+  () => store.manageState,
+  (state) => {
+    if (state !== 'ready') return
+    halves.value = unredeemed.value > 0 ? ['vouchers', 'shifts'] : ['shifts', 'vouchers']
+  },
 )
 
 /**
@@ -296,6 +311,15 @@ onBeforeUnmount(() => store.clear())
     />
 
     <GuestStateMessage
+      v-else-if="store.manageState === 'unopened'"
+      :icon="LinkIcon"
+      heading-tag="h1"
+      :title="t('guestSignup.manage.unopened.title')"
+      :text="t('guestSignup.manage.unopened.text')"
+      data-testid="guest-manage-unopened"
+    />
+
+    <GuestStateMessage
       v-else-if="store.manageState === 'erased'"
       ref="endState"
       :icon="CircleCheckIcon"
@@ -366,35 +390,39 @@ onBeforeUnmount(() => store.clear())
 
       <EventZoneHint :zone="view.event.timezone" />
 
-      <GuestVouchersCard
-        v-for="voucher in view.vouchers"
-        :key="voucher.event_id"
-        :voucher="voucher"
-        :source="sourceFor(voucher.event_id)"
-        :named="view.vouchers.length > 1"
-        @redeemed="store.reloadManage()"
-        @gone="linkGone"
-      />
-
-      <section class="space-y-3" aria-labelledby="guest-manage-shifts">
-        <h2 id="guest-manage-shifts" class="text-lg font-semibold">
-          {{ t('guestSignup.manage.bookings.title') }}
-        </h2>
-        <ul v-if="view.bookings.length > 0" class="space-y-3">
-          <GuestBookingCard
-            v-for="booking in view.bookings"
-            :key="booking.booking_id"
-            :booking="booking"
-            :event-name="view.event.name"
-            :holder-name="view.name"
-            :cancelling="cancellingId === booking.booking_id"
-            @cancel="cancel"
+      <template v-for="half in halves" :key="half">
+        <template v-if="half === 'vouchers'">
+          <GuestVouchersCard
+            v-for="voucher in view.vouchers"
+            :key="voucher.event_id"
+            :voucher="voucher"
+            :source="sourceFor(voucher.event_id)"
+            :named="view.vouchers.length > 1"
+            @redeemed="store.reloadManage()"
+            @gone="linkGone"
           />
-        </ul>
-        <p v-else class="text-sm text-muted-foreground" data-testid="guest-manage-empty">
-          {{ t('guestSignup.manage.bookings.empty') }}
-        </p>
-      </section>
+        </template>
+
+        <section v-else class="space-y-3" aria-labelledby="guest-manage-shifts">
+          <h2 id="guest-manage-shifts" class="text-lg font-semibold">
+            {{ t('guestSignup.manage.bookings.title') }}
+          </h2>
+          <ul v-if="view.bookings.length > 0" class="space-y-3">
+            <GuestBookingCard
+              v-for="booking in view.bookings"
+              :key="booking.booking_id"
+              :booking="booking"
+              :event-name="view.event.name"
+              :holder-name="view.name"
+              :cancelling="cancellingId === booking.booking_id"
+              @cancel="cancel"
+            />
+          </ul>
+          <p v-else class="text-sm text-muted-foreground" data-testid="guest-manage-empty">
+            {{ t('guestSignup.manage.bookings.empty') }}
+          </p>
+        </section>
+      </template>
 
       <section
         v-if="view.can_set_reminders && upcoming.length > 0"

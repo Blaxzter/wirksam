@@ -75,11 +75,13 @@ test.describe('Guest – managing a sign-up', () => {
     expect(state).not.toContain(signup.guest_token)
   })
 
-  test('a link that does not work says so, also after a reload', async ({ page }) => {
+  test('a link that does not work says so, and a reload asks for the link again', async ({
+    page,
+  }) => {
     await page.goto('/guest-signup#not-a-real-token')
     await expect(page.getByTestId('guest-manage-not-found')).toBeVisible()
     await page.reload()
-    await expect(page.getByTestId('guest-manage-not-found')).toBeVisible()
+    await expect(page.getByTestId('guest-manage-unopened')).toBeVisible()
   })
 
   test('takes the guest off a shift once they confirm', async ({ page, adminUser }) => {

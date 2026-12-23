@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { Check, ChevronsLeftRight, ChevronsRightLeft, Trash2, Users, X } from '@lucide/vue'
+import {
+  Check,
+  ChevronsLeftRight,
+  ChevronsRightLeft,
+  EllipsisVertical,
+  RotateCcw,
+  Trash2,
+  Users,
+} from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
@@ -9,11 +18,20 @@ import { useAuthStore } from '@/stores/auth'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { useDialog } from '@/composables/useDialog'
+import { useMenuAction } from '@/composables/useMenuAction'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import Label from '@/components/ui/label/Label.vue'
+import { RESPONSIVE_DIALOG_MOBILE_QUERY } from '@/components/ui/responsive-dialog'
 import Switch from '@/components/ui/switch/Switch.vue'
 
 import MyAvailabilityCard from '@/components/events/MyAvailabilityCard.vue'
@@ -32,14 +50,20 @@ import {
   hydrateAvailability,
   payloadToSource,
 } from '@/lib/availability-grid'
+import { focusIsLost } from '@/lib/focus'
+import { formatDate } from '@/lib/format'
 import { type StaffingHour, needsByColumn } from '@/lib/staffing'
+import { focusHeading } from '@/lib/utils'
 
 type AvailabilityType = 'fully_available' | 'specific_dates' | 'time_range'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const authStore = useAuthStore()
 const { get, post, delete: del } = useAuthenticatedClient()
 const { confirmDestructive } = useDialog()
+const isPhone = useMediaQuery(RESPONSIVE_DIALOG_MOBILE_QUERY)
+const menu = useMenuAction()
+const heading = useTemplateRef<HTMLElement>('heading')
 
 const eventId = computed(() => authStore.selectedEventId ?? null)
 const canManage = computed(() => (eventId.value ? authStore.canManageEvent(eventId.value) : false))
@@ -83,10 +107,8 @@ const hours = computed(() => gridHours(dayWindow.value, showFullDay.value))
 
 const subtitle = computed(() => {
   if (!event.value) return t('duties.availability.subtitle')
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }
-  const start = new Date(event.value.start_date).toLocaleDateString(locale.value, opts)
-  const end = new Date(event.value.end_date).toLocaleDateString(locale.value, opts)
-  return `${event.value.name} · ${start} – ${end}`
+  const { name, start_date, end_date } = event.value
+  return `${name} · ${formatDate(start_date)} – ${formatDate(end_date)}`
 })
 
 // === Hydrate local state from server ===
@@ -119,11 +141,13 @@ function buildPayload() {
 }
 
 // === Dirty tracking (compare what would be saved to what was last loaded) ===
+/** Empty until the saved availability is in: before that nothing can be unsaved. */
 const baselineKey = ref<string>('')
 function snapshotKey(): string {
   return JSON.stringify({ ...buildPayload(), open: openForAssignment.value })
 }
-const isDirty = computed(() => snapshotKey() !== baselineKey.value)
+const isDirty = computed(() => baselineKey.value !== '' && snapshotKey() !== baselineKey.value)
+useUnsavedChanges(() => isDirty.value)
 
 /** Hours with open places next to who has time (organisers' heatmap row). */
 const staffingNeeds = ref<StaffingHour[]>([])
@@ -144,6 +168,7 @@ async function loadData() {
   // Until the saved availability is in, the editor takes no input: hydrating
   // would overwrite a mode picked in the meantime and leave nothing to save.
   loading.value = true
+  baselineKey.value = ''
   try {
     try {
       const res = await get<{ data: UserAvailabilityRead }>({
@@ -190,14 +215,27 @@ async function saveChanges() {
     myAvailability.value = res.data
     hydrateFromServer(res.data)
     baselineKey.value = snapshotKey()
-    toast.success(t('duties.availability.update'))
+    toast.success(t('duties.availability.saved'))
+    // With nothing left to save the button is disabled, which drops its focus.
+    await nextTick()
+    if (focusIsLost() || document.activeElement?.matches(':disabled')) focusHeading(heading.value)
     if (canManage.value) await loadData()
   } catch (error) {
     toastApiError(error)
   }
 }
 
-async function clearAll() {
+/** There is something to clear in the mode on screen. */
+const canClear = computed(() => {
+  if (mode.value === 'specific_dates') return avail.value.size > 0
+  if (mode.value !== 'time_range') return false
+  const fresh = freshState(dayWindow.value)
+  return (
+    dailyExcluded.value.size > 0 || dailyFrom.value !== fresh.from || dailyTo.value !== fresh.to
+  )
+})
+
+function clearAll() {
   if (mode.value === 'specific_dates') {
     avail.value = new Set()
     return
@@ -221,7 +259,9 @@ async function removeAvailability() {
     myAvailability.value = null
     hydrateFromServer(null)
     baselineKey.value = snapshotKey()
-    toast.success(t('duties.availability.remove'))
+    toast.success(t('duties.availability.removed'))
+    // The button that had focus is gone with what it removed.
+    focusHeading(heading.value)
     if (canManage.value) await loadData()
   } catch (error) {
     toastApiError(error)
@@ -238,14 +278,52 @@ const selfSource = computed(() => payloadToSource(buildPayload()))
 <template>
   <div data-testid="availability-view" class="mx-auto w-full max-w-6xl space-y-4">
     <!-- Title + actions -->
-    <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex items-start justify-between gap-3">
       <div class="min-w-0 space-y-2">
-        <h1 data-testid="page-heading" class="text-2xl sm:text-3xl font-bold tracking-tight">
+        <h1
+          ref="heading"
+          data-testid="page-heading"
+          class="text-2xl sm:text-3xl font-bold tracking-tight"
+        >
           {{ t('duties.availability.title') }}
         </h1>
         <p class="text-muted-foreground">{{ subtitle }}</p>
       </div>
-      <div class="flex shrink-0 gap-2">
+      <DropdownMenu v-if="isPhone">
+        <DropdownMenuTrigger as-child>
+          <Button
+            variant="outline"
+            size="icon"
+            class="size-11 shrink-0"
+            :aria-label="t('common.actions.moreActions')"
+            data-testid="btn-availability-menu"
+          >
+            <EllipsisVertical class="size-5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" @close-auto-focus="menu.onCloseAutoFocus">
+          <DropdownMenuItem
+            class="min-h-11"
+            :disabled="!canClear"
+            data-testid="btn-clear-all"
+            @select="clearAll"
+          >
+            <RotateCcw class="size-4" />
+            {{ t('duties.availability.clearAll') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            v-if="myAvailability"
+            variant="destructive"
+            class="min-h-11"
+            data-testid="btn-remove-availability"
+            @select="menu.after(removeAvailability)"
+          >
+            <Trash2 class="size-4" />
+            {{ t('duties.availability.remove') }}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <div v-else class="flex shrink-0 gap-2">
         <Button
           v-if="myAvailability"
           variant="ghost"
@@ -254,29 +332,25 @@ const selfSource = computed(() => payloadToSource(buildPayload()))
           class="text-destructive"
           @click="removeAvailability"
         >
-          <Trash2 class="size-4 sm:mr-1.5" />
-          <span class="hidden sm:inline">{{ t('duties.availability.remove') }}</span>
+          <Trash2 class="size-4" />
+          {{ t('duties.availability.remove') }}
         </Button>
         <Button
           variant="outline"
           size="sm"
-          :disabled="!isDirty"
+          :disabled="!canClear"
           data-testid="btn-clear-all"
           @click="clearAll"
         >
-          <X class="size-4 sm:mr-1.5" />
-          <span class="hidden sm:inline">{{ t('duties.availability.clearAll') }}</span>
+          <RotateCcw class="size-4" />
+          {{ t('duties.availability.clearAll') }}
         </Button>
         <Button size="sm" :disabled="!isDirty" data-testid="btn-save" @click="saveChanges">
-          <Check class="size-4 sm:mr-1.5" />
-          <span class="hidden sm:inline">{{ t('duties.availability.saveChanges') }}</span>
+          <Check class="size-4" />
+          {{ t('duties.availability.saveChanges') }}
         </Button>
       </div>
     </div>
-
-    <Badge v-if="isDirty" variant="secondary" class="sm:hidden">
-      {{ t('duties.availability.unsavedHint') }}
-    </Badge>
 
     <!-- Mobile tab toggle (desktop shows both stacked) -->
     <div v-if="canManage" class="md:hidden">
@@ -284,7 +358,9 @@ const selfSource = computed(() => payloadToSource(buildPayload()))
         <button
           v-for="(tabKey, idx) in ['me', 'team'] as const"
           :key="tabKey"
-          class="flex-1 rounded-md py-1.5 text-[12px] font-semibold transition-colors"
+          type="button"
+          :aria-pressed="tab === tabKey"
+          class="min-h-10 flex-1 rounded-md py-1.5 text-[13px] font-semibold transition-colors"
           :class="tab === tabKey ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'"
           :data-testid="`tab-${tabKey}`"
           @click="tab = tabKey"
@@ -306,26 +382,6 @@ const selfSource = computed(() => payloadToSource(buildPayload()))
       :aria-busy="loading || undefined"
     >
       <CardContent class="p-4 sm:p-5">
-        <div v-if="hasEventWindow && mode === 'specific_dates'" class="mb-3 flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="btn-toggle-full-day"
-            @click="showFullDay = !showFullDay"
-          >
-            <component
-              :is="showFullDay ? ChevronsRightLeft : ChevronsLeftRight"
-              class="size-4 sm:mr-1.5"
-            />
-            <span class="hidden sm:inline">
-              {{
-                showFullDay
-                  ? t('duties.availability.collapseToEventHours')
-                  : t('duties.availability.showOutsideEventHours')
-              }}
-            </span>
-          </Button>
-        </div>
         <MyAvailabilityCard
           v-model:mode="mode"
           v-model:avail="avail"
@@ -336,7 +392,24 @@ const selfSource = computed(() => payloadToSource(buildPayload()))
           :hours="hours"
           :daily-track-start="dailyTrackStart"
           :disabled="loading"
-        />
+        >
+          <template v-if="hasEventWindow" #grid-actions>
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-auto min-h-8 max-w-full shrink py-1 text-left whitespace-normal max-md:min-h-11"
+              data-testid="btn-toggle-full-day"
+              @click="showFullDay = !showFullDay"
+            >
+              <component :is="showFullDay ? ChevronsRightLeft : ChevronsLeftRight" class="size-4" />
+              {{
+                showFullDay
+                  ? t('duties.availability.collapseToEventHours')
+                  : t('duties.availability.showOutsideEventHours')
+              }}
+            </Button>
+          </template>
+        </MyAvailabilityCard>
         <div class="mt-5 flex items-start justify-between gap-4 border-t pt-4">
           <div class="min-w-0 space-y-0.5">
             <Label for="availability-open-for-assignment" class="text-sm font-semibold">
@@ -398,5 +471,32 @@ const selfSource = computed(() => payloadToSource(buildPayload()))
         </div>
       </CardContent>
     </Card>
+
+    <!-- On a phone saving stays within reach of the thumb, above the tab bar,
+         for as long as something is unsaved. -->
+    <div
+      v-if="isPhone"
+      v-show="tab === 'me' || !canManage || isDirty"
+      class="flex items-center justify-end gap-3"
+      :class="
+        isDirty
+          ? 'sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 rounded-xl border bg-card p-3 shadow-lg'
+          : ''
+      "
+      data-testid="availability-save-bar"
+    >
+      <p class="min-w-0 flex-1 text-sm font-medium" role="status">
+        {{ isDirty ? t('duties.availability.unsavedHint') : '' }}
+      </p>
+      <Button
+        class="h-11 max-w-full"
+        :disabled="!isDirty"
+        data-testid="btn-save"
+        @click="saveChanges"
+      >
+        <Check class="size-4" />
+        {{ t('duties.availability.saveChanges') }}
+      </Button>
+    </div>
   </div>
 </template>

@@ -26,7 +26,7 @@ import EventLogo from '@/components/events/EventLogo.vue'
 import type { EventListResponse, EventRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const authStore = useAuthStore()
 const { get } = useAuthenticatedClient()
 
@@ -77,7 +77,7 @@ async function selectEvent(event: EventRead) {
   switchingId.value = event.id
   try {
     await authStore.setSelectedEvent(event.id)
-    toast.success(t('duties.selectEvent.success'))
+    toast.success(t('duties.selectEvent.nowAt', { name: event.name }))
     open.value = false
   } catch (error) {
     toastApiError(error)
@@ -87,7 +87,7 @@ async function selectEvent(event: EventRead) {
 }
 
 function formatRange(event: EventRead): string {
-  const fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+  const fmt = new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric' })
   return `${fmt.format(new Date(event.start_date))} – ${fmt.format(new Date(event.end_date))}`
 }
 </script>

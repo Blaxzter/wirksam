@@ -27,7 +27,11 @@ defineExpose({ startAnimation, stopAnimation })
 </script>
 
 <template>
+  <!-- Decoration beside a label. motion-v listens for focus on what it animates,
+       and a browser puts an svg element with such a listener into the tab order;
+       `tabindex="-1"` takes it out again. -->
   <svg
+    aria-hidden="true"
     xmlns="http://www.w3.org/2000/svg"
     :width="props.size"
     :height="props.size"
@@ -43,6 +47,7 @@ defineExpose({ startAnimation, stopAnimation })
   >
     <rect width="20" height="16" x="2" y="4" rx="2" />
     <motion.path
+      tabindex="-1"
       d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"
       :variants="{
         normal: { d: 'm22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7' },

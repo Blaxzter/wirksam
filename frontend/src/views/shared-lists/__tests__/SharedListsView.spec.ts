@@ -95,6 +95,17 @@ describe('SharedListsView', () => {
     expect(byTestId(w, 'btn-share-list').attributes('disabled')).toBeUndefined()
   })
 
+  it('explains itself on a phone only until there is a list', async () => {
+    const { w } = await mountView()
+    expect(byTestId(w, 'shared-lists-lede').classes()).toContain('max-sm:hidden')
+
+    const summary = { ...overview().summary, active_lists: 0 }
+    api.get.mockResolvedValue({ data: overview({ summary }) })
+    setActivePinia(createPinia())
+    const { w: empty } = await mountView()
+    expect(byTestId(empty, 'shared-lists-lede').classes()).not.toContain('max-sm:hidden')
+  })
+
   it('takes the event from the address when there is one', async () => {
     const { w } = await mountView('/app/shared-lists/e2')
     expect(api.get).toHaveBeenCalledWith({ url: '/events/e2/shared-lists/overview' })

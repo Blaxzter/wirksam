@@ -28,6 +28,8 @@ const props = defineProps<{
   bookings: ReadonlyMap<string, readonly TaskBookingEntry[]>
   /** Organisers and the task's people in charge, who see phone numbers. */
   canSeeContacts: boolean
+  /** The heading level of what comes first here: a batch, or a day without one. */
+  level: 2 | 3
 }>()
 
 const { t } = useI18n()
@@ -78,19 +80,26 @@ function batchLabel(batch: ShiftBatchRead): string {
 <template>
   <div class="space-y-4">
     <div v-for="group in groups" :key="group.batch?.id ?? 'all'" class="space-y-3">
-      <h3 v-if="group.batch" class="font-semibold text-lg print-keep-with-next">
+      <component
+        :is="`h${level}`"
+        v-if="group.batch"
+        class="font-semibold text-lg print-keep-with-next"
+      >
         {{ batchLabel(group.batch) }}
         <span v-if="group.batch.location" class="text-sm font-normal text-muted-foreground ml-2">
           {{ group.batch.location }}
         </span>
-      </h3>
+      </component>
 
       <div
         v-for="[date, dayShifts] in byDay(group.shifts)"
         :key="date"
         class="space-y-1 print-keep-together"
       >
-        <h4 class="font-medium text-sm bg-muted px-2 py-1 rounded print-bg">
+        <component
+          :is="`h${group.batch ? level + 1 : level}`"
+          class="font-medium text-sm bg-muted px-2 py-1 rounded print-bg"
+        >
           {{
             formatDateLabel(date, {
               weekday: 'long',
@@ -99,7 +108,7 @@ function batchLabel(batch: ShiftBatchRead): string {
               day: 'numeric',
             })
           }}
-        </h4>
+        </component>
         <table class="w-full text-sm border-collapse">
           <!-- Times and headers on one line: the wide name columns would squeeze them. -->
           <thead>

@@ -1,14 +1,18 @@
 {
     "events": {
+        "clearSearch": "Suche leeren",
         "deleteEvent": "Veranstaltung {name} löschen",
         "editEvent": "Veranstaltung {name} bearbeiten",
         "expiredSection": "Abgelaufene Veranstaltungen",
         "filters": {
-            "allDates": "Alle Daten",
+            "allDates": "Jeder Zeitraum",
             "showAll": "Alle anzeigen"
         },
+        "menuFor": "Aktionen für {name}",
         "noExpired": "Keine abgelaufenen Veranstaltungen.",
+        "noMatch": "Nichts passt zu „{q}“.",
         "subtitle": "Alle Veranstaltungen der Plattform erstellen, bearbeiten und verwalten.",
+        "subtitleOwn": "Die Veranstaltungen, die du organisierst.",
         "title": "Veranstaltungen verwalten"
     },
     "reporting": {
@@ -36,6 +40,7 @@
             "uncategorized": "Ohne Kategorie"
         },
         "dateRange": "Zeitraum",
+        "defaultRange": "Standardzeitraum",
         "eventFillRates": {
             "booked": "Gebucht",
             "capacity": "Kapazität",
@@ -48,22 +53,24 @@
         "from": "Von",
         "granularity": {
             "day": "Tag",
+            "label": "Anzeigen nach",
             "month": "Monat"
         },
         "noData": "Keine Daten für den ausgewählten Zeitraum verfügbar.",
         "overview": {
-            "activeVolunteers": "Aktive Freiwillige",
-            "cancellationRate": "Stornierungsrate",
+            "activeVolunteers": "Aktive Helfende",
+            "cancellationShare": "{rate} storniert",
             "cancelledBookings": "Storniert",
+            "cancelledCount": "{n} storniert",
+            "capacityOf": "{booked} von {capacity} Plätzen gebucht",
             "confirmedBookings": "Bestätigt",
+            "confirmedCount": "{n} bestätigt",
             "fillRate": "Auslastung",
-            "filledShifts": "Belegte Schichten",
-            "title": "Übersicht",
+            "filledCount": "{n} mit Buchungen",
+            "shiftCount": "{n} Schicht | {n} Schichten",
             "totalBookings": "Buchungen gesamt",
-            "totalCapacity": "Gesamtkapazität",
-            "totalShifts": "Schichten",
             "totalTasks": "Aufgaben",
-            "totalVolunteers": "Freiwillige gesamt"
+            "volunteersOf": "von {n} insgesamt"
         },
         "reset": "Zurücksetzen",
         "subtitle": "Statistiken und Nutzungsberichte für deine Organisation.",
@@ -71,10 +78,10 @@
         "to": "Bis",
         "topVolunteers": {
             "bookings": "Buchungen",
-            "description": "Top 10 Freiwillige nach bestätigten Buchungen.",
+            "description": "Die 10 Helfenden mit den meisten bestätigten Buchungen.",
             "email": "E-Mail",
             "name": "Name",
-            "title": "Aktivste Freiwillige"
+            "title": "Aktivste Helfende"
         }
     },
     "sidebar": {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
-import type { DateValue } from '@internationalized/date'
 import {
   ArrowLeft,
   CalendarCheck,
@@ -20,7 +19,7 @@ import {
   Trash2,
   UsersRound,
 } from '@lucide/vue'
-import { useMediaQuery } from '@vueuse/core'
+import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import { I18nT, useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -37,7 +36,6 @@ import { useSharedListPrint } from '@/composables/useSharedListPrint'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
-import { DatePicker } from '@/components/ui/date-picker'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,30 +43,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import Input from '@/components/ui/input/Input.vue'
-import Label from '@/components/ui/label/Label.vue'
-import {
-  RESPONSIVE_DIALOG_MOBILE_QUERY,
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from '@/components/ui/responsive-dialog'
+import { RESPONSIVE_DIALOG_MOBILE_QUERY } from '@/components/ui/responsive-dialog'
 import Separator from '@/components/ui/separator/Separator.vue'
-import { TimePicker } from '@/components/ui/time-picker'
+import { Skeleton } from '@/components/ui/skeleton'
 
 import EventZoneHint from '@/components/events/EventZoneHint.vue'
 import { joinNames } from '@/components/events/teams/teamHelpers'
 import LocationFormDialog from '@/components/locations/LocationFormDialog.vue'
-import LocationPicker from '@/components/locations/LocationPicker.vue'
 import SharedListPrintDialog from '@/components/shared-lists/SharedListPrintDialog.vue'
 import DeleteConfirmationDialog from '@/components/tasks/DeleteConfirmationDialog.vue'
 import ShiftDetailDialog from '@/components/tasks/ShiftDetailDialog.vue'
 import StatusDropdown from '@/components/tasks/StatusDropdown.vue'
 import TeamJoinButton from '@/components/tasks/TeamJoinButton.vue'
+import SingleShiftDialog from '@/components/tasks/detail/SingleShiftDialog.vue'
 import TaskActionSheet, {
   type TaskSheetAction,
 } from '@/components/tasks/detail/TaskActionSheet.vue'
@@ -79,6 +66,7 @@ import TaskVouchersCard from '@/components/tasks/detail/TaskVouchersCard.vue'
 import TaskManagersDialog from '@/components/tasks/managers/TaskManagersDialog.vue'
 import TaskVoucherSettingsDialog from '@/components/tasks/vouchers/TaskVoucherSettingsDialog.vue'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
+import LoadError from '@/components/utils/LoadError.vue'
 import VenueMiniMap from '@/components/venue-map/VenueMiniMap.vue'
 
 import type {
@@ -92,12 +80,12 @@ import type {
   TaskRead,
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
-import { formatDate } from '@/lib/format'
+import { rememberPlace } from '@/lib/keep-focus'
 import { shiftHasEnded, shiftHasStarted } from '@/lib/shift-time'
 import { sharedLocationId as sharedLocationIdOf } from '@/lib/venue-map'
 
 const { t, locale } = useI18n()
-const { formatTime, formatDateLabel, formatDaySpan } = useFormatters()
+const { formatTime, formatTimeRange, formatDateLabel, formatDaySpan } = useFormatters()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -300,6 +288,18 @@ const onAddShiftAction = async (key: string) => {
 
 /** A place that takes vouchers, and the viewer may take them there right now. */
 const canRedeemHere = computed(() => !!task.value?.is_voucher_point && !!task.value?.can_redeem)
+
+/** How vouchers work here (`vouchers`), who runs the task and where it is (`rest`). */
+const [DefineAbout, About] = createReusableTemplate<{ vouchers: boolean; rest: boolean }>()
+/**
+ * On a phone those cards fill the first screen, and the shifts are what people
+ * come for, so the cards go below them. Whoever takes vouchers here needs that
+ * button first, so theirs stays on top.
+ */
+const aboutOnTop = computed(() => ({
+  vouchers: !isPhone.value || canRedeemHere.value,
+  rest: !isPhone.value,
+}))
 /** Always the task's own event, which need not be the selected one. */
 const redeemRoute = computed(() => ({
   name: 'voucher-redeem',
@@ -317,15 +317,16 @@ const startedForVouchers = (shift: ShiftRead) =>
   !canManageTask.value &&
   shiftHasStarted(shift.date, shift.start_time, task.value?.event_timezone)
 
+const isOver = (shift: ShiftRead) =>
+  shiftHasEnded(shift.date, shift.start_time, shift.end_time, task.value?.event_timezone)
+
 /**
  * Why a shift that still has places cannot be booked any more, or `null`.
  * Such a tile looks muted like a full one, so "click on a shift to book it"
  * never points at a shift the server would refuse; a click still opens it.
  */
 const notBookableNote = (shift: ShiftRead): string | null => {
-  if (shiftHasEnded(shift.date, shift.start_time, shift.end_time, task.value?.event_timezone)) {
-    return t('duties.shifts.detail.over')
-  }
+  if (isOver(shift)) return t('duties.shifts.detail.over')
   if (startedForVouchers(shift)) return t('vouchers.task.startedNote')
   return null
 }
@@ -369,19 +370,6 @@ const myBookings = ref<BookingRead[]>([])
 const batches = ref<ShiftBatchRead[]>([])
 const loading = ref(false)
 const showCreateShiftDialog = ref(false)
-
-// Create shift form
-const slotForm = ref({
-  title: '',
-  description: '',
-  start_time: '',
-  end_time: '',
-  location: '',
-  location_id: null as string | null,
-  category: '',
-  max_bookings: 5,
-})
-const slotDate = ref<DateValue>()
 
 // --- Batch grouping ---
 /**
@@ -460,10 +448,35 @@ const isFilterActive = computed(
   () => filterLocation.value !== null || filterCategory.value !== null,
 )
 
-// Visible batch events (events with at least one shift matching the filter)
+const hasEnded = (shift: ShiftRead) =>
+  shiftHasEnded(shift.date, shift.start_time, shift.end_time, task.value?.event_timezone)
+
+type Day = [date: string, shifts: ShiftRead[]]
+
+/** The batches with a shift that matches the filter, by day. */
 const visibleBatchGroups = computed(() => {
-  return shiftsByBatch.value.filter((event) => filterShifts(event.shifts).length > 0)
+  // Once all of it is over there is nothing to skip past.
+  const taskOver = shifts.value.every(hasEnded)
+  return shiftsByBatch.value.flatMap(({ batch, shifts: all }) => {
+    const shown = filterShifts(all)
+    if (shown.length === 0) return []
+    const past: Day[] = []
+    const days: Day[] = []
+    for (const day of groupByDate(shown)) {
+      ;(!taskOver && day[1].every(hasEnded) ? past : days).push(day)
+    }
+    return [{ key: batch?.id ?? 'unbatched', batch, count: shown.length, past, days }]
+  })
 })
+
+/** Days that are over sit folded above the others, until someone opens them. */
+const openPast = ref(new Set<string>())
+const togglePast = (key: string) => {
+  if (!openPast.value.delete(key)) openPast.value.add(key)
+}
+/** The days on screen for one batch. */
+const daysOf = (group: { key: string; past: Day[]; days: Day[] }): Day[] =>
+  openPast.value.has(group.key) ? [...group.past, ...group.days] : group.days
 
 // Count of shifts hidden by the active filter
 const hiddenShiftsCount = computed(() => {
@@ -573,6 +586,12 @@ const myBookedShiftsForTask = computed(() => {
 
 const busyShiftId = ref<string | null>(null)
 
+/** "Wed, Dec 23, 14:00 – 17:00": which shift a question or a button is about. */
+const whenOf = (shift: ShiftRead) =>
+  [formatDateLabel(shift.date), formatTimeRange(shift.start_time, shift.end_time)]
+    .filter(Boolean)
+    .join(', ')
+
 // Shift detail dialog
 const showShiftDetail = ref(false)
 const selectedShift = ref<ShiftRead | null>(null)
@@ -594,19 +613,30 @@ const showDeleteDialog = ref(false)
 const deleteReason = ref('')
 const deleteBookingCount = ref(0)
 const deleteAction = ref<(() => Promise<void>) | null>(null)
+const deleteTitle = ref('')
 const deleteMessage = ref('')
+/** The bin (or menu button) the question came from; it may go with what it deletes. */
+let keepFocus = rememberPlace(null)
 
-const openDeleteDialog = (message: string, bookingCount: number, action: () => Promise<void>) => {
-  deleteMessage.value = message
-  deleteBookingCount.value = bookingCount
+const openDeleteDialog = (options: {
+  title: string
+  message: string
+  bookingCount: number
+  action: () => Promise<void>
+}) => {
+  keepFocus = rememberPlace(document.activeElement)
+  deleteTitle.value = options.title
+  deleteMessage.value = options.message
+  deleteBookingCount.value = options.bookingCount
   deleteReason.value = ''
-  deleteAction.value = action
+  deleteAction.value = options.action
   showDeleteDialog.value = true
 }
 
 const confirmDelete = async () => {
   if (deleteAction.value) {
     showDeleteDialog.value = false
+    keepFocus()
     await deleteAction.value()
   }
 }
@@ -632,7 +662,12 @@ const handleShiftClick = async (shift: ShiftRead) => {
     if (myBookedShiftIds.value.has(shift.id)) {
       const booking = getBookingForShift(shift.id)
       if (!booking) return
-      const confirmed = await confirmDestructive(t('duties.bookings.cancelConfirm'))
+      const confirmed = await confirmDestructive({
+        title: t('duties.bookings.cancelTitle', { task: task.value?.name ?? '' }),
+        text: whenOf(shift),
+        confirmText: t('duties.bookings.cancel'),
+        cancelText: t('duties.bookings.cancelKeep'),
+      })
       if (!confirmed) return
       await del({ url: `/bookings/${booking.id}` })
       // Optimistic update: decrement count and remove from my bookings
@@ -662,7 +697,12 @@ const handleShiftClick = async (shift: ShiftRead) => {
         toast.error(t('errorCodes.booking.time_conflict'))
         return
       }
-      const confirmed = await confirm(t('duties.bookings.bookConfirm'))
+      const confirmed = await confirm({
+        title: t('duties.bookings.bookTitle', { task: task.value?.name ?? '' }),
+        text: whenOf(shift),
+        confirmText: t('duties.shifts.detail.signMeUp'),
+        cancelText: t('duties.bookings.bookLater'),
+      })
       if (!confirmed) return
       const res = await post<{ data: BookingRead }>({
         url: '/bookings/',
@@ -726,8 +766,58 @@ const shiftsHint = computed<string | null>(() => {
   return null
 })
 
+/**
+ * What a series is called. The server names one after the task, its category or
+ * its place, which every series of the task shares; its days and hours are what
+ * tells them apart then.
+ */
 const batchLabel = (batch: ShiftBatchRead) => {
-  return batch.label || `${formatDate(batch.start_date)} – ${formatDate(batch.end_date)}`
+  const shared = [task.value?.name, batch.location, batch.category]
+  if (batch.label && !shared.includes(batch.label)) return batch.label
+  const when = [
+    formatDaySpan(batch.start_date, batch.end_date),
+    formatTimeRange(batch.default_start_time, batch.default_end_time),
+  ]
+  return t('duties.tasks.detail.seriesName', { when: when.filter(Boolean).join(', ') })
+}
+
+const editBatch = (batch: ShiftBatchRead) =>
+  router.push({
+    name: 'task-edit',
+    params: { eventId: eventId.value },
+    query: { batchId: batch.id },
+  })
+
+// --- Phone sheet: one series' ⋯ menu ---
+const seriesSheetOpen = ref(false)
+const seriesSheetBatch = ref<ShiftBatchRead | null>(null)
+const openSeriesSheet = (batch: ShiftBatchRead) => {
+  seriesSheetBatch.value = batch
+  seriesSheetOpen.value = true
+}
+
+const seriesActions = computed<TaskSheetAction[]>(() => [
+  {
+    key: 'edit',
+    label: t('duties.tasks.detail.editSeries'),
+    icon: Pencil,
+    testid: 'btn-edit-batch-mobile',
+  },
+  {
+    key: 'delete',
+    label: t('duties.tasks.detail.deleteBatch'),
+    icon: Trash2,
+    destructive: true,
+    testid: 'btn-delete-batch-mobile',
+  },
+])
+
+const onSeriesAction = async (key: string) => {
+  const batch = seriesSheetBatch.value
+  if (!batch) return
+  await nextTick()
+  if (key === 'edit') void editBatch(batch)
+  else handleDeleteBatch(batch)
 }
 
 /** Whether the task loaded; on a refusal it has toasted and left for the task list. */
@@ -761,6 +851,9 @@ const loadTask = async ({ quiet = false }: { quiet?: boolean } = {}): Promise<bo
   }
 }
 
+/** Until the first answer, "no shifts yet" would be a guess, and after a failure wrong. */
+const shiftsState = ref<'loading' | 'ready' | 'failed'>('loading')
+
 const loadShifts = async () => {
   try {
     // With who booked each shift, for the tiles' "2 of 3 · Tomas, Adaeze":
@@ -770,10 +863,21 @@ const loadShifts = async () => {
       query: { task_id: eventId.value, limit: 200, with_bookers: true },
     })
     shifts.value = response.data.items
+    shiftsState.value = 'ready'
     openFocusedShift()
   } catch (error) {
-    toastApiError(error)
+    // A reload that fails leaves the shifts already shown; the first load has
+    // the page say so in their place.
+    if (shiftsState.value === 'ready') toastApiError(error)
+    else shiftsState.value = 'failed'
   }
+}
+
+const retryShifts = () => {
+  // The button goes with the message it stands in.
+  rememberPlace(document.activeElement)()
+  shiftsState.value = 'loading'
+  shiftsLoaded = loadShifts()
 }
 
 /**
@@ -827,7 +931,7 @@ const handleStatusChange = async (status: 'draft' | 'published' | 'archived') =>
       body: { status },
     })
     task.value = response.data
-    toast.success(t(`duties.tasks.statuses.${status}`))
+    toast.success(t(`duties.tasks.statusChanged.${status}`))
     // The event's voucher counts follow published tasks only.
     const tk = response.data
     if (tk.event_id && ((tk.vouchers_per_shift ?? 0) > 0 || tk.is_voucher_point)) {
@@ -836,6 +940,12 @@ const handleStatusChange = async (status: 'draft' | 'published' | 'archived') =>
   } catch (error) {
     toastApiError(error)
   }
+}
+
+/** The button under the draft notice, which goes as soon as the task is public. */
+const publishNow = () => {
+  rememberPlace(document.activeElement)()
+  return handleStatusChange('published')
 }
 
 /** Naming or removing someone changes `managers` and maybe `can_manage`. */
@@ -882,85 +992,61 @@ const handleStepDown = async () => {
 }
 
 const handleDeleteTask = () => {
-  const bookingCount = countConfirmedBookings(shifts.value)
-  openDeleteDialog(t('duties.tasks.deleteConfirm'), bookingCount, async () => {
-    try {
-      const query: Record<string, string> = {}
-      if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
-      await del({ url: `/tasks/${eventId.value}`, query })
-      toast.success(t('duties.tasks.delete'))
-      router.push({ name: 'tasks' })
-    } catch (error) {
-      toastApiError(error)
-    }
+  openDeleteDialog({
+    title: t('duties.tasks.deleteTitle', { name: task.value?.name ?? '' }),
+    message: t('duties.tasks.deleteConfirm'),
+    bookingCount: countConfirmedBookings(shifts.value),
+    action: async () => {
+      try {
+        const query: Record<string, string> = {}
+        if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
+        await del({ url: `/tasks/${eventId.value}`, query })
+        toast.success(t('duties.tasks.deleted'))
+        router.push({ name: 'tasks' })
+      } catch (error) {
+        toastApiError(error)
+      }
+    },
   })
 }
 
 const handleDeleteBatch = (batch: ShiftBatchRead) => {
   const batchShifts = shifts.value.filter((s) => s.batch_id === batch.id)
-  const bookingCount = countConfirmedBookings(batchShifts)
-  openDeleteDialog(t('duties.tasks.detail.deleteBatchConfirm'), bookingCount, async () => {
-    try {
-      const query: Record<string, string> = {}
-      if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
-      await del({ url: `/tasks/${eventId.value}/batches/${batch.id}`, query })
-      toast.success(t('duties.tasks.detail.deleteBatchSuccess'))
-      await Promise.all([loadShifts(), loadBatches()])
-    } catch (error) {
-      toastApiError(error)
-    }
+  const count = batchShifts.length
+  openDeleteDialog({
+    title: t('duties.tasks.detail.deleteBatchTitle', { series: batchLabel(batch) }),
+    message: t('duties.tasks.detail.deleteBatchConfirm', { count }, count),
+    bookingCount: countConfirmedBookings(batchShifts),
+    action: async () => {
+      try {
+        const query: Record<string, string> = {}
+        if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
+        await del({ url: `/tasks/${eventId.value}/batches/${batch.id}`, query })
+        toast.success(t('duties.tasks.detail.deleteBatchSuccess'))
+        await Promise.all([loadShifts(), loadBatches()])
+      } catch (error) {
+        toastApiError(error)
+      }
+    },
   })
 }
 
-const handleCreateShift = async () => {
-  if (!slotDate.value) return
-  try {
-    await post({
-      url: '/shifts/',
-      body: {
-        task_id: eventId.value,
-        title: slotForm.value.title,
-        description: slotForm.value.description || undefined,
-        date: slotDate.value.toString(),
-        start_time: slotForm.value.start_time || undefined,
-        end_time: slotForm.value.end_time || undefined,
-        location_id: slotForm.value.location_id,
-        location: slotForm.value.location || undefined,
-        category: slotForm.value.category || undefined,
-        max_bookings: slotForm.value.max_bookings,
-      },
-    })
-    showCreateShiftDialog.value = false
-    slotForm.value = {
-      title: '',
-      description: '',
-      start_time: '',
-      end_time: '',
-      location: '',
-      location_id: null,
-      category: '',
-      max_bookings: 5,
-    }
-    slotDate.value = undefined
-    toast.success(t('duties.shifts.created'))
-    await loadShifts()
-  } catch (error) {
-    toastApiError(error)
-  }
-}
-
 const handleDeleteShift = (shift: ShiftRead) => {
-  const bookingCount = shift.current_bookings ?? 0
-  openDeleteDialog(t('duties.shifts.deleteConfirm'), bookingCount, async () => {
-    try {
-      const query: Record<string, string> = {}
-      if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
-      await del({ url: `/shifts/${shift.id}`, query })
-      toast.success(t('duties.shifts.deleted'))
-      await loadShifts()
-    } catch (error) {
-      toastApiError(error)
-    }
+  openDeleteDialog({
+    title: t('duties.shifts.deleteTitle', { when: whenOf(shift) }),
+    message: t('duties.shifts.deleteConfirm'),
+    bookingCount: shift.current_bookings ?? 0,
+    action: async () => {
+      try {
+        const query: Record<string, string> = {}
+        if (deleteReason.value.trim()) query.cancellation_reason = deleteReason.value.trim()
+        await del({ url: `/shifts/${shift.id}`, query })
+        toast.success(t('duties.shifts.deleted'))
+        await loadShifts()
+      } catch (error) {
+        toastApiError(error)
+      }
+    },
   })
 }
 
@@ -976,7 +1062,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-[70rem]">
+  <div class="mx-auto max-w-6xl">
     <!-- Loading -->
     <div v-if="loading" class="text-center py-12 text-muted-foreground">
       {{ t('common.states.loading') }}
@@ -999,11 +1085,13 @@ onMounted(async () => {
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 md:gap-x-3">
               <h1
                 data-testid="page-heading"
-                class="text-[26px] leading-tight font-bold tracking-[-0.01em] break-words md:text-[32px] md:leading-[1.15] md:tracking-[-0.015em]"
+                class="text-2xl leading-tight font-bold break-words sm:text-3xl"
               >
                 {{ task.name }}
               </h1>
+              <!-- What a volunteer opens is published anyway: only another state is news. -->
               <StatusDropdown
+                v-if="canAdminEvent || task.status !== 'published'"
                 data-testid="task-status"
                 pill
                 :status="task.status"
@@ -1094,18 +1182,29 @@ onMounted(async () => {
               type="button"
               class="min-h-8 rounded-md px-1 font-bold text-primary underline underline-offset-[3px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               data-testid="btn-publish-now"
-              @click="handleStatusChange('published')"
+              @click="publishNow"
             >
               {{ t('duties.tasks.detail.publishNow') }}
             </button>
           </p>
+
+          <!-- The next thing to do with a draft, so it leads the phone's actions -->
+          <Button
+            v-if="isPhone && canAdminEvent && task.status === 'draft'"
+            class="h-12 w-full rounded-xl text-[15px] font-bold"
+            data-testid="btn-publish-now"
+            @click="publishNow"
+          >
+            {{ t('duties.tasks.detail.publishNow') }}
+          </Button>
 
           <!-- Phone actions, under the details and within reach -->
           <div v-if="isPhone && canManageTask" class="mt-1 flex gap-2">
             <template v-if="canManageShifts">
               <Button
                 data-testid="btn-add-shifts"
-                class="h-12 min-w-0 flex-1 rounded-xl text-[15px] font-bold"
+                :variant="canAdminEvent && task.status === 'draft' ? 'outline' : 'default'"
+                class="h-12 min-w-0 flex-1 rounded-xl text-[15px] font-bold shadow-none"
                 @click="addShiftsSheetOpen = true"
               >
                 <CalendarPlus class="size-[18px]" />
@@ -1114,11 +1213,11 @@ onMounted(async () => {
               <Button
                 data-testid="btn-edit-task"
                 variant="outline"
-                class="h-12 shrink-0 rounded-xl px-4 text-[15px] font-semibold shadow-none"
+                class="h-12 shrink-0 rounded-xl px-4 text-[15px] font-semibold shadow-none max-[359px]:w-12 max-[359px]:px-0"
                 @click="router.push({ name: 'task-edit', params: { eventId: task.id } })"
               >
                 <Pencil />
-                {{ t('common.actions.edit') }}
+                <span class="max-[359px]:sr-only">{{ t('common.actions.edit') }}</span>
               </Button>
             </template>
             <Button
@@ -1134,159 +1233,113 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Desktop actions -->
+        <!-- Desktop actions: the same row for whoever runs the task; ⋯ holds what only
+             organisers do, everyone else prints from there -->
         <div v-if="!isPhone" class="flex shrink-0 items-center gap-2">
-          <template v-if="canAdminEvent">
-            <Button
-              data-testid="btn-edit-task"
-              variant="outline"
-              class="h-11 rounded-xl px-4 font-semibold shadow-none"
-              @click="router.push({ name: 'task-edit', params: { eventId: task.id } })"
+          <Button
+            v-if="canManageTask"
+            data-testid="btn-edit-task"
+            variant="outline"
+            class="h-11 rounded-xl px-4 font-semibold shadow-none"
+            @click="router.push({ name: 'task-edit', params: { eventId: task.id } })"
+          >
+            <Pencil />
+            {{ t('common.actions.edit') }}
+          </Button>
+          <DropdownMenu v-if="canManageShifts">
+            <DropdownMenuTrigger as-child>
+              <Button data-testid="btn-add-shifts" class="h-11 rounded-xl pr-3 pl-4 font-bold">
+                <CalendarPlus />
+                {{ t('duties.tasks.detail.addShifts') }}
+                <ChevronDown />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              class="rounded-[14px] p-1.5"
+              @close-auto-focus="menu.onCloseAutoFocus"
             >
-              <Pencil />
-              {{ t('common.actions.edit') }}
-            </Button>
-            <DropdownMenu v-if="canManageShifts">
-              <DropdownMenuTrigger as-child>
-                <Button data-testid="btn-add-shifts" class="h-11 rounded-xl pr-3 pl-4 font-bold">
-                  <CalendarPlus />
-                  {{ t('duties.tasks.detail.addShifts') }}
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                class="rounded-[14px] p-1.5"
-                @close-auto-focus="menu.onCloseAutoFocus"
+              <DropdownMenuItem
+                class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
+                @select="onAddShiftAction('batch')"
               >
-                <DropdownMenuItem
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="onAddShiftAction('batch')"
-                >
-                  <CalendarPlus />
-                  {{ t('duties.tasks.detail.addShiftBatch') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  data-testid="btn-add-single-shift"
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="menu.after(() => onAddShiftAction('single'))"
-                >
-                  <Plus />
-                  {{ t('duties.tasks.detail.addSingleShift') }}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button
-                  data-testid="btn-task-more"
-                  variant="outline"
-                  size="icon"
-                  class="size-11 rounded-xl shadow-none data-[state=open]:bg-muted"
-                  :aria-label="t('common.actions.moreActions')"
-                >
-                  <Ellipsis class="size-[18px]" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                class="w-[272px] rounded-[14px] p-1.5"
-                @close-auto-focus="menu.onCloseAutoFocus"
+                <CalendarPlus />
+                {{ t('duties.tasks.detail.addShiftBatch') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                data-testid="btn-add-single-shift"
+                class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
+                @select="menu.after(() => onAddShiftAction('single'))"
               >
-                <DropdownMenuItem
-                  data-testid="btn-task-managers"
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="menu.after(() => onMoreAction('managers'))"
-                >
-                  <UsersRound />
-                  {{ t('duties.tasks.managers.manage') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  data-testid="btn-task-vouchers"
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="menu.after(() => onMoreAction('vouchers'))"
-                >
-                  <Ticket />
-                  {{ t('vouchers.settings.open') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  data-testid="btn-print"
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="menu.after(() => onMoreAction('print'))"
-                >
-                  <Printer />
-                  {{ t('duties.tasks.detail.print') }}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator class="mx-1 my-1.5" />
-                <DropdownMenuItem
-                  data-testid="btn-delete-task"
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5 text-destructive focus:text-destructive"
-                  @select="menu.after(() => onMoreAction('delete'))"
-                >
-                  <Trash2 class="text-destructive" />
-                  {{ t('duties.tasks.delete') }}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </template>
-
-          <template v-else>
-            <HintTooltip :label="t('print.printTask')">
+                <Plus />
+                {{ t('duties.tasks.detail.addSingleShift') }}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu v-if="canAdminEvent">
+            <DropdownMenuTrigger as-child>
               <Button
-                data-testid="btn-print"
+                data-testid="btn-task-more"
                 variant="outline"
                 size="icon"
-                class="size-11 rounded-xl shadow-none"
-                :aria-label="t('print.printTask')"
-                @click="print"
+                class="size-11 rounded-xl shadow-none data-[state=open]:bg-muted"
+                :aria-label="t('common.actions.moreActions')"
               >
-                <Printer class="size-[18px]" />
+                <Ellipsis class="size-[18px]" />
               </Button>
-            </HintTooltip>
-            <DropdownMenu v-if="canManageShifts">
-              <DropdownMenuTrigger as-child>
-                <Button
-                  data-testid="btn-add-shifts"
-                  variant="outline"
-                  class="h-11 rounded-xl pr-3 pl-4 font-semibold shadow-none"
-                >
-                  <CalendarPlus />
-                  {{ t('duties.tasks.detail.addShifts') }}
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                class="rounded-[14px] p-1.5"
-                @close-auto-focus="menu.onCloseAutoFocus"
-              >
-                <DropdownMenuItem
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="onAddShiftAction('batch')"
-                >
-                  <CalendarPlus />
-                  {{ t('duties.tasks.detail.addShiftBatch') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  data-testid="btn-add-single-shift"
-                  class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
-                  @select="menu.after(() => onAddShiftAction('single'))"
-                >
-                  <Plus />
-                  {{ t('duties.tasks.detail.addSingleShift') }}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              v-if="canManageTask"
-              data-testid="btn-edit-task"
-              class="h-11 rounded-xl px-[18px] font-bold"
-              @click="router.push({ name: 'task-edit', params: { eventId: task.id } })"
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              class="w-[272px] rounded-[14px] p-1.5"
+              @close-auto-focus="menu.onCloseAutoFocus"
             >
-              <Pencil />
-              {{ t('duties.tasks.edit') }}
+              <DropdownMenuItem
+                data-testid="btn-task-managers"
+                class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
+                @select="menu.after(() => onMoreAction('managers'))"
+              >
+                <UsersRound />
+                {{ t('duties.tasks.managers.manage') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                data-testid="btn-task-vouchers"
+                class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
+                @select="menu.after(() => onMoreAction('vouchers'))"
+              >
+                <Ticket />
+                {{ t('vouchers.settings.open') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                data-testid="btn-print"
+                class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5"
+                @select="menu.after(() => onMoreAction('print'))"
+              >
+                <Printer />
+                {{ t('duties.tasks.detail.print') }}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator class="mx-1 my-1.5" />
+              <DropdownMenuItem
+                data-testid="btn-delete-task"
+                class="min-h-[42px] gap-2.5 rounded-[10px] px-2.5 text-destructive focus:text-destructive"
+                @select="menu.after(() => onMoreAction('delete'))"
+              >
+                <Trash2 class="text-destructive" />
+                {{ t('duties.tasks.delete') }}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <HintTooltip v-else :label="t('print.printTask')">
+            <Button
+              data-testid="btn-print"
+              variant="outline"
+              size="icon"
+              class="size-11 rounded-xl shadow-none"
+              :aria-label="t('print.printTask')"
+              @click="print"
+            >
+              <Printer class="size-[18px]" />
             </Button>
-          </template>
+          </HintTooltip>
         </div>
       </header>
 
@@ -1338,60 +1391,63 @@ onMounted(async () => {
         @changed="reloadShiftsAndBookings"
       />
 
-      <!-- Who runs it, and how vouchers work here -->
-      <div
-        v-if="showInChargeCard || showVouchersCard"
-        class="grid items-stretch gap-3.5 md:grid-cols-2 md:gap-5"
-      >
-        <TaskInChargeCard
-          v-if="showInChargeCard"
-          ref="inChargeCard"
-          :task="task"
-          :can-admin="canAdminEvent"
-          :my-id="myId"
-          :in-charge="isManagerOnly"
-          :shifts-locked="shiftsLocked"
-          :compact="isPhone"
-          @manage="showManagersDialog = true"
-          @step-down="handleStepDown"
-        />
-        <TaskVouchersCard
-          v-if="showVouchersCard"
-          class="max-md:order-first"
-          :task="task"
-          :can-admin="canAdminEvent"
-          :can-manage="canManageTask"
-          :can-redeem="canRedeemHere"
-          :redeem-to="redeemRoute"
-          :compact="isPhone"
-          @settings="showVoucherSettings = true"
-        />
-      </div>
-
-      <!-- Where it happens: mini map of the shared location -->
-      <div
-        v-if="sharedLocationDetail && (miniMapPin || canAdminEvent)"
-        class="space-y-1.5 sm:max-w-md"
-        data-testid="task-mini-map"
-      >
-        <VenueMiniMap
-          v-if="miniMapPin"
-          :event-id="sharedLocationDetail.event_id"
-          :pin="miniMapPin"
-          :location-id="sharedLocationDetail.id"
-        />
-        <Button
-          v-if="canAdminEvent"
-          variant="link"
-          size="sm"
-          class="h-auto px-0"
-          data-testid="btn-task-location-details"
-          @click="locationFormOpen = true"
+      <DefineAbout v-slot="{ vouchers, rest }">
+        <!-- Who runs it, and how vouchers work here -->
+        <div
+          v-if="(rest && showInChargeCard) || (vouchers && showVouchersCard)"
+          class="grid items-stretch gap-3.5 md:grid-cols-2 md:gap-5"
         >
-          <MapPin class="mr-1 h-3.5 w-3.5" />
-          {{ t('locations.details.openForm') }}
-        </Button>
-      </div>
+          <TaskInChargeCard
+            v-if="rest && showInChargeCard"
+            ref="inChargeCard"
+            :task="task"
+            :can-admin="canAdminEvent"
+            :my-id="myId"
+            :in-charge="isManagerOnly"
+            :shifts-locked="shiftsLocked"
+            :compact="isPhone"
+            @manage="showManagersDialog = true"
+            @step-down="handleStepDown"
+          />
+          <TaskVouchersCard
+            v-if="vouchers && showVouchersCard"
+            class="max-md:order-first"
+            :task="task"
+            :can-admin="canAdminEvent"
+            :can-manage="canManageTask"
+            :can-redeem="canRedeemHere"
+            :redeem-to="redeemRoute"
+            :compact="isPhone"
+            @settings="showVoucherSettings = true"
+          />
+        </div>
+
+        <!-- Where it happens: mini map of the shared location -->
+        <div
+          v-if="rest && sharedLocationDetail && (miniMapPin || canAdminEvent)"
+          class="space-y-1.5 sm:max-w-md"
+          data-testid="task-mini-map"
+        >
+          <VenueMiniMap
+            v-if="miniMapPin"
+            :event-id="sharedLocationDetail.event_id"
+            :pin="miniMapPin"
+            :location-id="sharedLocationDetail.id"
+          />
+          <Button
+            v-if="canAdminEvent"
+            variant="link"
+            size="sm"
+            class="h-auto px-0"
+            data-testid="btn-task-location-details"
+            @click="locationFormOpen = true"
+          >
+            <MapPin class="mr-1 h-3.5 w-3.5" />
+            {{ t('locations.details.openForm') }}
+          </Button>
+        </div>
+      </DefineAbout>
+      <About v-bind="aboutOnTop" />
 
       <!-- My Bookings Summary -->
       <Transition
@@ -1463,6 +1519,8 @@ onMounted(async () => {
           <div v-if="hasMultipleLocations" class="flex flex-wrap items-center gap-1.5">
             <MapPin class="h-4 w-4 text-muted-foreground" />
             <button
+              type="button"
+              :aria-pressed="filterLocation === null"
               class="min-h-8 rounded-full border px-3 py-1 text-sm transition-colors"
               :class="
                 filterLocation === null
@@ -1476,6 +1534,8 @@ onMounted(async () => {
             <button
               v-for="loc in uniqueLocations"
               :key="loc"
+              type="button"
+              :aria-pressed="filterLocation === loc"
               class="min-h-8 rounded-full border px-3 py-1 text-sm transition-colors"
               :class="
                 filterLocation === loc
@@ -1492,6 +1552,8 @@ onMounted(async () => {
           <div v-if="hasMultipleCategories" class="flex flex-wrap items-center gap-1.5">
             <Tag class="h-4 w-4 text-muted-foreground" />
             <button
+              type="button"
+              :aria-pressed="filterCategory === null"
               class="min-h-8 rounded-full border px-3 py-1 text-sm transition-colors"
               :class="
                 filterCategory === null
@@ -1505,6 +1567,8 @@ onMounted(async () => {
             <button
               v-for="cat in uniqueCategories"
               :key="cat"
+              type="button"
+              :aria-pressed="filterCategory === cat"
               class="min-h-8 rounded-full border px-3 py-1 text-sm transition-colors"
               :class="
                 filterCategory === cat
@@ -1518,16 +1582,28 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div v-if="shifts.length === 0" class="text-center py-8 text-muted-foreground">
+        <div
+          v-if="shiftsState === 'loading'"
+          role="status"
+          class="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3"
+          data-testid="shifts-loading"
+        >
+          <span class="sr-only">{{ t('common.states.loading') }}</span>
+          <Skeleton v-for="i in 4" :key="i" class="h-24 rounded-2xl" />
+        </div>
+        <LoadError
+          v-else-if="shiftsState === 'failed'"
+          :message="t('duties.shifts.loadFailed')"
+          @retry="retryShifts"
+        />
+
+        <div v-else-if="shifts.length === 0" class="text-center py-8 text-muted-foreground">
           {{ t('duties.shifts.empty') }}
         </div>
 
         <!-- Batch-grouped shifts -->
         <div v-else class="flex flex-col gap-6">
-          <template
-            v-for="(event, eventIdx) in visibleBatchGroups"
-            :key="event.batch?.id ?? 'unbatched'"
-          >
+          <template v-for="(event, eventIdx) in visibleBatchGroups" :key="event.key">
             <div class="flex flex-col gap-3">
               <!-- Batch header (only when there are multiple batches) -->
               <div v-if="hasBatches" class="flex items-center justify-between gap-2">
@@ -1542,63 +1618,88 @@ onMounted(async () => {
                   <span
                     class="rounded-full bg-secondary px-2 py-px text-xs font-semibold text-secondary-foreground"
                   >
-                    {{
-                      t(
-                        'duties.tasks.detail.shiftsCount',
-                        { count: filterShifts(event.shifts).length },
-                        filterShifts(event.shifts).length,
-                      )
-                    }}
+                    {{ t('duties.tasks.detail.shiftsCount', { count: event.count }, event.count) }}
                   </span>
                   <template v-if="event.batch">
-                    <Badge v-if="event.batch.location" variant="secondary" class="text-xs">
+                    <Badge
+                      v-if="hasMultipleLocations && event.batch.location"
+                      variant="secondary"
+                      class="text-xs"
+                    >
                       <MapPin class="mr-1 h-3 w-3" />
                       {{ event.batch.location }}
                     </Badge>
-                    <Badge v-if="event.batch.category" variant="outline" class="text-xs">
+                    <Badge
+                      v-if="hasMultipleCategories && event.batch.category"
+                      variant="outline"
+                      class="text-xs"
+                    >
                       <Tag class="mr-1 h-3 w-3" />
                       {{ event.batch.category }}
                     </Badge>
                   </template>
                 </div>
-                <div v-if="canManageShifts && event.batch" class="flex shrink-0 gap-1">
+                <Button
+                  v-if="canManageShifts && event.batch && isPhone"
+                  variant="ghost"
+                  size="icon"
+                  class="size-11 shrink-0 rounded-xl"
+                  :aria-label="`${batchLabel(event.batch)}: ${t('common.actions.moreActions')}`"
+                  data-testid="btn-series-more"
+                  @click="openSeriesSheet(event.batch)"
+                >
+                  <Ellipsis class="size-[18px]" />
+                </Button>
+                <div v-else-if="canManageShifts && event.batch" class="flex shrink-0 gap-1">
                   <Button
                     variant="ghost"
                     size="sm"
-                    class="max-md:h-11"
-                    :aria-label="t('duties.tasks.editView.editBatch')"
+                    :aria-label="`${t('duties.tasks.detail.editSeries')}: ${batchLabel(event.batch)}`"
                     data-testid="btn-edit-batch"
-                    @click="
-                      router.push({
-                        name: 'task-edit',
-                        params: { eventId: task!.id },
-                        query: { batchId: event.batch!.id },
-                      })
-                    "
+                    @click="editBatch(event.batch)"
                   >
                     <Pencil class="mr-1.5 h-3.5 w-3.5" />
-                    {{ t('common.actions.edit') }}
+                    {{ t('duties.tasks.detail.editSeries') }}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    class="text-destructive hover:text-destructive max-md:size-11"
-                    :aria-label="t('duties.tasks.detail.deleteBatch')"
+                    class="text-destructive hover:text-destructive"
+                    :aria-label="`${t('duties.tasks.detail.deleteBatch')}: ${batchLabel(event.batch)}`"
                     data-testid="btn-delete-batch"
-                    @click="handleDeleteBatch(event.batch!)"
+                    @click="handleDeleteBatch(event.batch)"
                   >
                     <Trash2 class="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
 
+              <button
+                v-if="event.past.length > 0"
+                type="button"
+                class="flex min-h-11 items-center gap-1.5 self-start rounded-md text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-8"
+                :aria-expanded="openPast.has(event.key)"
+                data-testid="btn-past-days"
+                @click="togglePast(event.key)"
+              >
+                <ChevronDown
+                  class="size-4 shrink-0 transition-transform"
+                  :class="openPast.has(event.key) ? '' : '-rotate-90'"
+                  aria-hidden="true"
+                />
+                {{ t('duties.tasks.detail.pastDays', { count: event.past.length }) }}
+              </button>
+
               <!-- Shifts grouped by date within this batch -->
               <div
-                v-for="[date, dayShifts] in groupByDate(filterShifts(event.shifts))"
+                v-for="[date, dayShifts] in daysOf(event)"
                 :key="date"
                 class="flex flex-col gap-2 md:gap-2.5"
               >
-                <h3 class="mt-1.5 flex items-center gap-2 text-sm font-bold">
+                <component
+                  :is="hasBatches ? 'h4' : 'h3'"
+                  class="mt-1.5 flex items-center gap-2 text-sm font-bold"
+                >
                   {{ dayLabel(date) }}
                   <span
                     class="rounded-full bg-secondary px-2 py-px text-xs font-semibold text-secondary-foreground"
@@ -1611,7 +1712,7 @@ onMounted(async () => {
                       )
                     }}
                   </span>
-                </h3>
+                </component>
                 <div
                   class="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3"
                 >
@@ -1622,6 +1723,7 @@ onMounted(async () => {
                     :mine="myBookedShiftIds.has(shift.id)"
                     :busy="busyShiftId === shift.id"
                     :manage="canManageTask"
+                    :over="isOver(shift)"
                     :note="notBookableNote(shift)"
                     :can-delete="canManageShifts"
                     :meta="shiftMeta(shift)"
@@ -1644,9 +1746,19 @@ onMounted(async () => {
           </p>
         </div>
       </section>
+
+      <About :vouchers="!aboutOnTop.vouchers" :rest="!aboutOnTop.rest" />
     </div>
 
     <!-- Phone sheets -->
+    <TaskActionSheet
+      v-if="task && isPhone && canManageShifts"
+      v-model:open="seriesSheetOpen"
+      :title="seriesSheetBatch ? batchLabel(seriesSheetBatch) : ''"
+      :actions="seriesActions"
+      testid="task-series-sheet"
+      @select="onSeriesAction"
+    />
     <TaskActionSheet
       v-if="task && isPhone && canAdminEvent"
       v-model:open="moreSheetOpen"
@@ -1669,76 +1781,18 @@ onMounted(async () => {
     <DeleteConfirmationDialog
       v-model:open="showDeleteDialog"
       v-model:reason="deleteReason"
+      :title="deleteTitle"
       :message="deleteMessage"
       :booking-count="deleteBookingCount"
       @confirm="confirmDelete"
     />
 
-    <!-- Create Shift Dialog -->
-    <ResponsiveDialog v-model:open="showCreateShiftDialog">
-      <ResponsiveDialogContent data-testid="dialog-create-shift">
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{{ t('duties.shifts.create') }}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>{{
-            t('duties.tasks.detail.addShift')
-          }}</ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
-        <form class="contents" @submit.prevent="handleCreateShift">
-          <ResponsiveDialogBody class="space-y-4 pb-2">
-            <div class="space-y-2">
-              <Label>{{ t('duties.shifts.fields.title') }}</Label>
-              <Input v-model="slotForm.title" data-testid="input-shift-title" required />
-            </div>
-            <div class="space-y-2">
-              <Label>{{ t('duties.shifts.fields.description') }}</Label>
-              <Input v-model="slotForm.description" />
-            </div>
-            <div class="space-y-2">
-              <Label>{{ t('duties.shifts.fields.date') }}</Label>
-              <DatePicker v-model="slotDate" :placeholder="t('duties.shifts.pickDate')" />
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div class="space-y-2">
-                <Label>{{ t('duties.shifts.fields.startTime') }}</Label>
-                <TimePicker v-model="slotForm.start_time" />
-              </div>
-              <div class="space-y-2">
-                <Label>{{ t('duties.shifts.fields.endTime') }}</Label>
-                <TimePicker v-model="slotForm.end_time" />
-              </div>
-            </div>
-            <div class="grid items-start gap-4 sm:grid-cols-2">
-              <div class="space-y-2">
-                <Label for="shift-location">{{ t('duties.shifts.fields.location') }}</Label>
-                <LocationPicker
-                  v-model:location-id="slotForm.location_id"
-                  v-model:text="slotForm.location"
-                  :event-id="task?.event_id"
-                  input-id="shift-location"
-                  priority
-                />
-              </div>
-              <div class="space-y-2">
-                <Label>{{ t('duties.shifts.fields.category') }}</Label>
-                <Input v-model="slotForm.category" />
-              </div>
-            </div>
-            <div class="space-y-2">
-              <Label>{{ t('duties.shifts.fields.maxBookings') }}</Label>
-              <Input v-model.number="slotForm.max_bookings" type="number" min="1" required />
-            </div>
-          </ResponsiveDialogBody>
-          <ResponsiveDialogFooter>
-            <Button type="button" variant="outline" @click="showCreateShiftDialog = false">
-              {{ t('common.actions.cancel') }}
-            </Button>
-            <Button type="submit" data-testid="btn-create-shift">{{
-              t('common.actions.create')
-            }}</Button>
-          </ResponsiveDialogFooter>
-        </form>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    <SingleShiftDialog
+      v-if="task && canManageShifts"
+      v-model:open="showCreateShiftDialog"
+      :task="task"
+      @created="loadShifts"
+    />
 
     <LocationFormDialog
       v-if="sharedLocationDetail && task?.event_id && canAdminEvent"

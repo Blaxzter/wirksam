@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import VenueLocationSheet from '@/components/venue-map/VenueLocationSheet.vue'
@@ -141,5 +141,40 @@ describe('VenueLocationSheet', () => {
     // Running the task, or a task without vouchers: helpers may still turn up.
     expect(wrapper.find('[data-testid="sheet-book-s-mine"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="sheet-book-s-plain"]').exists()).toBe(true)
+  })
+
+  it('counts only the free places that can still be booked', async () => {
+    vi.setSystemTime(new Date(2026, 9, 12, 12, 30))
+    const later = { start_time: '14:00:00', end_time: '16:00:00' }
+    const stat = { location_id: 'a', capacity: 4, booked: 0 }
+    const text = async (shifts: LocationShiftRead[]) => {
+      get.mockResolvedValueOnce({ data: shifts })
+      const wrapper = mount(VenueLocationSheet, {
+        props: { location: place('a'), day: '2026-10-12', open: true, stat: stat as never },
+        global: { plugins: [i18n], stubs },
+      })
+      await flushPromises()
+      return wrapper.get('[data-testid="location-open-slots"]').text()
+    }
+    expect(await text([shift('over'), { ...shift('later'), ...later }])).toContain('2')
+    expect(await text([shift('over'), { ...shift('over-too') }])).toBe(
+      i18n.global.t('venueMap.panel.noneLeft'),
+    )
+  })
+
+  it("leaves out the generator's title, which repeats the task and the time", async () => {
+    get.mockResolvedValueOnce({
+      data: [
+        { ...shift('s-gen'), title: 'Bar 10:00-12:00' },
+        { ...shift('s-own'), title: 'Bar 2nd counter' },
+      ],
+    })
+    const wrapper = mount(VenueLocationSheet, {
+      props: { location: place('a'), day: '2026-10-12', open: true },
+      global: { plugins: [i18n], stubs },
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="sheet-shift-s-gen"]').text()).not.toContain('·')
+    expect(wrapper.get('[data-testid="sheet-shift-s-own"]').text()).toContain('Bar 2nd counter')
   })
 })

@@ -19,7 +19,8 @@
         "share": "Share",
         "shareAgain": "Share again",
         "shareAsOne": "Share as one list",
-        "show": "Show"
+        "show": "Show",
+        "sortAndMore": "Sort and more"
     },
     "bulk": {
         "confirmEnd": "Yes, end",

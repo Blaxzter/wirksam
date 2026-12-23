@@ -24,13 +24,20 @@ const Content = defineComponent({
   template: '<div><slot /></div>',
 })
 
+const Shell = defineComponent({
+  name: 'ResponsiveDialog',
+  props: { open: Boolean },
+  emits: ['update:open'],
+  template: '<div><slot /></div>',
+})
+
 function mountDialog() {
   return mount(GlobalDialog, {
     attachTo: document.body,
     global: {
       plugins: [i18n],
       stubs: {
-        ResponsiveDialog: passthrough,
+        ResponsiveDialog: Shell,
         ResponsiveDialogContent: Content,
         ResponsiveDialogHeader: passthrough,
         ResponsiveDialogTitle: passthrough,
@@ -99,5 +106,28 @@ describe('GlobalDialog', () => {
     wrapper.findComponent(Content).vm.$emit('closeAutoFocus', event)
 
     expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('has words on its buttons and no icons, like every other dialog', async () => {
+    const wrapper = mountDialog()
+    void useDialogStore().confirm({ text: 'End this list?', variant: 'destructive' })
+    await flushPromises()
+
+    expect(wrapper.findAll('button')).toHaveLength(2)
+    expect(wrapper.findAll('button svg')).toHaveLength(0)
+  })
+
+  it('answers with no when it is closed by the X, Escape or a tap outside', async () => {
+    const wrapper = mountDialog()
+    const answer = useDialogStore().confirm({ text: 'Sure?' })
+    await flushPromises()
+    expect(wrapper.findComponent(Shell).props('open')).toBe(true)
+
+    // All three reach the app as one event.
+    wrapper.findComponent(Shell).vm.$emit('update:open', false)
+    await flushPromises()
+
+    await expect(answer).resolves.toBe(false)
+    expect(wrapper.findComponent(Shell).props('open')).toBe(false)
   })
 })

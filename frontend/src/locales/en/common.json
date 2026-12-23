@@ -66,6 +66,12 @@
         "info": {
             "okText": "OK",
             "title": "Information"
+        },
+        "unsaved": {
+            "cancel": "Keep editing",
+            "confirm": "Discard",
+            "text": "What you changed here has not been saved yet.",
+            "title": "Discard your changes?"
         }
     },
     "errors": {
@@ -90,7 +96,7 @@
             "unauthorized": "Your sign-in is no longer valid. Please log in again.",
             "updateProject": "Failed to update project",
             "updateTask": "Failed to update task",
-            "validation": "Please check your entry: {message}"
+            "validation": "Something you entered is not quite right yet. Please check it and try again."
         },
         "boundary": {
             "description": "This page could not be displayed because of an unexpected error.",
@@ -157,6 +163,7 @@
         "endDateBeforeStart": "End date must be after start date",
         "invalid": "Please take another look at this entry.",
         "invalidDate": "Please choose a valid date.",
+        "invalidTime": "Please enter a time like 09:00.",
         "listMax": "Pick at most {max}.",
         "listMin": "Pick at least {min}.",
         "numberMax": "Pick {max} or less.",

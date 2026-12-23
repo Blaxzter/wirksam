@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The frame of the pages a shared list's guests open: the list behind
- * `/l/<code>` and the page that manages their sign-ups.
+ * `/l/<code>` and the page that manages their sign-ups. An unknown address is
+ * shown in it too (`router/routes.ts`).
  *
  * Deliberately bare. Whoever lands here came from a link in a group chat or a
  * QR code at a stand, has no account and is here for one thing, so there is

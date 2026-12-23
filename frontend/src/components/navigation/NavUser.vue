@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { BadgeCheck, Bell, ChevronsUpDown, Globe, LogOut, Moon, Sun } from '@lucide/vue'
+import {
+  ArrowLeftRight,
+  BadgeCheck,
+  Bell,
+  ChevronsUpDown,
+  Globe,
+  LogOut,
+  Moon,
+  Sun,
+} from '@lucide/vue'
 import { useColorMode } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
@@ -30,6 +39,8 @@ import {
 import InstallAppMenuItem from '@/components/navigation/InstallAppMenuItem.vue'
 import LegalMenuLinks from '@/components/navigation/LegalMenuLinks.vue'
 
+import { initials } from '@/lib/utils'
+
 const { isMobile } = useSidebar()
 const authStore = useAuthStore()
 const mode = useColorMode()
@@ -53,21 +64,7 @@ const avatarUrl = useAvatarUrl(() => authStore.profile)
 /** "Install app" may answer in a dialog (`InstallAppMenuItem`). */
 const menu = useMenuAction()
 
-// Create initials for fallback
-const initials = computed(() => {
-  if (user.value?.name) {
-    return user.value.name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2)
-  }
-  if (user.value?.email) {
-    return user.value.email[0].toUpperCase()
-  }
-  return 'U'
-})
+const avatarInitials = computed(() => initials(user.value?.name || user.value?.email))
 </script>
 
 <template>
@@ -83,7 +80,7 @@ const initials = computed(() => {
             <Avatar class="h-8 w-8 rounded-lg">
               <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
               <AvatarFallback class="rounded-lg">
-                {{ initials }}
+                {{ avatarInitials }}
               </AvatarFallback>
             </Avatar>
             <div class="grid flex-1 text-left text-sm leading-tight">
@@ -105,7 +102,7 @@ const initials = computed(() => {
               <Avatar class="h-8 w-8 rounded-lg">
                 <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
                 <AvatarFallback class="rounded-lg">
-                  {{ initials }}
+                  {{ avatarInitials }}
                 </AvatarFallback>
               </Avatar>
               <div class="grid flex-1 text-left text-sm leading-tight">
@@ -129,6 +126,16 @@ const initials = computed(() => {
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
+            <!-- As in the phone's "More" sheet. Not in a demo, whose guest has
+                 one event and no way back from the picker. -->
+            <DropdownMenuItem
+              v-if="!authStore.profile?.is_sandbox"
+              data-testid="nav-user-change-event"
+              @click="$router.push({ name: 'select-event', query: { mode: 'switch' } })"
+            >
+              <ArrowLeftRight />
+              {{ $t('duties.selectEvent.changeEvent') }}
+            </DropdownMenuItem>
             <DropdownMenuItem
               data-testid="nav-user-settings"
               @click="$router.push({ name: 'settings' })"

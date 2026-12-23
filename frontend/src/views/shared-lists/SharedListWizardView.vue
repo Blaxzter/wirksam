@@ -279,14 +279,18 @@ const tasksBlocker = computed(() => {
 
 const tasksDone = computed(() => shiftsReady.value && tasksBlocker.value === '')
 
-const settingsBlocker = computed(() => {
+const settingsProblem = computed<SettingsBlocker | null>(() => {
   const [first] = settingsBlockers(draft.value, {
     today: today.value,
     lastDate: lastIncluded.value?.date ?? null,
     checkClosing: checksSelection.value,
   })
-  return first ? describeSettingsBlocker(first) : ''
+  return first ?? null
 })
+
+const settingsBlocker = computed(() =>
+  settingsProblem.value ? describeSettingsBlocker(settingsProblem.value) : '',
+)
 
 function blockerOf(section: Section): string {
   if (section === 'tasks') return tasksBlocker.value
@@ -310,6 +314,15 @@ const stepBlockedReason = computed(() => {
   const section = activeSection.value
   if (!isDirty.value && !revealed.value.has(section)) return ''
   return blockerOf(section)
+})
+
+/** The settings' problem at its field: the same words, on the heading or on the closing day. */
+const fieldErrors = computed(() => {
+  const problem = activeSection.value === 'settings' ? settingsProblem.value : null
+  if (!problem || !stepBlockedReason.value) return { title: '', endsOn: '' }
+  return problem.kind === 'no_title'
+    ? { title: stepBlockedReason.value, endsOn: '' }
+    : { title: '', endsOn: stepBlockedReason.value }
 })
 
 // --- Steps --------------------------------------------------------------
@@ -343,6 +356,14 @@ function stepHasProblem(section: Section): boolean {
  */
 function focusStepHeading() {
   document.querySelector<HTMLElement>('[data-testid="wizard-step-heading"]')?.focus()
+}
+
+/** The settings are long: whoever pressed the button lands on the field that stops them. */
+async function focusInvalidField() {
+  await nextTick()
+  document
+    .querySelector<HTMLElement>('[data-testid="wizard-step-card"] [aria-invalid="true"]')
+    ?.focus()
 }
 
 function goToSection(section: Section) {
@@ -474,7 +495,8 @@ function buildMessage(list: SharedListDetail): string {
 async function submit() {
   if (submitting.value || !event.value) return
   reveal('settings')
-  if (settingsBlocker.value || !tasksDone.value) return
+  if (settingsBlocker.value) return void focusInvalidField()
+  if (!tasksDone.value) return
   submitting.value = true
   try {
     if (saved.value && changes.value) {
@@ -573,6 +595,7 @@ function openPreview() {
       <Stepper
         data-testid="wizard-stepper"
         class="w-full items-start gap-0"
+        :aria-label="t('sharedListWizard.stepsLabel')"
         :linear="false"
         :model-value="currentStepNumber"
         @update:model-value="onStepChange"
@@ -607,6 +630,7 @@ function openPreview() {
             </StepperIndicator>
             <!-- Below sm the words go and the numbers stay; the footer names the step. -->
             <StepperTitle
+              as="span"
               class="hidden text-xs sm:block"
               :class="
                 section === activeSection
@@ -625,6 +649,7 @@ function openPreview() {
       <Card data-testid="wizard-step-card">
         <CardHeader>
           <CardTitle
+            as="h2"
             data-testid="wizard-step-heading"
             tabindex="-1"
             class="flex items-center gap-2 outline-none"
@@ -672,6 +697,8 @@ function openPreview() {
             :max-options="maxOptions"
             :last-shift="lastIncluded"
             :today="today"
+            :title-error="fieldErrors.title"
+            :ends-on-error="fieldErrors.endsOn"
           />
           <WizardShareStep
             v-else-if="created"
@@ -683,9 +710,11 @@ function openPreview() {
         </CardContent>
 
         <CardFooter class="flex-col items-stretch gap-3 border-t">
+          <!-- An alert only where no field takes the message with the focus. -->
           <p
             v-if="stepBlockedReason"
             id="wizard-step-blocked"
+            :role="fieldErrors.title || fieldErrors.endsOn ? undefined : 'alert'"
             class="flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive"
             data-testid="wizard-step-blocked"
           >

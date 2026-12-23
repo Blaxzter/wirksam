@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import {
   AlertCircle,
+  CalendarPlus,
   ChevronDown,
   ChevronRight,
   MapPin,
@@ -161,6 +162,20 @@ interface BookingGroup {
 }
 
 const searchQuery = ref('')
+const searchInput = useTemplateRef<InstanceType<typeof Input>>('searchInput')
+
+/** The list shows less than it does by itself, so an empty one may just be the filter. */
+const isNarrowed = computed(
+  () => !!searchQuery.value.trim() || dateFrom.value !== null || dateTo.value !== null,
+)
+
+/** The button that calls this goes away with the empty list, so focus moves to the search. */
+function clearFilters() {
+  searchQuery.value = ''
+  dateFrom.value = null
+  dateTo.value = null
+  ;(searchInput.value?.$el as HTMLElement | undefined)?.focus()
+}
 
 const filteredBookings = computed(() => {
   let result = bookings.value
@@ -314,19 +329,27 @@ onMounted(loadBookings)
 </script>
 
 <template>
-  <div class="@container mx-auto flex max-w-[70rem] flex-col gap-4 sm:gap-6">
+  <div class="@container mx-auto flex max-w-6xl flex-col gap-4 sm:gap-6">
     <!-- Header: what this is and whose, and how the list is arranged -->
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="min-w-0">
         <h1
           data-testid="page-heading"
-          class="text-[1.625rem] leading-tight font-bold tracking-tight sm:text-[2rem]"
+          class="text-2xl font-bold sm:text-3xl"
         >
           {{ t('duties.bookings.title') }}
         </h1>
         <p class="mt-0.5 text-sm text-muted-foreground sm:mt-1 sm:text-[15px]">
           {{ authStore.selectedEvent?.name ?? t('duties.bookings.subtitle') }}
         </p>
+        <RouterLink
+          :to="{ name: 'settings', params: { section: 'calendar' } }"
+          class="mt-1 -ml-1 inline-flex min-h-9 items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          data-testid="link-calendar"
+        >
+          <CalendarPlus class="size-4 shrink-0" aria-hidden="true" />
+          {{ t('duties.bookings.addToCalendar') }}
+        </RouterLink>
       </div>
       <div
         role="group"
@@ -382,9 +405,11 @@ onMounted(loadBookings)
       <div class="relative min-w-0 flex-1 sm:basis-80">
         <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
+          ref="searchInput"
           v-model="searchQuery"
           data-testid="input-search"
           :placeholder="t('common.actions.search')"
+          :aria-label="t('common.actions.search')"
           class="h-11 pl-10"
         />
       </div>
@@ -457,7 +482,9 @@ onMounted(loadBookings)
       </Popover>
 
       <!-- One height for the row, the search's: the date picker's trigger is its own -->
-      <div class="hidden sm:contents [&>button]:h-11 [&>button]:px-3.5">
+      <div
+        class="hidden sm:contents [&>button]:h-11 [&>button]:px-3.5 [&>div>button:first-child]:h-11 [&>div>button:first-child]:px-3.5"
+      >
         <DateRangePicker
           :date-from="dateFrom"
           :date-to="dateTo"
@@ -470,6 +497,7 @@ onMounted(loadBookings)
         <Button
           data-testid="btn-toggle-cancelled"
           :variant="showCancelled ? 'default' : 'outline'"
+          :aria-pressed="showCancelled"
           @click="showCancelled = !showCancelled"
         >
           <XCircle class="h-4 w-4 mr-1.5" />
@@ -483,9 +511,26 @@ onMounted(loadBookings)
       {{ t('common.states.loading') }}
     </div>
 
-    <!-- Empty -->
-    <div v-else-if="sortedBookings.length === 0" class="text-center py-12 text-muted-foreground">
-      {{ t('duties.bookings.empty') }}
+    <!-- Empty: nothing fits the search or the dates, or there is nothing at all -->
+    <div
+      v-else-if="sortedBookings.length === 0"
+      class="flex flex-col items-center gap-4 py-12 text-center text-muted-foreground"
+      data-testid="bookings-empty"
+    >
+      <template v-if="isNarrowed">
+        <p>{{ t('duties.bookings.noMatch') }}</p>
+        <Button variant="outline" data-testid="btn-clear-filters" @click="clearFilters">
+          {{ t('duties.bookings.clearFilters') }}
+        </Button>
+      </template>
+      <template v-else>
+        <p>{{ t('duties.bookings.empty') }}</p>
+        <Button as-child>
+          <RouterLink :to="{ name: 'tasks' }" data-testid="link-find-shift">
+            {{ t('dashboard.home.findShift') }}
+          </RouterLink>
+        </Button>
+      </template>
     </div>
 
     <!-- Bookings, in time order or grouped by task or place -->

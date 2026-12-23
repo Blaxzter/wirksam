@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import i18n from '@/locales/i18n'
 import AvailabilityView from '@/views/events/AvailabilityView.vue'
@@ -25,7 +25,14 @@ vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ confirmDestructi
 vi.mock('@/composables/useFormatters', () => ({
   useFormatters: () => ({ formatDateLabel: (d: string) => d }),
 }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+const unsaved = vi.hoisted(() => ({ isDirty: () => false as boolean }))
+vi.mock('@/composables/useUnsavedChanges', () => ({
+  useUnsavedChanges: (isDirty: () => boolean) => {
+    unsaved.isDirty = isDirty
+  },
+}))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('vue-sonner', () => ({ toast }))
 vi.mock('@/lib/api-errors', () => ({ toastApiError: vi.fn() }))
 
 const passThrough = { template: '<div><slot /></div>' }
@@ -116,9 +123,9 @@ describe('AvailabilityView across midnight', () => {
     const w = await mountView()
     expect(painted(w, 0)).toEqual([0, 1])
     expect(painted(w, 1)).toEqual([20])
-    expect(
-      w.get('[data-testid="switch-open-for-assignment"]').attributes('data-state'),
-    ).toBe('checked')
+    expect(w.get('[data-testid="switch-open-for-assignment"]').attributes('data-state')).toBe(
+      'checked',
+    )
   })
 
   it('shows a daily window past midnight as one range', async () => {
@@ -131,5 +138,91 @@ describe('AvailabilityView across midnight', () => {
     const w = await mountView()
     expect(w.get('[data-testid="daily-day-0"]').text()).toContain('22:00–02:00')
     expect(w.find('[data-testid="daily-ends-next-day"]').exists()).toBe(true)
+  })
+})
+
+describe('AvailabilityView: unsaved changes', () => {
+  it('guards the page only while something is unsaved', async () => {
+    evening(null)
+    const w = mount(AvailabilityView, {
+      global: { plugins: [i18n], stubs: { HintTooltip: passThrough, ScrollRow: passThrough } },
+    })
+    // Still loading: nothing of yours is on the page yet.
+    expect(unsaved.isDirty()).toBe(false)
+    await flushPromises()
+    expect(unsaved.isDirty()).toBe(false)
+
+    await column(w, 0)[0].trigger('click')
+    expect(unsaved.isDirty()).toBe(true)
+
+    await w.get('[data-testid="btn-save"]').trigger('click')
+    await flushPromises()
+    expect(unsaved.isDirty()).toBe(false)
+    expect(toast.success).toHaveBeenCalledWith('Your availability is saved.')
+  })
+
+  it('moves focus to the title once saving has disabled the button', async () => {
+    evening(null)
+    const w = mount(AvailabilityView, {
+      attachTo: document.body,
+      global: { plugins: [i18n], stubs: { HintTooltip: passThrough, ScrollRow: passThrough } },
+    })
+    await flushPromises()
+    await column(w, 0)[0].trigger('click')
+    const save = w.get<HTMLElement>('[data-testid="btn-save"]')
+    save.element.focus()
+    await save.trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('[data-testid="page-heading"]').element)
+    w.unmount()
+  })
+
+  it('says "1 hour" and "1 day"', async () => {
+    evening(null)
+    const w = await mountView()
+    const summary = () => w.get('[data-testid="section-my-availability"]').text()
+    expect(summary()).toMatch(/0\s*hours\s*·\s*0\s*days/)
+    await column(w, 0)[0].trigger('click')
+    expect(summary()).toMatch(/1\s*hour\s*·\s*1\s*day(?!s)/)
+  })
+
+  it('can clear saved hours without a change before it', async () => {
+    evening({
+      availability_type: 'specific_dates',
+      available_dates: [
+        { id: 'd1', slot_date: '2027-07-02', start_time: '20:00:00', end_time: '21:00:00' },
+      ],
+    })
+    const w = await mountView()
+    await w.get('[data-testid="btn-clear-all"]').trigger('click')
+    expect(painted(w, 0)).toEqual([])
+    expect(w.get('[data-testid="btn-clear-all"]').attributes('disabled')).toBeDefined()
+    expect(unsaved.isDirty()).toBe(true)
+  })
+})
+
+describe('AvailabilityView on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: true,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('has one labelled save button, in a bar that says what is unsaved', async () => {
+    evening(null)
+    const w = await mountView()
+    const bar = w.get('[data-testid="availability-save-bar"]')
+    expect(bar.text()).toBe('Save changes')
+
+    await column(w, 0)[0].trigger('click')
+    expect(bar.text()).toContain('Unsaved changes')
+    expect(w.findAll('[data-testid="btn-save"]')).toHaveLength(1)
+    expect(w.get('[data-testid="btn-availability-menu"]').attributes('aria-label')).toBe(
+      'More actions',
+    )
   })
 })

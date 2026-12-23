@@ -164,6 +164,8 @@ describe('SelectionBar', () => {
     expect(byTestId(w, 'selection-message').exists()).toBe(false)
     expect(document.activeElement).toBe(confirm.element)
 
+    await confirm.trigger('keydown', { key: 'Escape' })
+    expect(w.emitted('cancel')).toHaveLength(1)
     await w.setProps({ confirming: false })
     await flushPromises()
     expect(document.activeElement).toBe(byTestId(w, 'selection-action-end').element)

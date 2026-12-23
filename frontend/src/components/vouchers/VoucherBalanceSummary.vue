@@ -14,7 +14,8 @@ import { signedVoucherAmount } from '@/lib/vouchers'
  * number comes from (earned, used, corrections).
  *
  * The tiles' icons are a phone's: there the labels sit in narrow tiles and the
- * icon finds the one you look for; wider, the words are enough.
+ * icon finds the one you look for; wider, the words are enough. On the smallest
+ * phones the word needs the icon's room.
  */
 const props = defineProps<{
   summary: VoucherBalance
@@ -77,10 +78,18 @@ const tiles = computed(() => [
     </p>
 
     <dl class="mt-3.5 grid grid-cols-3 gap-2">
-      <div v-for="tile in tiles" :key="tile.key" class="min-w-0 rounded-xl bg-muted/60 px-3 py-2.5">
+      <div
+        v-for="tile in tiles"
+        :key="tile.key"
+        class="min-w-0 rounded-xl bg-muted/60 px-2 py-2.5 min-[380px]:px-3"
+      >
         <dt class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <component :is="tile.icon" class="size-[13px] shrink-0 sm:hidden" aria-hidden="true" />
-          <span class="truncate">{{ tile.label }}</span>
+          <component
+            :is="tile.icon"
+            class="hidden size-[13px] shrink-0 min-[380px]:max-sm:block"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 hyphens-auto break-words">{{ tile.label }}</span>
         </dt>
         <dd class="mt-0.5 text-xl font-bold tabular-nums" :data-testid="tile.testid">
           {{ tile.value }}

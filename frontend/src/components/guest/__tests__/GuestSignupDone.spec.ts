@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useDialogStore } from '@/stores/dialog'
 
 import GuestSignupDone from '@/components/guest/GuestSignupDone.vue'
 
 import type { PublicSharedList, PublicShift, PublicSignupResult } from '@/client/types.gen'
-import { IDLE_RESET_MS } from '@/lib/guest-signup'
+import { IDLE_RESET_MS, IDLE_WARNING_S } from '@/lib/guest-signup'
 import i18n from '@/locales/i18n'
 
 /**
@@ -14,7 +17,8 @@ import i18n from '@/locales/i18n'
  * next, and the hand-over on a shared device. The clearing itself is the
  * store's (`stores/__tests__/guestSignup.spec.ts`) and the page's
  * (`SharedListPublicView.spec.ts`); this step only has to ask for it, on the
- * button and after two quiet minutes.
+ * button and after two quiet minutes. A link that exists nowhere but here must
+ * not go without a question.
  */
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn() }))
@@ -74,19 +78,22 @@ type Props = {
   list: PublicSharedList
   mailedTo: string | null
   linkToKeep: string | null
+  linkSaved?: boolean
+  mailMissing?: boolean
   undoing?: boolean
 }
 
 const mounted: VueWrapper[] = []
 
 function mountDone(props: Partial<Props> = {}) {
-  const wrapper = mount(GuestSignupDone, {
+  const wrapper: VueWrapper = mount(GuestSignupDone, {
     props: {
       result: result(),
       list: list(),
       mailedTo: 'anna@example.org',
       linkToKeep: null,
       ...props,
+      'onUpdate:linkSaved': (saved: boolean) => void wrapper.setProps({ linkSaved: saved }),
     },
     attachTo: document.body,
     global: { plugins: [i18n] },
@@ -97,7 +104,17 @@ function mountDone(props: Partial<Props> = {}) {
 
 const byTestId = (wrapper: VueWrapper, id: string) => wrapper.find(`[data-testid="${id}"]`)
 
+/** The dialog is a portal, so it is outside the wrapper. */
+const stillThere = () => document.querySelector<HTMLElement>('[data-testid="guest-still-there"]')
+
+const shownLink = {
+  result: result({ email: null, mail_queued: false, show_manage_link: true }),
+  mailedTo: null,
+  linkToKeep: 'guest-token',
+}
+
 beforeEach(() => {
+  setActivePinia(createPinia())
   i18n.global.locale.value = 'en'
   toast.success.mockReset()
   toast.info.mockReset()
@@ -213,19 +230,105 @@ describe('GuestSignupDone', () => {
   it('hands over by itself after two minutes without a touch, and not before', async () => {
     vi.useFakeTimers()
     const wrapper = mountDone()
-    vi.advanceTimersByTime(IDLE_RESET_MS - 1_000)
-    await flushPromises()
-    expect(wrapper.emitted('next')).toBeUndefined()
+    const warnAfter = IDLE_RESET_MS - IDLE_WARNING_S * 1_000
+    await vi.advanceTimersByTimeAsync(warnAfter - 1_000)
+    expect(stillThere()).toBeNull()
 
     // A touch starts the two minutes again.
     window.dispatchEvent(new Event('mousemove'))
-    vi.advanceTimersByTime(IDLE_RESET_MS - 1_000)
+    await vi.advanceTimersByTimeAsync(warnAfter - 1_000)
+    expect(stillThere()).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(stillThere()?.textContent).toContain('30 seconds')
+    await vi.advanceTimersByTimeAsync((IDLE_WARNING_S - 1) * 1_000)
+    expect(wrapper.emitted('next')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(wrapper.emitted('next')).toHaveLength(1)
+  })
+
+  it('stays for somebody who says they are still there, and asks again later', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountDone()
+    await vi.advanceTimersByTimeAsync(IDLE_RESET_MS - 5_000)
+    stillThere()!.querySelector<HTMLElement>('[data-testid="btn-guest-stay"]')!.click()
+    window.dispatchEvent(new Event('mousemove'))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(wrapper.emitted('next')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(IDLE_RESET_MS)
+    expect(wrapper.emitted('next')).toHaveLength(1)
+  })
+
+  it('does not count down on an unsaved link while the page is out of sight', async () => {
+    vi.useFakeTimers()
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    const wrapper = mountDone(shownLink)
+    await vi.advanceTimersByTimeAsync(IDLE_RESET_MS * 3)
+    expect(wrapper.emitted('next')).toBeUndefined()
+    expect(stillThere()?.textContent).toContain('30 seconds')
+
+    // Back on the page, the seconds start from the top.
+    hidden.mockReturnValue(false)
+    await vi.advanceTimersByTimeAsync((IDLE_WARNING_S - 1) * 1_000)
+    expect(wrapper.emitted('next')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(wrapper.emitted('next')).toHaveLength(1)
+    hidden.mockRestore()
+  })
+
+  it('asks once before an unsaved link goes to the next person', async () => {
+    const wrapper = mountDone(shownLink)
+    const dialog = useDialogStore()
+
+    await byTestId(wrapper, 'btn-guest-next').trigger('click')
+    expect(dialog.dialog.isOpen).toBe(true)
+    dialog.close()
     await flushPromises()
     expect(wrapper.emitted('next')).toBeUndefined()
 
-    vi.advanceTimersByTime(1_000)
+    await byTestId(wrapper, 'btn-guest-next').trigger('click')
+    await dialog.dialog.onConfirm?.()
     await flushPromises()
     expect(wrapper.emitted('next')).toHaveLength(1)
+  })
+
+  it('asks nothing once the link was copied, by button or by hand', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    })
+    for (const save of [
+      (w: VueWrapper) => byTestId(w, 'btn-copy-manage-link').trigger('click'),
+      (w: VueWrapper) => byTestId(w, 'guest-manage-link').trigger('copy'),
+    ]) {
+      const wrapper = mountDone(shownLink)
+      await save(wrapper)
+      await flushPromises()
+      await byTestId(wrapper, 'btn-guest-next').trigger('click')
+      expect(wrapper.emitted('next')).toHaveLength(1)
+    }
+    expect(useDialogStore().dialog.isOpen).toBe(false)
+  })
+
+  it('takes the question along when the phone’s Back leaves the step', async () => {
+    const wrapper = mountDone(shownLink)
+    await byTestId(wrapper, 'btn-guest-next').trigger('click')
+    expect(useDialogStore().dialog.isOpen).toBe(true)
+    wrapper.unmount()
+    mounted.splice(mounted.indexOf(wrapper), 1)
+    await flushPromises()
+    expect(useDialogStore().dialog.isOpen).toBe(false)
+    expect(wrapper.emitted('next')).toBeUndefined()
+  })
+
+  it('says that the mail did not go out, above the link it shows instead', () => {
+    expect(byTestId(mountDone(shownLink), 'guest-done-mail-missing').exists()).toBe(false)
+    const wrapper = mountDone({ ...shownLink, mailMissing: true })
+    expect(byTestId(wrapper, 'guest-done-keep-link').text()).toContain(
+      i18n.global.t('guestSignup.done.keepLink.mailMissing'),
+    )
   })
 
   it('asks the guest not to pass the link on, under the mail and under the link', async () => {

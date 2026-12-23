@@ -1,7 +1,35 @@
 import i18n from '@/locales/i18n'
 
+/** Older importers take `initials` from here; it lives in `@/lib/utils`. */
+export { initials } from '@/lib/utils'
+
+/**
+ * "Dec 21, 2026" / "21.12.2026": the month is a word in English, because
+ * "3/4/2026" is March to some readers and April to others.
+ */
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString(i18n.global.locale.value)
+  return new Date(dateStr).toLocaleDateString(i18n.global.locale.value, { dateStyle: 'medium' })
+}
+
+/**
+ * A time of day as people type it, as "HH:MM", or null when it is none:
+ * 9, 9:00, 0900, 9.30, "9 Uhr" and "9pm" are all understood. 24:00 is midnight.
+ */
+export function parseTimeInput(text: string): string | null {
+  const match =
+    /^(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(?:uhr|h)?\s*(?:([ap])\.?m\.?)?$/i.exec(text.trim()) ??
+    /^(\d{1,2})(\d{2})$/.exec(text.trim())
+  if (!match) return null
+  const [, h, m = '00', half] = match
+  let hours = Number(h)
+  if (half) {
+    if (hours < 1 || hours > 12) return null
+    hours = (hours % 12) + (half.toLowerCase() === 'p' ? 12 : 0)
+  } else if (hours === 24 && m === '00') {
+    hours = 0
+  }
+  if (hours > 23 || Number(m) > 59) return null
+  return `${String(hours).padStart(2, '0')}:${m}`
 }
 
 /**
@@ -61,16 +89,4 @@ export function firstNamesPreview(
     .slice(0, Math.max(0, limit))
     .map((n) => firstName(n).split('@')[0] || n)
   return { shown, more: names.length - shown.length }
-}
-
-/** Two letters for an avatar fallback, skipping a "[DEMO]" style prefix. */
-export function initials(name: string | null | undefined): string {
-  const words = (name ?? '')
-    .replace(/^\[[^\]]*\]\s*/, '')
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-  if (words.length === 0) return '?'
-  const first = words[0]!.charAt(0)
-  const second = words.length > 1 ? words[1]!.charAt(0) : words[0]!.charAt(1)
-  return (first + second).toUpperCase()
 }

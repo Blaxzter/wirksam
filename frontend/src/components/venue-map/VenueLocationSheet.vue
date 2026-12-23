@@ -28,6 +28,8 @@ const props = defineProps<{
   /** The day shown on the map, `YYYY-MM-DD`. */
   day: string
   stat?: VenueLocationStat | null
+  /** Whether the place has a pin on the plan shown. */
+  pinned?: boolean
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -63,6 +65,7 @@ const dayLabel = computed(() =>
           :stat="stat ?? null"
           :active="open"
           :show-heading="false"
+          :pinned="pinned"
           @booked="emit('booked')"
         />
       </ResponsiveDialogBody>

@@ -157,6 +157,7 @@ defineExpose({ ready })
                 :options="options"
                 :bookings="bookings"
                 :can-see-contacts="section.canSeeContacts"
+                :level="section.heading ? 3 : 2"
               />
             </section>
           </div>

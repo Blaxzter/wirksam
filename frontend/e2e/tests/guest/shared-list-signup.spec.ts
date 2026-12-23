@@ -53,6 +53,15 @@ async function signUp(page: Page, shiftId: string, fields: { name: string; email
   return sent
 }
 
+/** Hand over on the done step. Without a mail it shows the only link there is, and asks first. */
+async function nextPerson(page: Page) {
+  const link = page.getByTestId('guest-done-keep-link')
+  await expect(page.getByTestId('guest-done-mail').or(link)).toBeVisible()
+  const asks = await link.isVisible()
+  await page.getByTestId('btn-guest-next').click()
+  if (asks) await page.getByTestId('btn-dialog-confirm').click()
+}
+
 test.describe('Guest – signing up on a shared list', () => {
   test.beforeEach(async ({ page }) => {
     await pinBrowserPreferences(page)
@@ -171,9 +180,10 @@ test.describe('Guest – signing up on a shared list', () => {
       name: 'Grace Guest',
       email: 'grace.next@test.example.com',
     })
-    await page.getByTestId('btn-guest-next').click()
+    await nextPerson(page)
 
     await expect(page.getByTestId('public-shift-list')).toBeVisible()
+    await expect(page.getByTestId('guest-visit')).toHaveCount(0)
     await page.getByTestId(`btn-pick-shift-${seed.shifts[1]!.id}`).click()
     await expect(page.getByTestId('guest-input-name')).toHaveValue('')
     await expect(page.getByTestId('guest-input-email')).toHaveValue('')
@@ -215,6 +225,32 @@ test.describe('Guest – signing up on a shared list', () => {
     await expect(page.getByTestId('form-error')).toHaveText(
       'This shift has just filled up. Please pick another one.',
     )
+    // Another shift is the way on, with the fields kept.
+    await page.getByTestId('btn-guest-pick-another').click()
+    await expect(page.getByTestId(`btn-pick-shift-${shiftId}`)).toBeDisabled()
+    await page.getByTestId(`btn-pick-shift-${seed.shifts[1]!.id}`).click()
+    await expect(page.getByTestId('guest-input-name')).toHaveValue('Slow Sam')
+  })
+
+  test('the browser’s Back leads from the form, and from the end, to the list', async ({
+    page,
+    adminUser,
+  }) => {
+    seed = await seedGuestList(adminUser.email, { list: { ask_email: 'off' } })
+    await openList(page, seed)
+    const shiftId = seed.shifts[0]!.id
+    await page.getByTestId(`btn-pick-shift-${shiftId}`).click()
+    await expect(page.getByTestId('guest-signup-form')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId(`btn-pick-shift-${shiftId}`)).toBeFocused()
+
+    await signUp(page, shiftId, { name: 'Nora Nomail' })
+    const link = await page.getByTestId('guest-manage-link').inputValue()
+    await page.goBack()
+    const card = page.locator(`[data-testid="public-shift"][data-shift-id="${shiftId}"]`)
+    await expect(card.getByTestId('public-shift-taken')).toHaveText("You're in")
+    await page.getByTestId('btn-guest-visit').click()
+    await expect(page.getByTestId('guest-manage-link')).toHaveValue(link)
   })
 
   test('checks the fields before sending, in the order they are laid out', async ({

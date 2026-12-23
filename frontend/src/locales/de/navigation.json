@@ -1,7 +1,7 @@
 {
     "breadcrumbs": {
         "home": "Startseite",
-        "settings": "Einstellungen",
+        "settings": "Konto",
         "sharedListCreate": "Liste teilen",
         "sharedListDetail": "Liste",
         "sharedListEdit": "Liste bearbeiten"
@@ -65,11 +65,13 @@
                 "label": "Marken"
             }
         },
+        "label": "Hauptmenü",
         "platform": "Plattform",
         "sections": {},
         "toggle": "Menü ein- oder ausblenden",
         "toggleSubmenu": "Untermenü {title} umschalten"
     },
+    "skipToContent": "Zum Inhalt springen",
     "user": {
         "actions": {
             "account": "Konto",

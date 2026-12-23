@@ -6,7 +6,7 @@ import {
   firstNamesPreview,
   formatDate,
   formatHours,
-  initials,
+  parseTimeInput,
   telHref,
 } from '@/lib/format'
 import i18n from '@/locales/i18n'
@@ -37,13 +37,13 @@ describe('formatDate', () => {
   it('formats using the en locale (month first, slash separated)', () => {
     i18n.global.locale.value = 'en'
 
-    expect(formatDate(LOCAL_NOON)).toBe('3/5/2024')
+    expect(formatDate(LOCAL_NOON)).toBe('Mar 5, 2024')
   })
 
   it('formats using the de locale (day first, dot separated)', () => {
     i18n.global.locale.value = 'de'
 
-    expect(formatDate(LOCAL_NOON)).toBe('5.3.2024')
+    expect(formatDate(LOCAL_NOON)).toBe('05.03.2024')
   })
 
   it('picks up the locale at call time, not at import time', () => {
@@ -53,8 +53,8 @@ describe('formatDate', () => {
     i18n.global.locale.value = 'de'
     const asGerman = formatDate(LOCAL_NOON)
 
-    expect(asEnglish).toBe('3/5/2024')
-    expect(asGerman).toBe('5.3.2024')
+    expect(asEnglish).toBe('Mar 5, 2024')
+    expect(asGerman).toBe('05.03.2024')
     expect(asEnglish).not.toBe(asGerman)
   })
 
@@ -62,7 +62,7 @@ describe('formatDate', () => {
     i18n.global.locale.value = 'en'
 
     // Midday UTC stays on the same calendar day for every realistic runner TZ.
-    expect(formatDate('2024-12-24T12:00:00Z')).toBe('12/24/2024')
+    expect(formatDate('2024-12-24T12:00:00Z')).toBe('Dec 24, 2024')
   })
 
   it('accepts a date-only string', () => {
@@ -137,23 +137,6 @@ describe('telHref', () => {
   })
 })
 
-describe('initials', () => {
-  it('takes the first letters of the first two words', () => {
-    expect(initials('Carla Meier')).toBe('CM')
-    expect(initials('anna.schmidt@example.com')).toBe('AS')
-  })
-
-  it('skips a "[DEMO]" style prefix', () => {
-    expect(initials('[DEMO] Carla Meier')).toBe('CM')
-  })
-
-  it('uses two letters of a single word, and "?" for nothing', () => {
-    expect(initials('Marco')).toBe('MA')
-    expect(initials('')).toBe('?')
-    expect(initials(null)).toBe('?')
-  })
-})
-
 describe('firstName', () => {
   it('takes the first word, skipping a "[DEMO]" style prefix', () => {
     expect(firstName('[DEMO] Carla Meier')).toBe('Carla')
@@ -203,4 +186,32 @@ describe('firstNamesPreview', () => {
     expect(firstNamesPreview(['Tomas'], 0)).toEqual({ shown: [], more: 1 })
     expect(firstNamesPreview(['Tomas'], -1)).toEqual({ shown: [], more: 1 })
   })
+})
+
+describe('parseTimeInput', () => {
+  it.each([
+    ['9', '09:00'],
+    ['9:00', '09:00'],
+    ['0900', '09:00'],
+    ['930', '09:30'],
+    [' 14:30 ', '14:30'],
+    ['9.15', '09:15'],
+    ['9h30', '09:30'],
+    ['9 Uhr', '09:00'],
+    ['9pm', '21:00'],
+    ['9:30 p.m.', '21:30'],
+    ['12am', '00:00'],
+    ['12 PM', '12:00'],
+    ['24:00', '00:00'],
+    ['0', '00:00'],
+  ])('reads %s as %s', (typed, time) => {
+    expect(parseTimeInput(typed)).toBe(time)
+  })
+
+  it.each(['', 'soon', '25', '24:30', '9:60', '9:5', '13pm', '0am', '9-11', '12345'])(
+    'has no time for "%s"',
+    (typed) => {
+      expect(parseTimeInput(typed)).toBeNull()
+    },
+  )
 })

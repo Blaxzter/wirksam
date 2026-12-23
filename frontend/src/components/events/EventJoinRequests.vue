@@ -7,6 +7,7 @@ import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { avatarUrlFor } from '@/composables/useAvatarUrl'
+import { useDialog } from '@/composables/useDialog'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import Badge from '@/components/ui/badge/Badge.vue'
@@ -15,6 +16,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 import type { EventJoinRequestRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { rememberPlace } from '@/lib/keep-focus'
+import { initials } from '@/lib/utils'
 
 const props = defineProps<{
   eventId: string
@@ -25,11 +28,19 @@ const emit = defineEmits<{ updated: [] }>()
 
 const { t } = useI18n()
 const { post } = useAuthenticatedClient()
+const { confirmDestructive } = useDialog()
 
 const busyId = ref<string | null>(null)
+/** The requests whose long message is unfolded. */
+const unfolded = ref(new Set<string>())
 
-function initials(request: EventJoinRequestRead): string {
-  return (request.user_name ?? request.user_email ?? '?').slice(0, 2).toUpperCase()
+const personName = (request: EventJoinRequestRead) => request.user_name ?? request.user_email ?? ''
+
+/** More than about four lines on a phone, so it starts folded there. */
+const isLong = (message: string) => message.length > 180 || message.split('\n').length > 4
+
+function toggleMessage(id: string) {
+  if (!unfolded.value.delete(id)) unfolded.value.add(id)
 }
 
 function avatarSrc(request: EventJoinRequestRead): string | undefined {
@@ -37,6 +48,16 @@ function avatarSrc(request: EventJoinRequestRead): string | undefined {
 }
 
 async function decide(request: EventJoinRequestRead, approve: boolean) {
+  if (busyId.value) return
+  const keepFocus = rememberPlace(document.activeElement)
+  if (!approve) {
+    const confirmed = await confirmDestructive({
+      title: t('duties.events.joinRequests.declineConfirmTitle', { name: personName(request) }),
+      text: t('duties.events.joinRequests.declineConfirmText'),
+      confirmText: t('duties.events.joinRequests.decline'),
+    })
+    if (!confirmed) return
+  }
   busyId.value = request.id
   try {
     await post({
@@ -44,11 +65,11 @@ async function decide(request: EventJoinRequestRead, approve: boolean) {
       body: { approve, role: 'member' },
     })
     emit('updated')
+    // The row goes with its buttons.
+    keepFocus()
     toast.success(
       approve
-        ? t('duties.events.joinRequests.approved', {
-            name: request.user_name ?? request.user_email,
-          })
+        ? t('duties.events.joinRequests.approved', { name: personName(request) })
         : t('duties.events.joinRequests.declined'),
     )
   } catch (error) {
@@ -64,7 +85,7 @@ async function decide(request: EventJoinRequestRead, approve: boolean) {
     <CardHeader>
       <div class="flex items-center justify-between gap-2">
         <div class="space-y-1">
-          <CardTitle class="flex items-center gap-2">
+          <CardTitle as="h2" class="flex items-center gap-2">
             <UserCheck class="h-5 w-5 shrink-0" />
             {{ t('duties.events.joinRequests.title') }}
           </CardTitle>
@@ -88,47 +109,76 @@ async function decide(request: EventJoinRequestRead, approve: boolean) {
       <div
         v-for="request in requests"
         :key="request.id"
-        class="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2"
+        class="grid grid-cols-1 gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
         data-testid="join-request-row"
       >
         <div class="flex min-w-0 items-center gap-3">
           <Avatar class="size-7">
             <AvatarImage v-if="avatarSrc(request)" :src="avatarSrc(request)!" />
-            <AvatarFallback class="text-xs">{{ initials(request) }}</AvatarFallback>
+            <AvatarFallback class="text-xs">{{ initials(personName(request)) }}</AvatarFallback>
           </Avatar>
           <div class="min-w-0">
-            <p class="truncate text-sm font-medium leading-none">
-              {{ request.user_name ?? request.user_email }}
-            </p>
+            <p class="truncate text-sm leading-tight font-medium">{{ personName(request) }}</p>
             <p v-if="request.user_name" class="truncate text-xs text-muted-foreground">
               {{ request.user_email }}
-            </p>
-            <p v-if="request.message" class="truncate text-xs italic text-muted-foreground">
-              {{ request.message }}
             </p>
           </div>
         </div>
 
-        <div class="flex shrink-0 items-center gap-2">
+        <!-- What the person wrote, whole: it is what the decision rests on. -->
+        <div v-if="request.message" class="min-w-0 space-y-1 sm:order-last sm:col-span-2">
+          <blockquote class="rounded-md bg-muted px-3 py-2 text-sm">
+            <!-- Clamped inside the padding, or half of the fifth line shows in it. -->
+            <p
+              :id="`join-message-${request.id}`"
+              class="break-words whitespace-pre-line"
+              :class="
+                isLong(request.message) && !unfolded.has(request.id) ? 'max-sm:line-clamp-4' : ''
+              "
+              data-testid="join-request-message"
+            >
+              {{ request.message }}
+            </p>
+          </blockquote>
           <Button
+            v-if="isLong(request.message)"
+            variant="link"
             size="sm"
-            data-testid="btn-approve-request"
-            :disabled="busyId === request.id"
-            @click="decide(request, true)"
+            class="h-6 px-0 sm:hidden"
+            :aria-expanded="unfolded.has(request.id)"
+            :aria-controls="`join-message-${request.id}`"
+            @click="toggleMessage(request.id)"
           >
-            <Check class="mr-1.5 h-3.5 w-3.5" />
-            {{ t('duties.events.joinRequests.approve') }}
+            {{
+              unfolded.has(request.id)
+                ? t('duties.events.joinRequests.showLess')
+                : t('duties.events.joinRequests.showMore')
+            }}
           </Button>
+        </div>
+
+        <!-- The same order as a team's requests: the way in stands last. -->
+        <div class="flex items-center gap-2 max-sm:*:flex-1 max-[359px]:[&_svg]:hidden">
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
-            class="text-muted-foreground hover:text-destructive"
+            class="aria-disabled:opacity-50"
             data-testid="btn-decline-request"
-            :disabled="busyId === request.id"
+            :aria-disabled="busyId === request.id || undefined"
             @click="decide(request, false)"
           >
-            <X class="mr-1.5 h-3.5 w-3.5" />
+            <X />
             {{ t('duties.events.joinRequests.decline') }}
+          </Button>
+          <Button
+            size="sm"
+            class="aria-disabled:opacity-50"
+            data-testid="btn-approve-request"
+            :aria-disabled="busyId === request.id || undefined"
+            @click="decide(request, true)"
+          >
+            <Check />
+            {{ t('duties.events.joinRequests.approve') }}
           </Button>
         </div>
       </div>
