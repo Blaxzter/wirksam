@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { avatarUrlFor } from '@/composables/useAvatarUrl'
+import { useCriticalConfirm } from '@/composables/useCriticalConfirm'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import Button from '@/components/ui/button/Button.vue'
@@ -18,32 +19,41 @@ import {
   ResponsiveDialog,
   ResponsiveDialogBody,
   ResponsiveDialogContent,
-  ResponsiveDialogDescription,
   ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog'
 
-import type { UserOwnedContent, UserRead } from '@/client/types.gen'
+import CriticalConfirmFields from '@/components/admin/platform/CriticalConfirmFields.vue'
+import CriticalConfirmHeader from '@/components/admin/platform/CriticalConfirmHeader.vue'
+
+import type { AdminDeleteUser, UserOwnedContent, UserRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 
+/**
+ * Delete an account, a critical superadmin action: what it still owns is
+ * handed to someone first, and the reason and password (unless confirmed on
+ * this device in the last 10 minutes) go below, in the same dialog, so
+ * dialogs never stack. The dialog sends `DELETE /admin/users/{id}` itself and
+ * emits `done` once the account is gone.
+ */
 const props = defineProps<{
   open: boolean
   user: UserRead | null
-  loading: boolean
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  confirm: [transferToUserId?: string]
+  done: []
 }>()
 
 const { t } = useI18n()
-const { get } = useAuthenticatedClient()
+const { get, delete: del } = useAuthenticatedClient()
 const authStore = useAuthStore()
+const confirm = useCriticalConfirm()
 
 const ownedContent = ref<UserOwnedContent | null>(null)
 const ownedLoading = ref(false)
+/** The counts could not be loaded: without them nothing may be deleted, so offer to try again. */
+const ownedFailed = ref(false)
 
 const transferChoice = ref<'me' | 'other'>('me')
 const allUsers = ref<UserRead[]>([])
@@ -63,23 +73,30 @@ const filteredUsers = computed(() => {
     )
 })
 
+/** Who takes over what the account owns; `undefined` when it owns nothing. */
+const transferTarget = computed<string | undefined>(() => {
+  if (!needsTransfer.value) return undefined
+  if (transferChoice.value === 'me') return authStore.profile?.id
+  return selectedTargetId.value ?? undefined
+})
+
 const canConfirm = computed(() => {
-  if (props.loading || ownedLoading.value) return false
-  if (!needsTransfer.value) return true
-  if (transferChoice.value === 'me') return !!authStore.profile?.id
-  return !!selectedTargetId.value
+  if (ownedLoading.value || !ownedContent.value || !confirm.canSubmit) return false
+  return !needsTransfer.value || !!transferTarget.value
 })
 
 const loadOwnedContent = async (userId: string) => {
   ownedLoading.value = true
+  ownedFailed.value = false
   ownedContent.value = null
   try {
     const response = await get<{ data: UserOwnedContent }>({
       url: `/users/${userId}/owned-content`,
     })
     ownedContent.value = response.data
-  } catch (error) {
-    toastApiError(error)
+  } catch {
+    // Shown in the dialog, with a button to try again.
+    ownedFailed.value = true
   } finally {
     ownedLoading.value = false
   }
@@ -109,6 +126,7 @@ watch(
     userSearchQuery.value = ''
     selectedTargetId.value = null
     allUsers.value = []
+    void confirm.open()
     if (props.user) void loadOwnedContent(props.user.id)
   },
 )
@@ -117,25 +135,39 @@ watch(transferChoice, (choice) => {
   if (choice === 'other') void loadUsers()
 })
 
-const submit = () => {
-  if (!canConfirm.value) return
-  if (!needsTransfer.value) {
-    emit('confirm')
-    return
+function close(value: boolean) {
+  // Not halfway through the request: its answer decides what happens next.
+  if (!value && confirm.submitting) return
+  emit('update:open', value)
+}
+
+const submit = async () => {
+  const user = props.user
+  if (!user || !canConfirm.value) return
+  const transferTo = transferTarget.value
+  try {
+    // `send` returns the response, so a 204 still counts as done.
+    const response = await confirm.submit((body) => {
+      const payload: AdminDeleteUser = { ...body, transfer_to_user_id: transferTo ?? null }
+      return del({ url: `/admin/users/${user.id}`, body: payload })
+    })
+    if (!response) return
+    emit('done')
+    emit('update:open', false)
+  } catch (error) {
+    // `user.owns_content` (it took something on since the counts loaded) or a
+    // refused transfer target: the counts are fetched again to show the choice.
+    toastApiError(error)
+    void loadOwnedContent(user.id)
   }
-  const targetId =
-    transferChoice.value === 'me' ? authStore.profile?.id : (selectedTargetId.value ?? undefined)
-  if (!targetId) return
-  emit('confirm', targetId)
 }
 </script>
 
 <template>
-  <ResponsiveDialog :open="props.open" @update:open="emit('update:open', $event)">
-    <ResponsiveDialogContent>
-      <ResponsiveDialogHeader>
-        <ResponsiveDialogTitle>{{ t('admin.users.deleteDialogTitle') }}</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription>
+  <ResponsiveDialog :open="props.open" @update:open="close">
+    <ResponsiveDialogContent data-testid="delete-user-dialog">
+      <CriticalConfirmHeader :title="t('admin.users.deleteDialogTitle')">
+        <template #description>
           {{
             needsTransfer
               ? t('admin.users.deleteTransferDescription', {
@@ -145,13 +177,30 @@ const submit = () => {
                   name: props.user?.name ?? props.user?.email,
                 })
           }}
-        </ResponsiveDialogDescription>
-      </ResponsiveDialogHeader>
+        </template>
+      </CriticalConfirmHeader>
 
-      <ResponsiveDialogBody class="pb-2">
+      <ResponsiveDialogBody class="space-y-4 pb-2">
         <div v-if="ownedLoading" class="flex items-center gap-2 py-2 text-sm text-muted-foreground">
           <Loader2 class="h-4 w-4 animate-spin" />
           {{ t('common.states.loading') }}
+        </div>
+
+        <div
+          v-else-if="ownedFailed"
+          role="alert"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          data-testid="owned-content-error"
+        >
+          <span>{{ t('adminPlatform.common.loadError') }}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="owned-content-retry"
+            @click="props.user && loadOwnedContent(props.user.id)"
+          >
+            {{ t('adminPlatform.common.retry') }}
+          </Button>
         </div>
 
         <div v-else-if="needsTransfer && ownedContent" class="space-y-4">
@@ -234,19 +283,22 @@ const submit = () => {
             </p>
           </div>
         </div>
+
+        <CriticalConfirmFields :confirm="confirm" @submit="submit" />
       </ResponsiveDialogBody>
 
       <ResponsiveDialogFooter>
-        <Button variant="outline" @click="emit('update:open', false)">
+        <Button variant="outline" :disabled="confirm.submitting" @click="close(false)">
           {{ t('common.actions.cancel') }}
         </Button>
         <Button
           variant="destructive"
           :disabled="!canConfirm"
-          data-testid="confirm-delete-user"
+          :aria-busy="confirm.submitting ? 'true' : undefined"
+          data-testid="critical-confirm-submit"
           @click="submit"
         >
-          <Loader2 v-if="props.loading" class="h-4 w-4 animate-spin" />
+          <Loader2 v-if="confirm.submitting" class="size-4 animate-spin" aria-hidden="true" />
           {{ needsTransfer ? t('admin.users.transferAndDelete') : t('admin.users.delete') }}
         </Button>
       </ResponsiveDialogFooter>

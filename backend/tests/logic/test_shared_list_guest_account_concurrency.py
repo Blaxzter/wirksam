@@ -29,13 +29,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlmodel import col
 
-from app.api.routes.shared_list_guests import erase_list_guest
 from app.api.routes.vouchers import create_voucher_adjustment
 from app.core.config import settings
 from app.crud.booking_reminder import booking_reminder as crud_reminder
 from app.crud.shared_list import shared_list as crud_shared_list
 from app.crud.shared_list_guest import shared_list_guest as crud_guest
 from app.logic import clock, vouchers
+from app.logic.admin import users as admin_users
 from app.logic.notifications import reminder_poller
 from app.logic.shared_lists import (
     guest_account,
@@ -63,6 +63,7 @@ from app.models.shift import Shift
 from app.models.task import Task
 from app.models.user import User
 from app.models.voucher import VoucherEarning, VoucherEntry
+from app.schemas.admin import AdminCriticalConfirm
 from app.schemas.public_shared_list import PublicSignupRequest
 from app.schemas.shared_list_guest import SharedListSignupRemoveRequest
 from app.schemas.voucher import VoucherAdjustmentCreate
@@ -514,7 +515,14 @@ async def test_an_operator_erase_that_waited_for_a_merge_erases_nothing_silently
         async with world.sessions() as session, session.begin():
             operator = await session.get(User, world.organiser_id)
             assert operator is not None
-            await erase_list_guest(tom.user_id, session, operator)
+            # The 404 comes before the password gate, so none is needed.
+            await admin_users.erase_list_guest(
+                session,
+                admin=operator,
+                session_id=None,
+                guest_user_id=tom.user_id,
+                body=AdminCriticalConfirm(reason="Auskunftsersuchen"),
+            )
 
     _, erased = await _both(
         _confirm(world, tom, done=merged, hold=HOLD), _after(merged, erase())

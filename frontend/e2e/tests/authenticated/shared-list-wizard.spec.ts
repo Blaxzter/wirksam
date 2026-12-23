@@ -99,8 +99,8 @@ test.beforeEach(async ({ adminPage: page }) => {
   kitchenShifts = await listShifts(page, kitchen.task.id)
 })
 
-test.afterEach(async ({ adminPage: page }) => {
-  await deleteEvent(page, event.id).catch(() => {})
+test.afterEach(async () => {
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test.describe('Shared list wizard', () => {

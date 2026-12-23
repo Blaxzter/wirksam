@@ -318,7 +318,7 @@ team member.
 - **Leaving or being removed** (`DELETE /events/{id}/members/{user_id}`) deletes
   the membership first, then the team rows, the task rows
   (`remove_user_from_event_tasks`) and the unfinished bookings, so re-joining
-  restores nothing. `POST /users/{id}/transfer-ownership` runs the same
+  restores nothing. `POST /admin/users/{id}/transfer-ownership` runs the same
   clean-up, because the source account leaves those events.
 - **Moving the task** to another event drops everyone in charge
   (`remove_all_for_task`), since they are members of the source event, and calls

@@ -14,6 +14,7 @@ from app.models.shift import Shift
 from app.models.task import Task
 from app.models.user import User
 from app.models.user_availability import UserAvailability
+from tests.fixtures.users import TEST_USER_PASSWORD
 
 
 @pytest.mark.asyncio
@@ -224,12 +225,12 @@ class TestAdminUserManagement:
         await db_session.flush()
         await db_session.refresh(user)
 
-        r = await async_client.patch(
-            f"/api/v1/users/{user.id}",
-            json={"is_active": True},
+        r = await async_client.post(
+            f"/api/v1/admin/users/{user.id}/reinstate",
+            json={"reason": "Geklärt", "password": TEST_USER_PASSWORD},
         )
 
-        assert r.status_code == 200
+        assert r.status_code == 200, r.text
         assert r.json()["is_active"] is True
 
     async def test_admin_reject_user_triggers_notification(
@@ -273,7 +274,10 @@ class TestAdminUserManagement:
         await db_session.flush()
         await db_session.refresh(user)
 
-        r = await async_client.delete(f"/api/v1/users/{user.id}")
+        r = await async_client.request(
+            "DELETE",
+            f"/api/v1/admin/users/{user.id}",
+            json={"reason": "Doppeltes Konto", "password": TEST_USER_PASSWORD},
+        )
 
-        assert r.status_code == 200
-        assert r.json()["id"] == str(user.id)
+        assert r.status_code == 204, r.text

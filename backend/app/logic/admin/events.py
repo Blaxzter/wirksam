@@ -397,11 +397,33 @@ async def acting_as_superadmin(
 ) -> bool:
     """Whether ``user`` gets through an owner-only check only as superadmin.
 
-    True for the platform admin acting on an event they do not own themselves;
-    that use of the role is what the audit log records. An admin who owns the
-    event is just its owner.
+    True for the platform admin acting on an event they do not own themselves.
+    An admin who owns the event is just its owner.
     """
     if not user.is_admin:
         return False
     role = await crud_membership.get_role(db, user_id=user.id, event_id=event_id)
     return role != "owner"
+
+
+async def refuse_superadmin_on_owner_route(
+    db: AsyncSession, user: User, event_id: uuid.UUID, *, admin_route: str
+) -> None:
+    """``403 event.admin_route_required`` for a superadmin who is not the owner.
+
+    ``DELETE /events/{id}`` and ``POST /events/{id}/transfer-ownership`` are
+    the owner's routes. ``require_event_role`` lets the platform role through
+    as owner of every event, and without this a superadmin session could
+    delete or hand on someone else's event with no reason and no password,
+    which the ``/admin`` routes ask for. Called after the visibility and role
+    checks and before any write, so the refusal leaves nothing behind.
+    """
+    if await acting_as_superadmin(db, user, event_id):
+        raise_problem(
+            403,
+            code="event.admin_route_required",
+            detail=(
+                "You do not own this event. As platform administrator, use "
+                f"{admin_route} with a reason and your password."
+            ),
+        )

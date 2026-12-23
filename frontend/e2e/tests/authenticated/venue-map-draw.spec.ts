@@ -69,8 +69,8 @@ test.beforeEach(async ({ disposablePage: page }) => {
   location = await createLocation(page, event.id, { name: 'Bühne' })
 })
 
-test.afterEach(async ({ disposablePage: page }) => {
-  await deleteEvent(page, event.id).catch(() => {})
+test.afterEach(async () => {
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test.describe('Drawing a venue map', () => {

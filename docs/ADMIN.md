@@ -11,7 +11,7 @@ Who becomes superadmin is in [`AUTH.md`](AUTH.md#bootstrapping-the-first-adminis
 | Layer | Where |
 |---|---|
 | Router | `backend/app/api/routes/admin.py` |
-| Logic | `backend/app/logic/admin/`: `audit.py`, `reauth.py`, `labels.py`, `events.py`, `activity.py`, `overview.py`, `system.py` |
+| Logic | `backend/app/logic/admin/`: `audit.py`, `reauth.py`, `labels.py`, `events.py`, `users.py`, `activity.py`, `overview.py`, `system.py` |
 | Queries | `backend/app/crud/admin_audit.py`, `admin_events.py`, `admin_activity.py`, `admin_overview.py` |
 | Schemas | `backend/app/schemas/admin.py` |
 | Audit table | `backend/app/models/admin_audit.py`, migration `20261212_0001_admin_audit.py` |
@@ -51,15 +51,25 @@ generated client's types are named `AdminGetOverviewData`,
 | POST | `/admin/events/{id}/owner` | `AdminEventRow`. **Critical** |
 | DELETE | `/admin/events/{id}` | 204. **Critical**, the body is `AdminCriticalConfirm` |
 | PUT | `/admin/events/{id}/featured` | `AdminEventRow`. Logged when the flag changes |
+| POST | `/admin/users/{id}/suspend` | `UserRead`. **Critical**, body `AdminSuspendUser` (+ `message`, what the person reads) |
+| POST | `/admin/users/{id}/reinstate` | `UserRead`. **Critical**, body `AdminCriticalConfirm` |
+| PUT | `/admin/users/{id}/platform-admin` | `UserRead`. **Critical**, body `AdminSetPlatformAdmin` (+ `is_admin`) |
+| POST | `/admin/users/{id}/transfer-ownership` | `OwnershipTransferResult`. **Critical**, body `AdminTransferContent` (+ `to_user_id`) |
+| DELETE | `/admin/users/{id}` | 204. **Critical**, body `AdminDeleteUser` (+ `transfer_to_user_id`) |
+| POST | `/admin/list-guests/{id}/erase` | 204. **Critical**, body `AdminCriticalConfirm` |
 | GET | `/admin/activity?before=&limit=30` | `ActivityPage`: the platform feed, in whole days |
 | GET | `/admin/audit?skip=&limit=50&action=` | `AdminAuditPage`: the audit log, newest first. Reading it is not logged |
 | POST | `/admin/reauth` | `AdminReauthStatus`: confirms the password for this device |
 | GET | `/admin/reauth` | `AdminReauthStatus`: until when this device's confirmation holds |
 
-The user management routes stay where they were, in `users.py` under
-`/users` (`CurrentSuperuser`), and so does the operator's `/list-guests`
-([`SHARED_LISTS.md`](SHARED_LISTS.md#data-subject-requests)). Both are now
-audited (below).
+The rest of user management stays where it was, in `users.py` under `/users`
+(`CurrentSuperuser`): the list, a profile, creating an account, editing its
+ordinary fields, approving and rejecting a registration, and the owned-content
+counts. So does the operator's `/list-guests` (search, export, lifting a mail
+stop; [`SHARED_LISTS.md`](SHARED_LISTS.md#data-subject-requests)). Both are
+audited (below). The account actions under `/admin/users` live in
+`logic/admin/users.py`, which also holds the helpers `users.py` shares
+(`managed_user`, `settle_created_tasks`).
 
 ## Privacy rules
 
@@ -68,10 +78,14 @@ audited (below).
   event.not_found` before any other check, the password check included. See
   [`SANDBOX.md`](SANDBOX.md#invisibility).
 - **List guests appear only as numbers**: `guest_count` in the feed, and never
-  in a member count or a list of people. Every `/users/{id}` route answers
-  `404 user.not_found` for a list guest's account (`users.py::_managed_user`),
-  as for a sandbox account, so no `user.*` row ever carries a guest's name.
-  Guests are handled through `/list-guests`.
+  in a member count or a list of people. Every `/users/{id}` and
+  `/admin/users/{id}` route answers `404 user.not_found` for a list guest's
+  account (`logic/admin/users.py::managed_user`), as for a sandbox account,
+  before the password check, so no `user.*` row ever carries a guest's name.
+  Guests are handled through `/list-guests` and
+  `/admin/list-guests/{id}/erase`. A demo's guests are not there either: the
+  search leaves them out, and the export and the erase answer `404
+  guest_signup.not_found`, the erase before the password check.
 - **People are named in short.** `labels.person_label` turns "Maria Weber" into
   "M. Weber". A name with a legal-form or organisation word (`e. V.`, `GmbH`,
   `gGmbH`, `UG`, `gUG`, `AG`, `eG`, `KG`, `Stiftung`, `Verein`, `Verband`, as a
@@ -89,8 +103,10 @@ audited (below).
 
 ## Re-authentication
 
-Two actions are critical: assigning an event's owner and deleting an event.
-Both take a body with a reason and, usually, the password:
+Eight actions are critical: assigning an event's owner, deleting an event,
+suspending an account, reinstating it, granting or revoking the platform role,
+deleting an account, handing on what it created, and erasing a list guest. Each
+takes a body with a reason and, usually, the password:
 
 ```python
 class AdminCriticalConfirm(BaseModel):
@@ -98,7 +114,11 @@ class AdminCriticalConfirm(BaseModel):
     password: str | None = None
 ```
 
-A missing or short reason is the standard 422. The route calls
+A missing or short reason is the standard 422. The route looks its target up
+first (a missing or sandbox target, or a list guest on the account routes, is a
+404 before the password is asked for) and asks every other question about the
+target too (one's own account, an heir that cannot take over, content still
+owned), so a refusal never spends a typed password. Then it calls
 `reauth.require_recent_reauth` before it writes anything:
 
 - With a password, it checks it. Right: the action goes through and this
@@ -138,9 +158,12 @@ How the grace works:
   device's next refresh presents the spent token, reuse detection revokes
   every session, and with them the grace.
 - Under the E2E header bypass there is no token and no session, so no grace is
-  ever stored and every critical call must carry the password. The E2E admins
-  have no password (`400 auth.no_password_set`), so they cannot pass the gate
-  at all yet.
+  ever stored and every critical call must carry the password. The E2E seed
+  (`POST /testing/seed` with `password`) gives the worker admin one
+  (`E2E_ADMIN_PASSWORD` in `frontend/e2e/fixtures.ts`), and the critical
+  dialogs always show the password field there. E2E cleanup does not go through
+  the gate: disposable accounts are deleted through the TESTING-only
+  `DELETE /testing/users/{id}`, which writes no audit row.
 
 **The failure path commits.** `deps.get_db` rolls back when a request raises,
 which would also remove the `reauth.failed` row. So `reauthenticate` commits
@@ -156,16 +179,65 @@ worker and does nothing under `TESTING` ([`AUTH.md`](AUTH.md#rate-limiting)).
 The audit row of a critical action has `confirmed_by_password = true` and
 `details.reauth` set to `"password"` or `"grace"`.
 
-### Re-auth on the older routes: not yet
+### The older routes
 
-The user routes (`PATCH /users/{id}`, delete, transfer), `DELETE /events/{id}`,
-`POST /events/{id}/transfer-ownership` and the `/list-guests` erase take no
-password. The current admin screens call them without a confirm dialog, and the
-E2E suite (passwordless admins, header bypass) uses them for cleanup. They are
-audited with `confirmed_by_password = false`. The frontend step moves suspend,
-granting and revoking admin, user delete and transfer, and guest erasure to
-`/admin` routes behind `require_recent_reauth`. That needs a way for the E2E
-seed to set a password first.
+Suspending, reinstating and the platform role used to be fields of
+`PATCH /users/{id}`, and deleting an account, handing on its content and
+erasing a list guest had routes of their own, all without a password. Keeping
+any of them next to the gated `/admin` routes would leave the gate decorative,
+so:
+
+- **`PATCH /users/{id}`** still edits the ordinary fields (name, address,
+  language, time format, theme) and the message a suspended account reads
+  (`rejection_reason` alone; a suspended account given its first message is
+  notified). A body that would change `is_active`, or whether `roles` holds
+  `admin`, is refused with `422 user.critical_field`. Sending the current value
+  is no change and passes, so a form that sends the whole object keeps working;
+  an explicit `null` for either is a change and is refused too. Refused rather
+  than ignored: a dropped field would look like success.
+- **An administrator's address** is refused there with the same code, the
+  caller's own included. Whoever controls the address can reset the password
+  (`POST /auth/forgot-password`) and with it pass every confirmation, so a
+  stolen session could otherwise turn into a known password. To change it,
+  another superadmin revokes the role, changes the address and grants the role
+  again: two password confirmations. Nobody can do this for their own account,
+  because revoking one's own role is `409 admin.self_target`, so a sole
+  superadmin first makes a second account an administrator (or changes the
+  address outside the API). Anyone else's address changes as before (and is
+  marked unverified).
+- **`POST /users/`** refuses `admin` in `roles` with the same code. The role is
+  given afterwards through `PUT /admin/users/{id}/platform-admin`; otherwise
+  creating an account would be a way round the gate.
+- **Removed:** `DELETE /users/{id}`, `POST /users/{id}/transfer-ownership` and
+  `POST /list-guests/{id}/erase`. Their `/admin` successors do the same work.
+- Approving and rejecting a registration are not critical and stay as they
+  are.
+- A superadmin cannot suspend, demote or delete **their own account** through
+  `/admin/users/{id}`: `409 admin.self_target`, after the lookup and before the
+  password check (`logic/admin/users.py::refuse_self`). So the last
+  administrator cannot lock the platform out; another one has to do it. The
+  user management page shows no row menu on one's own row. Deleting one's own
+  account stays possible through `DELETE /users/me`.
+
+**The owner's event routes:** `DELETE /events/{id}` and
+`POST /events/{id}/transfer-ownership` belong to the event's owner. A
+superadmin who is not an owner of the event themselves (not a member, or only
+admin or member there) gets through `require_event_role` by the platform role
+alone, so both routes then refuse with `403 event.admin_route_required`, whose
+`detail` names the `/admin` route to use (`DELETE /admin/events/{id}`,
+`POST /admin/events/{id}/owner`). The check
+(`logic/admin/events.py::refuse_superadmin_on_owner_route`, which asks
+`acting_as_superadmin`) runs after the sandbox 404 and the role check and
+before any write, so a refusal leaves no row and changes no role. An owner who
+is also superadmin uses them as before. The screens follow: "Veranstaltungen
+verwalten" (`AdminEventsView`) and the members tab (`EventMembers`) ask the auth
+store's `ownsOnlyAsSuperadmin(eventId)` (platform role, and no `owner` in
+`event_roles`) and send that case through `CriticalConfirmDialog` to the
+`/admin` routes; an owner keeps the plain confirmation. Note that the two
+hand-overs differ: the owner's makes the new person owner and the old owner an
+admin, the platform one leaves one owner and makes every other owner an admin.
+E2E cleanup deletes events through the TESTING-only `DELETE /testing/events/{id}`,
+as it does accounts.
 
 ## The audit log
 
@@ -237,33 +309,43 @@ so a new action needs no migration.
 |---|---|
 | `reauth.confirmed` | `POST /admin/reauth` |
 | `reauth.failed` | a wrong password, anywhere the gate runs |
-| `event.owner_assigned` | `POST /admin/events/{id}/owner`; `POST /events/{id}/transfer-ownership` by a superadmin who does not own the event |
-| `event.deleted` | `DELETE /admin/events/{id}`; `DELETE /events/{id}` by a superadmin who does not own the event |
+| `event.owner_assigned` | `POST /admin/events/{id}/owner` (older rows also came from `POST /events/{id}/transfer-ownership`, see below) |
+| `event.deleted` | `DELETE /admin/events/{id}` (older rows also came from `DELETE /events/{id}`, see below) |
 | `event.featured`, `event.unfeatured` | `PUT /admin/events/{id}/featured` and `PATCH /events/{id}/featured`, only when the flag changes |
-| `user.created` | `POST /users/`; `details.admin` says whether the role was given |
+| `user.created` | `POST /users/` (never with the platform role) |
 | `user.updated` | `PATCH /users/{id}`; `details.fields` names the changed fields, never their values |
 | `user.approved` | `POST /users/{id}/approve`, only when the status changes |
 | `user.rejected` | `POST /users/{id}/reject`, with the reason |
-| `user.suspended`, `user.reinstated` | `PATCH /users/{id}` changing `is_active`; a suspension carries `rejection_reason` as its reason |
-| `user.admin_granted`, `user.admin_revoked` | `PATCH /users/{id}` changing whether `roles` holds `admin` |
-| `user.content_transferred` | `POST /users/{id}/transfer-ownership`; the target is the source account, `details` has `to_user_id`, `to_label`, `events`, `tasks` |
-| `user.deleted` | `DELETE /users/{id}`; `details.transferred_to` is the account that took the content, or `null` when nothing was moved |
-| `list_guest.erased` | `POST /list-guests/{id}/erase`, by the guest's id only |
+| `user.suspended` | `POST /admin/users/{id}/suspend`, only when the account was active. The reason is the superadmin's; the message the person reads is not logged (it is a value). `details.notified` says whether a message went out |
+| `user.reinstated` | `POST /admin/users/{id}/reinstate`, only when the account was suspended |
+| `user.admin_granted`, `user.admin_revoked` | `PUT /admin/users/{id}/platform-admin`, only when the role changes |
+| `user.content_transferred` | `POST /admin/users/{id}/transfer-ownership`; the target is the source account, `details` has `to_user_id`, `to_label`, `events`, `tasks` |
+| `user.deleted` | `DELETE /admin/users/{id}`; `details.transferred_to` is the account that took the content, or `null` when nothing was moved |
+| `list_guest.erased` | `POST /admin/list-guests/{id}/erase`, by the guest's id only |
 | `list_guest.mail_suppression_lifted` | `POST /list-guests/mail-suppressions/lift`, with no target and no address |
 | `personal_data.viewed` | `record_view`, see below |
 
-One `PATCH /users/{id}` can write several rows. Granting admin and renaming in
-one request writes `user.admin_granted` and `user.updated` with
-`fields: ["name"]`. A field that has its own row is left out of
-`user.updated`: `roles` when admin was granted or revoked, `is_active` and
-`rejection_reason` when the account was suspended or reinstated. A roles change
-that leaves `admin` alone is still `user.updated` with `roles`.
+The rows of the critical account and guest actions have the reason,
+`confirmed_by_password = true` and `details.reauth`, like the event ones.
+Before this, a `user.suspended` row written by `PATCH` carried the message to
+the person (`rejection_reason`) as its reason; rows from then on carry the
+superadmin's reason, and the message is never logged.
 
-The two older event routes write `details.via = "event_route"`, with the
-event's dates on a delete, and the new owner's id and label on a transfer.
-`acting_as_superadmin` (in `logic/admin/events.py`) decides whether they write
-at all. It is true for a superadmin who is not the event's owner. A superadmin
-deleting their own event is just its owner, and no row is written.
+One `PATCH /users/{id}` writes at most one row, `user.updated`. A roles change
+that leaves `admin` alone is `user.updated` with `roles`; editing the message of
+a suspended account is `user.updated` with `rejection_reason`.
+
+Rows with `details.via = "event_route"` come from before the owner's routes
+refused a superadmin. Until then `DELETE /events/{id}` and
+`POST /events/{id}/transfer-ownership`, used by a superadmin who did not own the
+event, wrote `event.deleted` (with the event's dates) or `event.owner_assigned`
+(with the new owner's id and label), without a reason and with
+`confirmed_by_password = false`. Those routes write no row any more, but the
+old rows stay (the table is append-only), and the activity page still shows
+them: the reason and the confirmation read "–" and the new owner's label is
+taken from `details` as on any other `event.owner_assigned` row. A superadmin
+acting on their own event through those routes is just its owner, and no row
+is written, then as now.
 
 ### Views of personal data
 
@@ -444,9 +526,19 @@ What the feed leaves out, because the tables cannot tell it:
   superadmin can read member lists, availability and bookings of any event,
   and none of that writes a row. Auditing it means a hook in the permission
   gates; that is a later step.
-- `POST /events/{id}/transfer-ownership` by a superadmin who is not a member
-  still leaves two owners. `POST /admin/events/{id}/owner` is the fix; the old
-  route is only audited.
+- **A sandbox is not hidden from every event route.** `require_event_role`
+  passes the superadmin on any event, a stranger's demo included, so the routes
+  that check only the role and not `require_event_visible` (in `events.py` the
+  roster, `update_event`, `shift-dates`, staffing, availability, invitations and
+  join requests; in `teams.py`, `event_logos.py` and others too) let them read
+  or change a sandbox by id, and `POST /events/{id}/clone` answers
+  `403 sandbox.clone_disabled` rather than 404. The `/admin` routes and the
+  owner's delete and hand-over do answer 404. The fix belongs in one place (the
+  role gate refusing a stranger's sandbox) rather than route by route.
+- There is no screen for list guests: `GET /list-guests`, the export and
+  `POST /admin/list-guests/{id}/erase` are answered by hand (curl, see
+  [`SHARED_LISTS.md`](SHARED_LISTS.md#data-subject-requests)). A screen is a
+  feature of its own, with its own privacy decisions.
 - The feed and the overview scan `users`, `bookings` and `auth_sessions`
   without an index on `created_at` or `last_used_at`. That is fine at today's
   size; add indexes if it gets slow.
@@ -458,10 +550,16 @@ What the feed leaves out, because the tables cannot tell it:
 | `admin.reauth_required` | 403 | a critical action without a password and without a recent confirmation; carries `grace_minutes` |
 | `admin.password_incorrect` | 403 | a wrong password |
 | `admin.owner_target_unapproved` | 422 | the new owner's registration is not approved |
+| `admin.self_target` | 409 | suspending, demoting or deleting one's own account through `/admin/users/{id}`, before the password check |
+| `event.admin_route_required` | 403 | `DELETE /events/{id}` or `POST /events/{id}/transfer-ownership` by a superadmin who does not own the event; `detail` names the `/admin` route. After the sandbox 404, before any write |
 | `event.already_owner` | 422 | the new owner already is the only owner |
 | `event.feature_requires_public` | 422 | featuring a private event |
 | `event.sandbox_not_featurable` | 422 | featuring or unfeaturing a demo through `PATCH /events/{id}/featured` |
 | `event.not_found` | 404 | a missing or sandbox event on any `/admin/events/{id}` route |
+| `user.critical_field` | 422 | `PATCH /users/{id}` changing `is_active` or the admin role (an explicit `null` included) or an administrator's address, or `POST /users/` with `admin` in `roles` |
+| `user.not_found` | 404 | a missing, sandbox or list-guest account on any `/admin/users/{id}` route, before the password check |
+| `user.owns_content` | 409 | deleting an account that still owns events or tasks without `transfer_to_user_id`, before the password check |
+| `guest_signup.not_found` | 404 | erasing something that is not a list guest, a demo's guest, or one merged away meanwhile; before the password check |
 | `auth.no_password_set` | 400 | re-auth for an account without a password |
 | `auth.rate_limited` | 429 | the sixth password attempt in 15 minutes |
 
@@ -473,5 +571,18 @@ Each has an entry in the frontend's `errorCodes` namespace, in both locales.
   anonymous, ordinary and suspended callers, and carries `require_superuser`.
 - `test_admin_overview.py`, `test_admin_events.py`, `test_admin_activity.py`,
   `test_admin_reauth.py`, `test_admin_audit_hooks.py` in the same folder.
+- `test_admin_users.py`: the six account and guest actions (404 before the
+  gate, no password, wrong password, the audit rows, the grace, the
+  notifications) and what the older `/users` routes still do.
+- `test_admin_audit_hooks.py` also has the owner's event routes refusing a
+  superadmin who does not own the event (as non-member, admin and member),
+  with nothing written; `test_testing.py` the TESTING-only deletes and that
+  no `/testing` route exists without `TESTING`.
+- Frontend: `views/admin/__tests__/UsersView.spec.ts`,
+  `components/admin/users/__tests__/DeleteUserDialog.spec.ts`,
+  `views/admin/__tests__/AdminEventsView.spec.ts` and
+  `components/events/__tests__/EventMembers.spec.ts` (owner and superadmin
+  branches); E2E `e2e/tests/authenticated/destructive.spec.ts`,
+  `admin-events.spec.ts` and `multi-user/event-members.spec.ts`.
 - `tests/logic/test_admin_labels.py` and
   `tests/migrations/test_admin_audit_schema.py` (the triggers).

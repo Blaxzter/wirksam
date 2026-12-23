@@ -13,6 +13,8 @@ import {
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAuthStore } from '@/stores/auth'
+
 import { useMenuAction } from '@/composables/useMenuAction'
 
 import Button from '@/components/ui/button/Button.vue'
@@ -43,17 +45,28 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-/** Reject, the reason and delete open a dialog in the parent. */
+/**
+ * Reject, deactivate/activate, the admin role, the reason and delete open a
+ * dialog in the parent (the first four of them the password confirmation).
+ */
 const menu = useMenuAction()
 
 /** Name the row's action menu after its user, so the menus aren't 20 identical "button"s. */
 const displayName = computed(() => props.user.name || props.user.email || '')
 
 const status = computed(() => userStatus(props.user))
+
+/**
+ * One's own row has no menu: deactivating, losing the admin role and deleting
+ * are refused there (`409 admin.self_target`), so the last superadmin cannot
+ * lock the platform out. Another administrator does it.
+ */
+const authStore = useAuthStore()
+const isSelf = computed(() => props.user.id === authStore.profile?.id)
 </script>
 
 <template>
-  <DropdownMenu>
+  <DropdownMenu v-if="!isSelf">
     <DropdownMenuTrigger as-child>
       <Button
         variant="ghost"
@@ -83,7 +96,7 @@ const status = computed(() => userStatus(props.user))
       </template>
       <!-- Moderation of an account that was let in. -->
       <template v-else>
-        <DropdownMenuItem @click="emit('toggleActive', props.user)">
+        <DropdownMenuItem @select="menu.after(() => emit('toggleActive', props.user))">
           <UserX v-if="props.user.is_active" class="mr-2 h-4 w-4 text-destructive" />
           <UserCheck v-else class="mr-2 h-4 w-4" />
           {{ props.user.is_active ? t('admin.users.deactivate') : t('admin.users.activate') }}
@@ -98,7 +111,7 @@ const status = computed(() => userStatus(props.user))
         </DropdownMenuItem>
       </template>
       <DropdownMenuSeparator />
-      <DropdownMenuItem @click="emit('toggleAdmin', props.user)">
+      <DropdownMenuItem @select="menu.after(() => emit('toggleAdmin', props.user))">
         <ShieldOff
           v-if="props.user.roles.includes('admin')"
           class="mr-2 h-4 w-4 text-destructive"

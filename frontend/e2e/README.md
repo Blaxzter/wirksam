@@ -193,10 +193,14 @@ test.beforeEach(async ({ adminPage: page }) => {
   created = await createEventWithSlots(page, { name: 'My Test Event' })
 })
 
-test.afterEach(async ({ adminPage: page }) => {
-  await deleteEvent(page, created.event.id).catch(() => {})
+test.afterEach(async () => {
+  await deleteEvent(created.event.id).catch(() => {})
 })
 ```
+
+`deleteEvent(id)` deletes through the TESTING-only `DELETE /testing/events/{id}`,
+whoever owns the event, so teardown needs no page, header or password (a 404
+means the event is gone already).
 
 Never assert on global state like "there is exactly 1 event". Each parallel worker has its own users, but they share the same database, so other workers' data may be visible.
 

@@ -1,0 +1,314 @@
+{
+    "activity": {
+        "feed": {
+            "empty": "Nothing has happened yet.",
+            "intro": "Guests and demo accounts only as numbers.",
+            "loadMore": "Load older",
+            "title": "Platform activity",
+            "truncated": "More happened on this day than fits here. Some of it is missing."
+        },
+        "items": {
+            "accountsPending": "{count} waiting for approval | {count} waiting for approval",
+            "accountsRegistered": "{count} new account registered | {count} new accounts registered",
+            "eventCreated": "Event {event} created",
+            "eventCreatedOwner": "Event {event} created · owner {owner}",
+            "helpReached": "no one reached | 1 person reached | {count} people reached",
+            "helpRequest": "Help call from {event}",
+            "listGuests": "{count} of them by a guest | {count} of them by guests",
+            "listSignups": "{count} sign-up through the list {list} | {count} sign-ups through the list {list}",
+            "membersJoined": "{count} person joined {event} | {count} people joined {event}",
+            "unnamed": "an event"
+        },
+        "kinds": {
+            "accounts": {
+                "registered": "Accounts"
+            },
+            "event": {
+                "created": "Event",
+                "members_joined": "Members"
+            },
+            "help_request": {
+                "created": "Help call"
+            },
+            "shared_list": {
+                "signups": "Shared list"
+            }
+        },
+        "sections": "Sections",
+        "title": "Activity & admin log"
+    },
+    "audit": {
+        "actions": {
+            "event": {
+                "deleted": "Event deleted",
+                "featured": "Featured on the home page",
+                "owner_assigned": "Owner assigned",
+                "unfeatured": "No longer featured"
+            },
+            "list_guest": {
+                "erased": "Guest data erased",
+                "mail_suppression_lifted": "Mail block for guests lifted"
+            },
+            "personal_data": {
+                "viewed": "Personal data viewed"
+            },
+            "reauth": {
+                "confirmed": "Password confirmed",
+                "failed": "Wrong password"
+            },
+            "user": {
+                "admin_granted": "Admin rights given",
+                "admin_revoked": "Admin rights removed",
+                "approved": "Registration approved",
+                "content_transferred": "Content handed over",
+                "created": "Account created",
+                "deleted": "Account deleted",
+                "reinstated": "Account reinstated",
+                "rejected": "Registration declined",
+                "suspended": "Account suspended",
+                "updated": "Account changed"
+            }
+        },
+        "allActions": "All actions",
+        "columns": {
+            "action": "Action",
+            "admin": "Admin",
+            "confirmed": "Confirmed",
+            "reason": "Reason",
+            "target": "Concerns",
+            "time": "Time"
+        },
+        "confirmed": {
+            "grace": "✓ within 10 minutes",
+            "password": "✓ Password"
+        },
+        "empty": "No entries yet.",
+        "emptyFiltered": "No entries for this action.",
+        "filter": "Action",
+        "intro": "Every change a superadmin makes and every look at personal data. It can be read, not deleted.",
+        "noReason": "no reason given",
+        "notConfirmed": "not asked",
+        "scopes": {
+            "list_guest_export": "Guest data export",
+            "list_guest_search": "Guest search",
+            "owner_candidates": "Possible owners",
+            "reporting_export": "Report export",
+            "reporting_overview": "Reports",
+            "user_list": "Account list",
+            "user_profile": "Profile"
+        },
+        "target": {
+            "event": "Event {name}",
+            "guest": "a guest",
+            "handedTo": "{from} → {to}",
+            "report": "the reports",
+            "session": "Password confirmation",
+            "someEvent": "an event",
+            "someUser": "an account",
+            "user": "Account {label}",
+            "userList": "the account list"
+        },
+        "title": "Admin log"
+    },
+    "common": {
+        "loadError": "That could not be loaded just now.",
+        "off": "off",
+        "on": "on",
+        "quoted": "“{name}”",
+        "retry": "Try again"
+    },
+    "events": {
+        "actions": {
+            "assignOwner": "Choose a new owner …",
+            "delete": "Delete event …",
+            "feature": "Feature on the home page",
+            "featurePrivate": "Only possible for public events",
+            "menu": "Actions for {name}",
+            "open": "Open event",
+            "unfeature": "Stop featuring on the home page"
+        },
+        "assign": {
+            "back": "Back",
+            "confirm": "Confirm and hand over",
+            "confirmDescription": "You are handing {event} over to {owner}. This goes into the admin log with your reason.",
+            "description": "For {event}. The person you choose becomes its only owner. Anyone who owned it before stays on as an admin.",
+            "next": "Next",
+            "noResults": "Nobody found for {query}.",
+            "notify": "Let them know",
+            "results": "Results",
+            "roles": {
+                "admin": "already a member, as admin",
+                "member": "already a member",
+                "none": "not a member yet",
+                "owner": "already an owner"
+            },
+            "search": "Name or email address",
+            "searchHint": "At least 3 characters.",
+            "searching": "Searching …",
+            "title": "Choose a new owner"
+        },
+        "booked": "{booked} of {total} places booked",
+        "columns": {
+            "actions": "Actions",
+            "booked": "Shifts booked",
+            "dates": "Dates",
+            "event": "Event",
+            "lastActive": "Last active",
+            "members": "People",
+            "owner": "Owner",
+            "visibility": "Visible to"
+        },
+        "delete": {
+            "confirm": "Delete for good",
+            "description": "{event} will be deleted. Its tasks and shifts stay, without an event.",
+            "title": "Delete event"
+        },
+        "empty": "No events yet.",
+        "emptyFilter": "No event fits this choice right now.",
+        "emptySearch": "Nothing found for {query}.",
+        "featured": "Featured on the home page",
+        "filters": {
+            "all": "All",
+            "label": "Show",
+            "no_owner": "Without an owner",
+            "past": "Past",
+            "running": "Running",
+            "upcoming": "Upcoming"
+        },
+        "inactiveOwner": "{name}, account not active",
+        "noActiveOwner": "No active owner",
+        "noSlots": "No places",
+        "range": "{from}–{to} of {total}",
+        "search": {
+            "label": "Search events",
+            "placeholder": "Search events"
+        },
+        "status": {
+            "archived": "Archived",
+            "draft": "Draft"
+        },
+        "summary": {
+            "all": "{count} event | {count} events",
+            "noOwner": "{count} without an owner",
+            "running": "{count} running | {count} running",
+            "upcoming": "{count} upcoming | {count} upcoming"
+        },
+        "timeStatus": {
+            "past": "past",
+            "running": "running",
+            "upcoming": "upcoming"
+        },
+        "toasts": {
+            "deleted": "{event} was deleted.",
+            "featured": "{event} is now on the home page.",
+            "ownerAssigned": "{event} now belongs to {owner}.",
+            "unfeatured": "{event} is no longer on the home page."
+        },
+        "visibility": {
+            "private": "private",
+            "public": "public"
+        }
+    },
+    "nav": {
+        "activity": "Activity & log",
+        "events": "All events",
+        "overview": "Platform overview",
+        "pending": "{count} registration waiting | {count} registrations waiting"
+    },
+    "overview": {
+        "attention": {
+            "andMore": "and {count} more",
+            "mailLimit": "Mail limit for guests reached",
+            "mailLimitLine": "{event} · {sent} of {limit} mails in the last 24 hours",
+            "noOwner": "{count} event without an active owner | {count} events without an active owner",
+            "noOwnerHint": "Nobody can manage them right now",
+            "none": "Nothing is open right now.",
+            "oldest": "Oldest: {ago}",
+            "openItems": "nothing open | 1 open item | {count} open items",
+            "pending": "{count} registration waiting for approval | {count} registrations waiting for approval",
+            "registrationMode": "Sign-up {mode}",
+            "review": "Review",
+            "sandbox": "Demo events: {active} of {max} running",
+            "sandboxHint": "Once {max} are running, no new demo can start.",
+            "storage": "{count} file waiting to be deleted | {count} files waiting to be deleted",
+            "storageBackend": "Storage: {backend}",
+            "title": "Needs attention",
+            "view": "View"
+        },
+        "chart": {
+            "empty": "No new accounts in the last 12 weeks.",
+            "footnote": "Not counting demo accounts and guests.",
+            "hint": "Point at a bar to see that week’s number.",
+            "range": "last 12 weeks",
+            "summary": "Bar chart: new accounts per calendar week, week {first} to week {last}, between {min} and {max} a week",
+            "tip": "Week {week}: no new accounts | Week {week}: 1 new account | Week {week}: {count} new accounts",
+            "title": "New accounts per week",
+            "week": "Wk {week}"
+        },
+        "kpis": {
+            "accounts": "Accounts",
+            "accountsNew": "new in {days} days",
+            "active": "Active",
+            "activeNote": "signed in at least once",
+            "bookings": "Bookings",
+            "eventsRunning": "Events running",
+            "eventsUpcoming": "{count} still to come | {count} still to come",
+            "heading": "Key figures",
+            "listSignups": "List sign-ups",
+            "noComparison": "nothing to compare with",
+            "sandboxes": "Demo events running",
+            "sandboxesOf": "of {max}",
+            "sandboxesOff": "Demos are off",
+            "vsPreviousDays": "on the {days} days before",
+            "vsPreviousWeek": "on the week before"
+        },
+        "period": {
+            "days": "{days} days",
+            "label": "Period"
+        },
+        "recent": {
+            "all": "All activity",
+            "empty": "Nothing has happened yet.",
+            "title": "Latest"
+        },
+        "registrationModes": {
+            "approval": "with approval",
+            "invite": "by invitation only",
+            "open": "open to everyone"
+        },
+        "storageBackends": {
+            "postgres": "Database",
+            "s3": "S3 storage"
+        },
+        "system": {
+            "botProtection": "Bot protection",
+            "database": "Database",
+            "databaseBehind": "not up to date",
+            "databaseCurrent": "up to date",
+            "databaseUnknown": "unknown",
+            "emails": "Sending mail",
+            "emailsOff": "not set up",
+            "emailsOn": "set up",
+            "errorReports": "Error reports",
+            "registration": "Sign-up",
+            "sandbox": "Demo events",
+            "sandboxOn": "on · {minutes} min",
+            "sharedLists": "Shared lists",
+            "storage": "File storage",
+            "title": "System",
+            "version": "Version"
+        }
+    },
+    "reauth": {
+        "checking": "Checking whether your password is still confirmed …",
+        "confirm": "Confirm",
+        "graceHolds": "Your password is still confirmed.",
+        "password": "Your password",
+        "passwordHint": "After this we won’t ask again for 10 minutes.",
+        "reason": "Reason",
+        "reasonCount": "{count} / {max}",
+        "reasonHint": "At least {min} characters. Goes into the admin log with your initials.",
+        "reasonInvalid": "Please write between 3 and 500 characters.",
+        "title": "Confirm your password"
+    }
+}

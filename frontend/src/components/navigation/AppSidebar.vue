@@ -9,10 +9,13 @@ import {
   CalendarCog,
   CalendarDays,
   CalendarRange,
+  CalendarSearch,
   ChevronsUpDown,
+  Gauge,
   House,
   Lock,
   Map as MapIcon,
+  ScrollText,
   Share2,
   ShieldCheck,
   Ticket,
@@ -22,10 +25,12 @@ import {
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { useAdminBadgeStore } from '@/stores/adminBadge'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notification'
 import { useSidebarStore } from '@/stores/sidebar'
 
+import { useAdminBadgeAutoRefresh } from '@/composables/useAdminBadgeAutoRefresh'
 import { useChangelogStatus } from '@/composables/useChangelogStatus'
 
 import type { SidebarProps } from '@/components/ui/sidebar'
@@ -63,6 +68,7 @@ const props = withDefaults(defineProps<AppSidebarProps>(), {
 const { t, locale } = useI18n()
 const authStore = useAuthStore()
 const sidebarStore = useSidebarStore()
+const adminBadge = useAdminBadgeStore()
 const notificationStore = useNotificationStore()
 
 const notificationDisplayCount = computed(() => {
@@ -84,6 +90,8 @@ const { hasNewVersions } = useChangelogStatus()
 onMounted(() => {
   sidebarStore.fetch()
 })
+
+useAdminBadgeAutoRefresh()
 
 router.afterEach(() => {
   if (isMobile.value) {
@@ -337,7 +345,9 @@ const eventSettingsItem = computed<NavItem | null>(() => {
       tab(
         'duties.events.detail.nav.people',
         'people',
-        waiting > 0 ? { text: String(waiting), label: waitingLabel, variant: 'default' } : undefined,
+        waiting > 0
+          ? { text: String(waiting), label: waitingLabel, variant: 'default' }
+          : undefined,
       ),
       ...(showVouchers.value ? [tab('vouchers.eventSettings.tab', 'vouchers')] : []),
       tab('locations.settings.tab', 'locations'),
@@ -360,13 +370,13 @@ const navManager = computed(() => {
   return items
 })
 
+/**
+ * Pages beyond a single event: "Manage events" for whoever runs one, then the
+ * superadmin's platform pages. User management carries the registrations
+ * waiting for a decision.
+ */
 const navAdmin = computed(() => {
-  const items: {
-    title: string
-    titleKey: string
-    icon: typeof Users
-    routeName: string
-  }[] = []
+  const items: NavItem[] = []
   if (authStore.isManager) {
     items.push({
       title: 'Manage Events',
@@ -376,12 +386,35 @@ const navAdmin = computed(() => {
     })
   }
   if (authStore.isAdmin) {
-    items.push({
-      title: 'User Management',
-      titleKey: 'admin.users.title',
-      icon: Users,
-      routeName: 'admin-users',
-    })
+    const pending = adminBadge.pending
+    items.push(
+      {
+        title: 'Platform overview',
+        titleKey: 'adminPlatform.nav.overview',
+        icon: Gauge,
+        routeName: 'admin-overview',
+      },
+      {
+        title: 'All events',
+        titleKey: 'adminPlatform.nav.events',
+        icon: CalendarSearch,
+        routeName: 'admin-events',
+      },
+      {
+        title: 'User Management',
+        titleKey: 'admin.users.title',
+        icon: Users,
+        routeName: 'admin-users',
+        badge: pending,
+        badgeLabel: t('adminPlatform.nav.pending', { count: pending }, pending),
+      },
+      {
+        title: 'Activity & log',
+        titleKey: 'adminPlatform.nav.activity',
+        icon: ScrollText,
+        routeName: 'admin-activity',
+      },
+    )
   }
   return items
 })

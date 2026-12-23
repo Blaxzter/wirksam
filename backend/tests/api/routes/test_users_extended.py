@@ -71,13 +71,14 @@ class TestUserAdminRoutes:
         await db_session.flush()
         await db_session.refresh(user)
 
+        # Reinstating is critical: refused here, done under ``/admin``.
         r = await async_client.patch(
             f"/api/v1/users/{user.id}",
             json={"is_active": True},
         )
 
-        assert r.status_code == 200
-        assert r.json()["is_active"] is True
+        assert r.status_code == 422
+        assert r.json()["code"] == "user.critical_field"
 
     async def test_update_user_reject(
         self, async_client: AsyncClient, as_admin: None, db_session: AsyncSession

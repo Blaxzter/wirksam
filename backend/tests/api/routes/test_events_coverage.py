@@ -8,6 +8,8 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
+from app.models.event_membership import EventMembership
+from app.models.user import User
 from app.models.user_availability import UserAvailability
 
 
@@ -103,9 +105,11 @@ class TestEventCoverage:
         self,
         async_client: AsyncClient,
         as_admin: None,
+        test_admin_user: User,
         db_session: AsyncSession,
     ):
-        """Test deleting an event."""
+        """The owner deletes their event (a superadmin who is not the owner is
+        refused, see ``test_admin_audit_hooks.py``)."""
         group = Event(
             name="Delete Me Group",
             start_date=date(2027, 1, 1),
@@ -113,6 +117,10 @@ class TestEventCoverage:
             status="draft",
         )
         db_session.add(group)
+        await db_session.flush()
+        db_session.add(
+            EventMembership(user_id=test_admin_user.id, event_id=group.id, role="owner")
+        )
         await db_session.flush()
         await db_session.refresh(group)
 

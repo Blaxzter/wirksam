@@ -38,8 +38,8 @@ test.beforeEach(async ({ disposablePage: page }) => {
   await setSelectedEvent(page, event.id)
 })
 
-test.afterEach(async ({ disposablePage: page }) => {
-  await deleteEvent(page, event.id).catch(() => {})
+test.afterEach(async () => {
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test.describe('Venue plan templates', () => {
