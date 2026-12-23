@@ -509,6 +509,11 @@
             "leaveConfirmTitle": "Leave this event?",
             "left": "You have left this event",
             "ownershipTransferred": "This event now belongs to its new owner",
+            "platformTransfer": {
+                "description": "{name} becomes the only owner of this event. Anyone who owns it now stays on as an organiser. You are doing this as platform administrator, so it goes into the admin log with your reason.",
+                "hint": "You do not own this event. As platform administrator you can still choose its owner: they become the only one, and anyone who owns it now stays on as an organiser.",
+                "title": "Make {name} the owner"
+            },
             "remove": "Remove {name}",
             "removeConfirmAction": "Remove",
             "removeConfirmText": "Their bookings for shifts that aren't over yet are cancelled. They also lose their places in teams and any tasks they're in charge of. WirkSam doesn't tell them, so let them know yourself.",

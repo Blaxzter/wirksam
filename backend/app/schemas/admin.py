@@ -328,6 +328,48 @@ class AdminSetFeatured(BaseModel):
     is_featured: bool
 
 
+# --- Critical actions on accounts ---------------------------------------------
+
+
+class AdminSuspendUser(AdminCriticalConfirm):
+    """Suspend an account. ``reason`` goes to the audit log; ``message`` is
+    what the person reads, and is not logged."""
+
+    message: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="Shown to the person; sends them a notification when given",
+    )
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _blank_message(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+class AdminSetPlatformAdmin(AdminCriticalConfirm):
+    """Grant or revoke the platform ``admin`` role."""
+
+    is_admin: bool
+
+
+class AdminDeleteUser(AdminCriticalConfirm):
+    """Delete an account; what it still owns goes to ``transfer_to_user_id``."""
+
+    transfer_to_user_id: uuid.UUID | None = Field(
+        default=None,
+        description="Needed when the account still owns events or tasks",
+    )
+
+
+class AdminTransferContent(AdminCriticalConfirm):
+    """Hand every event and task an account created to another account."""
+
+    to_user_id: uuid.UUID
+
+
 # --- Audit log -----------------------------------------------------------------
 
 

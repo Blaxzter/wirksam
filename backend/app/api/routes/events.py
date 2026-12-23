@@ -10,6 +10,7 @@ from sqlalchemy import update as sa_update
 from sqlmodel import col
 
 from app.api.deps import CurrentSuperuser, CurrentUser, DBDep
+from app.core.config import settings
 from app.core.errors import raise_problem
 from app.crud.booking import booking as crud_booking
 from app.crud.booking_reminder import booking_reminder as crud_reminder
@@ -30,7 +31,6 @@ from app.crud.user import user as crud_user
 from app.crud.user_availability import user_availability as crud_availability
 from app.crud.venue_map import venue_map as crud_venue_map
 from app.logic import clock, vouchers
-from app.logic.admin import audit, labels
 from app.logic.admin import events as admin_events
 from app.logic.availability import staffing_needs
 from app.logic.invitations import (
@@ -1296,10 +1296,12 @@ async def delete_event(
     session: DBDep,
     current_user: CurrentUser,
 ) -> None:
-    """Delete an event. Owner (or platform superadmin) only.
+    """Delete an event. Owner only.
 
     Deliberately stricter than editing: an admin brought in to help run an
-    event should not be able to destroy it.
+    event should not be able to destroy it. A superadmin who does not own the
+    event is refused with ``403 event.admin_route_required``: theirs is
+    ``DELETE /admin/events/{id}``, with a reason and the password.
     """
     db_event = await crud_event.get(session, event_id, raise_404_error=True)
     # Before the role check: ``get_event_role`` reports the platform superadmin
@@ -1307,22 +1309,12 @@ async def delete_event(
     # sandbox by id.
     _ = await require_event_visible(current_user, session, db_event)
     await require_event_role(current_user, session, db_event.id, minimum="owner")
-    if await admin_events.acting_as_superadmin(session, current_user, db_event.id):
-        # Not confirmed by password: this route predates re-auth and the
-        # admin screens still use it (docs/ADMIN.md).
-        _ = await audit.record(
-            session,
-            actor=current_user,
-            action="event.deleted",
-            target_type="event",
-            target_id=db_event.id,
-            target_label=db_event.name,
-            details={
-                "via": "event_route",
-                "start_date": db_event.start_date.isoformat(),
-                "end_date": db_event.end_date.isoformat(),
-            },
-        )
+    await admin_events.refuse_superadmin_on_owner_route(
+        session,
+        current_user,
+        db_event.id,
+        admin_route=f"DELETE {settings.API_V1_STR}/admin/events/{db_event.id}",
+    )
     # Tasks stay with ``event_id`` NULL, voucher rows cascade away and files
     # are queued by trigger (docs/ADMIN.md, "Deleting an event").
     await session.delete(db_event)
@@ -1674,15 +1666,20 @@ async def transfer_event_ownership(
 ) -> list[EventMemberRead]:
     """Hand the event to another member. Owner only.
 
-    The outgoing owner stays on as an admin rather than losing access.
+    The outgoing owner stays on as an admin rather than losing access. A
+    superadmin who does not own the event is refused with
+    ``403 event.admin_route_required``: theirs is
+    ``POST /admin/events/{id}/owner``, with a reason and the password.
     """
     event = await crud_event.get(session, event_id, raise_404_error=True)
     # As in ``delete_event``: a sandbox is invisible to the superadmin too.
     _ = await require_event_visible(current_user, session, event)
     await require_event_role(current_user, session, event_id, minimum="owner")
-    # Asked before the roles change below, which demote a superadmin owner.
-    as_superadmin = await admin_events.acting_as_superadmin(
-        session, current_user, event_id
+    await admin_events.refuse_superadmin_on_owner_route(
+        session,
+        current_user,
+        event_id,
+        admin_route=f"POST {settings.API_V1_STR}/admin/events/{event_id}/owner",
     )
 
     target = await crud_membership.get(
@@ -1704,35 +1701,15 @@ async def transfer_event_ownership(
     await crud_membership.upsert(
         session, user_id=body.new_owner_id, event_id=event_id, role="owner"
     )
-    # The platform superadmin can transfer an event they do not personally
-    # belong to; only demote a real membership row.
-    if await crud_membership.get(session, user_id=current_user.id, event_id=event_id):
-        await crud_membership.upsert(
-            session, user_id=current_user.id, event_id=event_id, role="admin"
-        )
+    # The caller is an owner member here (anyone else was refused above).
+    await crud_membership.upsert(
+        session, user_id=current_user.id, event_id=event_id, role="admin"
+    )
 
     db_event = await crud_event.get(session, event_id, raise_404_error=True)
     db_event.created_by_id = body.new_owner_id
     session.add(db_event)
     await session.flush()
-
-    if as_superadmin:
-        new_owner = await crud_user.get(session, id=body.new_owner_id)
-        _ = await audit.record(
-            session,
-            actor=current_user,
-            action="event.owner_assigned",
-            target_type="event",
-            target_id=db_event.id,
-            target_label=db_event.name,
-            details={
-                "via": "event_route",
-                "new_owner_id": str(body.new_owner_id),
-                "new_owner_label": labels.person_label(
-                    new_owner.name if new_owner else None, body.new_owner_id
-                ),
-            },
-        )
 
     return await list_event_members(event_id, session, current_user)
 

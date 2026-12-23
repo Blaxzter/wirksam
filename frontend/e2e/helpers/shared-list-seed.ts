@@ -56,7 +56,7 @@ export async function seedSharedListEvent(
 export async function removeSharedListEvent(page: Page, seeded: SharedListEvent | undefined) {
   if (!seeded) return
   for (const { task } of seeded.tasks) await deleteTask(page, task.id).catch(() => {})
-  await deleteEvent(page, seeded.event.id).catch(() => {})
+  await deleteEvent(seeded.event.id).catch(() => {})
 }
 
 /** A unique address for a guest, so no two sign-ups share a chain by accident. */

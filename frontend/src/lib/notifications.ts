@@ -112,6 +112,17 @@ export function groupByDay<T extends { created_at: string }>(
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
 /**
+ * How long ago something earlier today was: "Just now", "5 min ago", "2h
+ * ago". Shared by the notices and the platform pages' "Last active".
+ */
+export function todayAgo(date: Date, now: Date, t: Translate): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60_000))
+  if (minutes < 1) return t('notifications.timeAgo.justNow')
+  if (minutes < 60) return t('notifications.timeAgo.minutes', { n: minutes })
+  return t('notifications.timeAgo.hours', { n: Math.floor(minutes / 60) })
+}
+
+/**
  * How old a notice reads: minutes or hours today ("5 min ago"), "Yesterday,
  * 18:40", then the date with its time. `hour12` is the reader's clock setting
  * (`useFormatters().hour12`); left out, the language decides.
@@ -127,12 +138,8 @@ export function noticeTime(
   if (!date) return ''
   const time = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12 })
   switch (dayGroup(date, now)) {
-    case 'today': {
-      const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60_000))
-      if (minutes < 1) return t('notifications.timeAgo.justNow')
-      if (minutes < 60) return t('notifications.timeAgo.minutes', { n: minutes })
-      return t('notifications.timeAgo.hours', { n: Math.floor(minutes / 60) })
-    }
+    case 'today':
+      return todayAgo(date, now, t)
     case 'yesterday':
       return t('notifications.time.yesterday', { time })
     default:

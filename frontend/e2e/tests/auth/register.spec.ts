@@ -6,7 +6,7 @@
  * no session, no account — and end up inside the app.
  */
 import { expect, serverApi, serverApiRaw, test } from '../../fixtures.js'
-import { futureDate, uniqueName } from '../../helpers/api.js'
+import { deleteEvent, futureDate, uniqueName } from '../../helpers/api.js'
 import {
   AUTH_TEST_PASSWORD,
   authTestEmail,
@@ -139,7 +139,7 @@ test.describe('Auth – registration from an invitation', () => {
       await page.waitForURL(`**/invite/${invitation.token}`)
       await expect(page.getByTestId('invite-event-name')).toContainText(event.name)
     } finally {
-      await serverApiRaw('DELETE', `/events/${event.id}`, adminUser.email).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 })

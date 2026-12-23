@@ -1,5 +1,6 @@
 """The operator's lookup, export and erasure of guest data, and lifting a
-"Das war ich nicht" (``/list-guests``).
+"Das war ich nicht" (``/list-guests``; the erasure is
+``POST /admin/list-guests/{id}/erase``, behind the password confirmation).
 
 A guest's address is not in ``users.email`` and the admin user search leaves
 guests out, so these are how a data-subject request sent to the operator is
@@ -24,8 +25,11 @@ from app.models.user import User
 from app.models.voucher import VoucherEntry
 from tests.fixtures.guest_signups import add_shift, confirm_address, freeze_clocks
 from tests.fixtures.shared_lists import ListGuestFactory
+from tests.fixtures.users import TEST_USER_PASSWORD
 
 API = "/api/v1/list-guests"
+ERASE = "/api/v1/admin/list-guests"
+ERASE_BODY = {"reason": "Auskunftsersuchen", "password": TEST_USER_PASSWORD}
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +39,11 @@ def _clocks(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _search(client: AsyncClient, q: str) -> Response:
     return await client.get(API, params={"q": q})
+
+
+async def _erase(client: AsyncClient, guest_id: uuid.UUID) -> Response:
+    """The erase is a critical action under ``/admin`` (reason and password)."""
+    return await client.post(f"{ERASE}/{guest_id}/erase", json=ERASE_BODY)
 
 
 @pytest.mark.asyncio
@@ -119,6 +128,27 @@ class TestLookup:
 
     async def test_a_short_query_is_refused(self, async_client: AsyncClient) -> None:
         assert (await _search(async_client, "ab")).status_code == 422
+
+    async def test_a_demo_guest_is_neither_found_nor_exported(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_shared_list: SharedList,
+        make_list_guest: ListGuestFactory,
+        test_event: Event,
+    ) -> None:
+        """Sandbox rows are invisible to the superadmin too."""
+        signed = await make_list_guest(
+            test_shared_list, name="Demo Dora", email="dora@example.org"
+        )
+        test_event.is_sandbox = True
+        await db_session.flush()
+
+        for q in ("Demo Dora", "dora@example.org"):
+            assert (await _search(async_client, q)).json()["total"] == 0, q
+        export = await async_client.get(f"{API}/{signed.user.id}")
+        assert export.status_code == 404
+        assert export.json()["code"] == "guest_signup.not_found"
 
 
 @pytest.mark.asyncio
@@ -233,7 +263,7 @@ class TestExportAndErase:
         for response in (
             await async_client.get(f"{API}/{test_user.id}"),
             await async_client.get(f"{API}/{uuid.uuid4()}"),
-            await async_client.post(f"{API}/{test_user.id}/erase"),
+            await _erase(async_client, test_user.id),
         ):
             assert response.status_code == 404
             assert response.json()["code"] == "guest_signup.not_found"
@@ -249,7 +279,7 @@ class TestExportAndErase:
         signed = await make_list_guest(
             test_shared_list, name="Kai", email="kai@example.org", shifts=[test_shift]
         )
-        response = await async_client.post(f"{API}/{signed.user.id}/erase")
+        response = await _erase(async_client, signed.user.id)
         assert response.status_code == 204
         body = (await async_client.get(f"{API}/{signed.user.id}")).json()
         assert body["name"] is None
@@ -268,9 +298,7 @@ class TestExportAndErase:
         monkeypatch.setattr(settings, "SHARED_LISTS_ENABLED", False)
         signed = await make_list_guest(test_shared_list, email="lea@example.org")
         assert (await _search(async_client, "lea@example.org")).json()["total"] == 1
-        assert (
-            await async_client.post(f"{API}/{signed.user.id}/erase")
-        ).status_code == 204
+        assert (await _erase(async_client, signed.user.id)).status_code == 204
 
 
 @pytest.mark.asyncio
@@ -318,7 +346,7 @@ async def test_event_admins_are_refused(
     for response in (
         await _search(async_client, "mo@example.org"),
         await async_client.get(f"{API}/{signed.user.id}"),
-        await async_client.post(f"{API}/{signed.user.id}/erase"),
+        await _erase(async_client, signed.user.id),
         await async_client.post(
             f"{API}/mail-suppressions/lift", json={"email": "mo@example.org"}
         ),

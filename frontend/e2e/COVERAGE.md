@@ -41,24 +41,24 @@ Not yet covered, and not currently tracked by an issue:
 
 | Project      | Spec files | Tests   |
 | ------------ | ---------- | ------- |
-| `a11y`       | 6          | 45      |
+| `a11y`       | 6          | 48      |
 | `auth`       | 5          | 20      |
-| `chromium`   | 32         | 276     |
+| `chromium`   | 35         | 294     |
 | `guest`      | 3          | 22      |
 | `member`     | 3          | 29      |
 | `mobile`     | 9          | 30      |
-| `multi-user` | 8          | 79      |
+| `multi-user` | 8          | 80      |
 | `public`     | 8          | 52      |
 | `test-reset` | 1          | 1       |
-| **Total**    | **75**     | **554** |
+| **Total**    | **78**     | **576** |
 
 ## Inventory
 
-### Project `a11y` — 6 files, 45 tests
+### Project `a11y` — 6 files, 48 tests
 
-#### `frontend/e2e/tests/a11y/admin-routes.spec.ts` — 16 tests
+#### `frontend/e2e/tests/a11y/admin-routes.spec.ts` — 19 tests
 
-- **a11y – admin routes** (11)
+- **a11y – admin routes** (14)
   - dashboard
   - tasks list
   - task create wizard
@@ -70,6 +70,9 @@ Not yet covered, and not currently tracked by an issue:
   - availability
   - settings
   - admin user management
+  - platform overview
+  - platform activity and admin log
+  - platform events, with a row menu and the owner dialog open
 - **a11y – admin teams** (1)
   - teams page and the review dialog
 - **a11y – admin event vouchers** (1)
@@ -177,9 +180,9 @@ Not yet covered, and not currently tracked by an issue:
 - **Registration modes – allowed domains** (1)
   - the form names the domains and refuses any other address
 
-### Project `chromium` — 32 files, 276 tests
+### Project `chromium` — 35 files, 294 tests
 
-#### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 13 tests
+#### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 14 tests
 
 - **Admin Events – navigation** (4)
   - sidebar shows Manage Events link (admin)
@@ -192,11 +195,41 @@ Not yet covered, and not currently tracked by an issue:
   - row exposes edit and delete actions
   - search filters the list by name
   - clicking edit navigates to /app/event-settings with eventId
-- **Admin Events – create & delete** (4)
+- **Admin Events – create & delete** (5)
   - Create button is visible for admin
   - create button opens the create event page
   - admin can create an event from the create page
   - admin can delete an event via trash icon
+  - a superadmin deletes someone else’s event only with a reason and the password
+
+#### `frontend/e2e/tests/authenticated/admin-platform-events.spec.ts` — 2 tests
+
+- **Platform administration – all events** (2)
+  - feature an event, hand it to someone else, then delete it
+  - a private event cannot be featured, and the URL’s filter picks its chip
+
+#### `frontend/e2e/tests/authenticated/admin-platform-nav.spec.ts` — 11 tests
+
+- **Platform administration – navigation** (8)
+  - the admin sees the platform entries next to user management
+  - Platform overview opens from the sidebar
+  - All events opens from the sidebar
+  - Activity & admin log opens from the sidebar
+  - a member sees none of the entries
+  - a member opening /app/admin ends up at home
+  - a member opening /app/admin/events ends up at home
+  - a member opening /app/admin/activity ends up at home
+- **Platform administration – a superadmin in no event** (3)
+  - Platform overview opens without a selected event
+  - All events opens without a selected event
+  - Activity & admin log opens without a selected event
+
+#### `frontend/e2e/tests/authenticated/admin-platform-overview.spec.ts` — 3 tests
+
+- **Platform administration – overview and activity** (3)
+  - the overview shows the key figures and switches to 30 days
+  - a new event shows in the feed, and featuring it in the admin log
+  - the jump links take you to each section
 
 #### `frontend/e2e/tests/authenticated/admin-user-actions.spec.ts` — 2 tests
 
@@ -323,7 +356,7 @@ Not yet covered, and not currently tracked by an issue:
   - can open dashboard home
   - can open settings page
 
-#### `frontend/e2e/tests/authenticated/destructive.spec.ts` — 3 tests
+#### `frontend/e2e/tests/authenticated/destructive.spec.ts` — 4 tests
 
 - **Destructive – account self-deletion** (1)
   - a user deletes their own account and loses access
@@ -331,6 +364,8 @@ Not yet covered, and not currently tracked by an issue:
   - deactivating blocks a user and reactivating restores access
 - **Destructive – grant and revoke admin** (1)
   - the admin role opens and closes the admin area for that user
+- **Destructive – delete an account as the superadmin** (1)
+  - a wrong password changes nothing; the right one deletes the account
 
 #### `frontend/e2e/tests/authenticated/event-clone.spec.ts` — 7 tests
 
@@ -798,7 +833,7 @@ Not yet covered, and not currently tracked by an issue:
   - an organiser draws a shape by tapping, finished with "Close shape"
   - an organiser starts a plan from a template and manages it in the sheet
 
-### Project `multi-user` — 8 files, 79 tests
+### Project `multi-user` — 8 files, 80 tests
 
 #### `frontend/e2e/tests/multi-user/event-manager-access.spec.ts` — 24 tests
 
@@ -834,7 +869,7 @@ Not yet covered, and not currently tracked by an issue:
   - a non-admin can create their own event and owns it
   - someone who runs an event sees My Events in the sidebar
 
-#### `frontend/e2e/tests/multi-user/event-members.spec.ts` — 22 tests
+#### `frontend/e2e/tests/multi-user/event-members.spec.ts` — 23 tests
 
 - **Event members – People tab** (8)
   - owner sees the People tab with members, invitations and requests
@@ -845,6 +880,8 @@ Not yet covered, and not currently tracked by an issue:
   - owner can remove a member
   - the owner row offers no remove button
   - a non-member cannot open the event at all
+- **Event members – a superadmin who does not own the event** (1)
+  - hands it over only with a reason and the password, and the owner becomes organiser
 - **Event members – invitations** (4)
   - an invite link lets someone into a private event
   - an invite for a different address is refused

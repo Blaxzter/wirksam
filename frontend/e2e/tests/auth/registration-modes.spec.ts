@@ -17,8 +17,8 @@
  */
 import type { Page } from '@playwright/test'
 
-import { expect, serverApi, serverApiRaw, test } from '../../fixtures.js'
-import { futureDate, uniqueName } from '../../helpers/api.js'
+import { expect, serverApi, test } from '../../fixtures.js'
+import { deleteEvent, futureDate, uniqueName } from '../../helpers/api.js'
 import {
   AUTH_TEST_PASSWORD,
   authTestEmail,
@@ -203,7 +203,7 @@ test.describe('Registration modes – invitation only', () => {
       await page.waitForURL(`**/invite/${invitation.token}`)
       await expect(page.getByTestId('invite-event-name')).toContainText(event.name)
     } finally {
-      await serverApiRaw('DELETE', `/events/${event.id}`, adminUser.email).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     }
   })
 })

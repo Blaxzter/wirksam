@@ -1,25 +1,40 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 
-import { useMediaQuery } from '@vueuse/core'
 import { Search, X } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { useAdminBadgeStore } from '@/stores/adminBadge'
+
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
+import type { CriticalConfirmBody } from '@/composables/useCriticalConfirm'
 import { useRegistrationPolicy } from '@/composables/useRegistrationPolicy'
 
+import Button from '@/components/ui/button/Button.vue'
+import Input from '@/components/ui/input/Input.vue'
+import Label from '@/components/ui/label/Label.vue'
+import Textarea from '@/components/ui/textarea/Textarea.vue'
+
+import CriticalConfirmDialog from '@/components/admin/platform/CriticalConfirmDialog.vue'
 import DeleteUserDialog from '@/components/admin/users/DeleteUserDialog.vue'
 import RejectUserDialog from '@/components/admin/users/RejectUserDialog.vue'
-import UsersGroupedList from '@/components/admin/users/UsersGroupedList.vue'
 import UserStatsCards from '@/components/admin/users/UserStatsCards.vue'
+import UsersGroupedList from '@/components/admin/users/UsersGroupedList.vue'
 import UsersTable from '@/components/admin/users/UsersTable.vue'
 import ListPagination from '@/components/data-table/ListPagination.vue'
 import StickyPageBar from '@/components/layout/StickyPageBar.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
 
-import type { UserCounts, UserListResponse, UserRead } from '@/client/types.gen'
+import type {
+  AdminCriticalConfirm,
+  AdminSetPlatformAdmin,
+  AdminSuspendUser,
+  UserCounts,
+  UserListResponse,
+  UserRead,
+} from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 
 type StatusFilter = 'all' | 'pending' | 'active' | 'rejected' | 'suspended'
@@ -28,8 +43,10 @@ const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
 
 const { t } = useI18n()
-const { get, patch, post, delete: del } = useAuthenticatedClient()
+const { get, patch, post, put } = useAuthenticatedClient()
 const { policy } = useRegistrationPolicy()
+/** The count of waiting registrations on the nav entry; a decision here changes it. */
+const adminBadge = useAdminBadgeStore()
 
 const isDesktop = useMediaQuery('(min-width: 768px)')
 
@@ -40,7 +57,23 @@ const updatingId = ref<string | null>(null)
 
 const searchInput = ref('')
 const searchQuery = ref('')
-const statusFilter = ref<StatusFilter>('all')
+const STATUS_FILTERS: readonly StatusFilter[] = [
+  'all',
+  'pending',
+  'active',
+  'rejected',
+  'suspended',
+]
+const route = useRoute()
+const router = useRouter()
+/**
+ * `?status=pending` opens on the queue (the overview's "Review" links here).
+ * The chip that is on is kept in the address, so a reload or a copied link
+ * opens the same list.
+ */
+const statusFilter = ref<StatusFilter>(
+  STATUS_FILTERS.find((s) => s === route.query.status) ?? 'all',
+)
 const currentPage = ref(1)
 
 const showRejectDialog = ref(false)
@@ -56,13 +89,27 @@ const reasonMode = ref<'registration' | 'suspension'>('registration')
  * the mode was on, in which case they must stay reachable.
  */
 const showQueue = computed(
-  () =>
-    policy.value?.mode === 'approval' || counts.value.pending > 0 || counts.value.rejected > 0,
+  () => policy.value?.mode === 'approval' || counts.value.pending > 0 || counts.value.rejected > 0,
 )
 
 const showDeleteDialog = ref(false)
 const deletingUser = ref<UserRead | null>(null)
-const isDeleting = ref(false)
+
+/**
+ * Deactivating, activating and the platform admin role are critical: each
+ * goes through the password confirmation (`CriticalConfirmDialog`) and its
+ * `/admin/users` route, with a reason for the admin log.
+ */
+type CriticalKind = 'suspend' | 'reinstate' | 'grantAdmin' | 'revokeAdmin'
+const criticalKind = ref<CriticalKind>('suspend')
+const criticalUser = ref<UserRead | null>(null)
+const showCriticalDialog = ref(false)
+/** What a deactivated person reads; optional, and sent to them when given. */
+const suspendMessage = ref('')
+const suspendMessageId = `${useId()}-suspend-message`
+const MESSAGE_MAX = 1000
+
+const displayName = (user: UserRead | null) => user?.name ?? user?.email ?? ''
 
 const currentTotal = computed(() => counts.value[statusFilter.value])
 
@@ -77,39 +124,37 @@ const currentSectionLabel = computed(() => {
   return t(keys[statusFilter.value])
 })
 
-const statusOptions = computed<Array<{ value: StatusFilter; label: string; count: number }>>(
-  () => [
-    { value: 'all', label: t('admin.users.filters.all'), count: counts.value.all },
-    ...(showQueue.value
-      ? [
-          {
-            value: 'pending' as const,
-            label: t('admin.users.filters.pending'),
-            count: counts.value.pending,
-          },
-        ]
-      : []),
-    {
-      value: 'active',
-      label: t('admin.users.filters.active'),
-      count: counts.value.active,
-    },
-    ...(showQueue.value
-      ? [
-          {
-            value: 'rejected' as const,
-            label: t('admin.users.filters.rejected'),
-            count: counts.value.rejected,
-          },
-        ]
-      : []),
-    {
-      value: 'suspended',
-      label: t('admin.users.filters.suspended'),
-      count: counts.value.suspended,
-    },
-  ],
-)
+const statusOptions = computed<Array<{ value: StatusFilter; label: string; count: number }>>(() => [
+  { value: 'all', label: t('admin.users.filters.all'), count: counts.value.all },
+  ...(showQueue.value
+    ? [
+        {
+          value: 'pending' as const,
+          label: t('admin.users.filters.pending'),
+          count: counts.value.pending,
+        },
+      ]
+    : []),
+  {
+    value: 'active',
+    label: t('admin.users.filters.active'),
+    count: counts.value.active,
+  },
+  ...(showQueue.value
+    ? [
+        {
+          value: 'rejected' as const,
+          label: t('admin.users.filters.rejected'),
+          count: counts.value.rejected,
+        },
+      ]
+    : []),
+  {
+    value: 'suspended',
+    label: t('admin.users.filters.suspended'),
+    count: counts.value.suspended,
+  },
+])
 
 const replaceUser = (updated: UserRead) => {
   const idx = users.value.findIndex((u) => u.id === updated.id)
@@ -150,6 +195,13 @@ watch([searchQuery, statusFilter], () => {
   void loadUsers()
 })
 
+watch(statusFilter, (status) => {
+  const query = { ...route.query }
+  if (status === 'all') delete query.status
+  else query.status = status
+  void router.replace({ query })
+})
+
 watch(currentPage, () => {
   void loadUsers()
 })
@@ -163,45 +215,63 @@ const setStatus = (value: StatusFilter) => {
   statusFilter.value = value
 }
 
-const patchUserRoles = async (user: UserRead, role: 'admin') => {
-  updatingId.value = user.id
-  const hasRole = user.roles.includes(role)
-  const newRoles = hasRole ? user.roles.filter((r) => r !== role) : [...user.roles, role]
-  try {
-    const response = await patch<{ data: UserRead }>({
-      url: `/users/${user.id}`,
-      body: { roles: newRoles },
-    })
-    replaceUser(response.data)
-    const name = user.name ?? user.email
-    toast.success(t(hasRole ? 'admin.users.removedAdmin' : 'admin.users.grantedAdmin', { name }))
-  } catch (error) {
-    toastApiError(error)
-  } finally {
-    updatingId.value = null
-  }
+const openCritical = (user: UserRead, kind: CriticalKind) => {
+  criticalUser.value = user
+  criticalKind.value = kind
+  suspendMessage.value = ''
+  showCriticalDialog.value = true
 }
 
-const toggleAdmin = (user: UserRead) => patchUserRoles(user, 'admin')
+const toggleAdmin = (user: UserRead) =>
+  openCritical(user, user.roles.includes('admin') ? 'revokeAdmin' : 'grantAdmin')
 
-const toggleActive = async (user: UserRead) => {
-  updatingId.value = user.id
-  try {
-    const body: Record<string, unknown> = { is_active: !user.is_active }
-    if (!user.is_active) body.rejection_reason = null
-    const response = await patch<{ data: UserRead }>({ url: `/users/${user.id}`, body })
-    replaceUser(response.data)
-    toast.success(
-      user.is_active
-        ? t('admin.users.deactivated', { name: user.name ?? user.email })
-        : t('admin.users.activated', { name: user.name ?? user.email }),
-    )
-    await loadUsers()
-  } catch (error) {
-    toastApiError(error)
-  } finally {
-    updatingId.value = null
+const toggleActive = (user: UserRead) =>
+  openCritical(user, user.is_active ? 'suspend' : 'reinstate')
+
+/** Sends the confirmed action; `CriticalConfirmDialog` shows the refusals. */
+const sendCritical = async (confirmation: CriticalConfirmBody) => {
+  const user = criticalUser.value
+  if (!user) throw new Error('No account chosen')
+  const base = `/admin/users/${user.id}`
+  let response: { data: UserRead }
+  switch (criticalKind.value) {
+    case 'suspend': {
+      const body: AdminSuspendUser = {
+        ...confirmation,
+        message: suspendMessage.value.trim() || null,
+      }
+      response = await post<{ data: UserRead }>({ url: `${base}/suspend`, body })
+      break
+    }
+    case 'reinstate': {
+      const body: AdminCriticalConfirm = confirmation
+      response = await post<{ data: UserRead }>({ url: `${base}/reinstate`, body })
+      break
+    }
+    default: {
+      const body: AdminSetPlatformAdmin = {
+        ...confirmation,
+        is_admin: criticalKind.value === 'grantAdmin',
+      }
+      response = await put<{ data: UserRead }>({ url: `${base}/platform-admin`, body })
+    }
   }
+  return response.data
+}
+
+const CRITICAL_TOASTS: Record<CriticalKind, string> = {
+  suspend: 'admin.users.deactivated',
+  reinstate: 'admin.users.activated',
+  grantAdmin: 'admin.users.grantedAdmin',
+  revokeAdmin: 'admin.users.removedAdmin',
+}
+
+const onCriticalDone = async (result: unknown) => {
+  const updated = result as UserRead
+  replaceUser(updated)
+  toast.success(t(CRITICAL_TOASTS[criticalKind.value], { name: displayName(updated) }))
+  // Deactivating and activating move the account between the status filters.
+  if (criticalKind.value === 'suspend' || criticalKind.value === 'reinstate') await loadUsers()
 }
 
 const approveUser = async (user: UserRead) => {
@@ -210,6 +280,7 @@ const approveUser = async (user: UserRead) => {
     const response = await post<{ data: UserRead }>({ url: `/users/${user.id}/approve` })
     replaceUser(response.data)
     toast.success(t('admin.users.approvedToast', { name: user.name ?? user.email }))
+    void adminBadge.refresh()
     await loadUsers()
   } catch (error) {
     toastApiError(error)
@@ -246,7 +317,7 @@ const submitRejection = async (reason: string) => {
           })
         : await patch<{ data: UserRead }>({
             url: `/users/${rejectingUser.value.id}`,
-            body: { is_active: false, rejection_reason: reason || null },
+            body: { rejection_reason: reason || null },
           })
     replaceUser(response.data)
     toast.success(
@@ -255,6 +326,7 @@ const submitRejection = async (reason: string) => {
         : t('admin.users.suspendReasonSaved', { name }),
     )
     showRejectDialog.value = false
+    if (reasonMode.value === 'registration') void adminBadge.refresh()
     await loadUsers()
   } catch (error) {
     toastApiError(error)
@@ -268,26 +340,11 @@ const openDeleteDialog = (user: UserRead) => {
   showDeleteDialog.value = true
 }
 
-const submitDelete = async (transferToUserId?: string) => {
-  if (!deletingUser.value) return
-  isDeleting.value = true
-  try {
-    await del({
-      url: `/users/${deletingUser.value.id}`,
-      query: transferToUserId ? { transfer_to_user_id: transferToUserId } : undefined,
-    })
-    toast.success(
-      t('admin.users.deletedToast', {
-        name: deletingUser.value.name ?? deletingUser.value.email,
-      }),
-    )
-    showDeleteDialog.value = false
-    await loadUsers()
-  } catch (error) {
-    toastApiError(error)
-  } finally {
-    isDeleting.value = false
-  }
+const onDeleted = async () => {
+  toast.success(t('admin.users.deletedToast', { name: displayName(deletingUser.value) }))
+  // A waiting registration that is deleted leaves the queue the badge counts.
+  if (deletingUser.value?.approval_status === 'pending') void adminBadge.refresh()
+  await loadUsers()
 }
 
 onMounted(loadUsers)
@@ -311,7 +368,6 @@ onMounted(loadUsers)
       :show-queue="showQueue"
     />
 
-
     <div class="flex items-baseline justify-between pt-4">
       <h2 class="text-lg font-semibold">
         {{ currentSectionLabel }}
@@ -324,9 +380,7 @@ onMounted(loadUsers)
          element only sticks within its parent. -->
     <StickyPageBar class="-mt-5 space-y-3">
       <div class="relative">
-        <Search
-          class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        />
+        <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           v-model="searchInput"
           type="search"
@@ -351,6 +405,7 @@ onMounted(loadUsers)
           :key="option.value"
           :variant="statusFilter === option.value ? 'default' : 'outline'"
           size="sm"
+          :data-testid="`users-status-${option.value}`"
           @click="setStatus(option.value)"
         >
           {{ option.label }}
@@ -398,11 +453,41 @@ onMounted(loadUsers)
       @confirm="submitRejection"
     />
 
-    <DeleteUserDialog
-      v-model:open="showDeleteDialog"
-      :user="deletingUser"
-      :loading="isDeleting"
-      @confirm="submitDelete"
-    />
+    <DeleteUserDialog v-model:open="showDeleteDialog" :user="deletingUser" @done="onDeleted" />
+
+    <CriticalConfirmDialog
+      v-model:open="showCriticalDialog"
+      :title="t(`admin.users.critical.${criticalKind}.title`)"
+      :confirm-label="t(`admin.users.critical.${criticalKind}.confirm`)"
+      :destructive="criticalKind === 'suspend' || criticalKind === 'revokeAdmin'"
+      :action="sendCritical"
+      @done="onCriticalDone"
+    >
+      <template #description>
+        <i18n-t :keypath="`admin.users.critical.${criticalKind}.description`" scope="global">
+          <template #name>
+            <strong class="font-semibold text-foreground">{{ displayName(criticalUser) }}</strong>
+          </template>
+        </i18n-t>
+      </template>
+      <div v-if="criticalKind === 'suspend'" class="space-y-1.5">
+        <Label :for="suspendMessageId" class="font-semibold">
+          {{ t('admin.users.suspendMessageLabel', { name: displayName(criticalUser) }) }}
+        </Label>
+        <Textarea
+          :id="suspendMessageId"
+          v-model="suspendMessage"
+          rows="2"
+          :maxlength="MESSAGE_MAX"
+          class="resize-none"
+          :placeholder="t('admin.users.suspendMessagePlaceholder')"
+          :aria-describedby="`${suspendMessageId}-hint`"
+          data-testid="suspend-message"
+        />
+        <p :id="`${suspendMessageId}-hint`" class="text-sm text-muted-foreground">
+          {{ t('admin.users.suspendMessageHint') }}
+        </p>
+      </div>
+    </CriticalConfirmDialog>
   </div>
 </template>

@@ -302,6 +302,16 @@ describe('useFormatters', () => {
       expect(formatDaySpan('2026-07-17', '2026-07-10')).toBe('17. Juli')
     })
 
+    it('writes the months short for a table column', () => {
+      expect(setup({ locale: 'de' }).formatDaySpan('2026-11-28', '2026-12-23', 'short')).toMatch(
+        /^28\. Nov\.\s?–\s?23\. Dez\.$/,
+      )
+      expect(setup({ locale: 'en' }).formatDaySpan('2026-11-09', '', 'short')).toBe('Nov 9')
+      expect(setup({ locale: 'en' }).formatDaySpan('2027-05-16', null, 'short')).toBe(
+        'May 16, 2027',
+      )
+    })
+
     it('renders nothing without a start or for unparseable input', () => {
       const { formatDaySpan } = setup({ locale: 'en' })
       expect(formatDaySpan(null)).toBe('')

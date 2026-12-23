@@ -36,7 +36,7 @@ test.describe('Cross-user – picker visibility', () => {
       await memberPage.goto('/app/select-event?mode=switch')
       await expect(memberPage.getByText(event.name).first()).toBeVisible()
     } finally {
-      await deleteEvent(adminPage, event.id)
+      await deleteEvent(event.id)
     }
   })
 
@@ -62,7 +62,7 @@ test.describe('Cross-user – picker visibility', () => {
       await memberPage.getByTestId('tab-discover').click()
       await expect(memberPage.getByText(event.name).first()).toBeVisible()
     } finally {
-      await deleteEvent(adminPage, event.id)
+      await deleteEvent(event.id)
     }
   })
 
@@ -82,7 +82,7 @@ test.describe('Cross-user – picker visibility', () => {
       await memberPage.getByTestId('tab-discover').click()
       await expect(memberPage.getByText(secret.name)).toBeHidden()
     } finally {
-      await deleteEvent(adminPage, secret.id)
+      await deleteEvent(secret.id)
     }
   })
 })

@@ -43,7 +43,16 @@ export interface TestUser {
   email: string
   name: string
   roles: string[]
+  /** Set for the worker admin, who confirms critical admin actions with it. */
+  password?: string
 }
+
+/**
+ * The worker admin's password. A critical admin action (assigning an event's
+ * owner, deleting an event) asks for it, and under the header bypass there is
+ * no session to hold the 10-minute grace, so the dialog asks every time.
+ */
+export const E2E_ADMIN_PASSWORD = 'e2e-admin-password-1'
 
 /** A user seeded via POST /testing/seed, including its database id. */
 export interface SeededUser extends TestUser {
@@ -212,11 +221,20 @@ export async function seedUser(
   name: string,
   roles: string[],
   isActive = true,
+  options: { password?: string } = {},
 ): Promise<SeededUser> {
   const resp = await fetch(`${API}/testing/seed`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, name, roles, is_active: isActive, preferred_language: 'en' }),
+    body: JSON.stringify({
+      email,
+      name,
+      roles,
+      is_active: isActive,
+      preferred_language: 'en',
+      // Left out, a re-seed keeps whatever password the account already has.
+      ...(options.password ? { password: options.password } : {}),
+    }),
   })
   if (!resp.ok) {
     throw new Error(`Failed to seed user ${email}: ${resp.status} ${await resp.text()}`)
@@ -282,8 +300,8 @@ export const test = base.extend<
     async ({}, use, workerInfo) => {
       const email = `admin-worker-${workerInfo.workerIndex}@test.example.com`
       const name = `Test Admin ${workerInfo.workerIndex}`
-      await seedUser(email, name, ['admin'])
-      await use({ email, name, roles: ['admin'] })
+      await seedUser(email, name, ['admin'], true, { password: E2E_ADMIN_PASSWORD })
+      await use({ email, name, roles: ['admin'], password: E2E_ADMIN_PASSWORD })
     },
     { scope: 'worker' },
   ],
@@ -409,12 +427,15 @@ export const test = base.extend<
 
     await use(seed)
 
-    // Teardown deletes each account as the worker admin. A 404 means the test
-    // already deleted it — which is exactly what some of these tests do — so it
-    // must be tolerated. POST /testing/reset is deliberately NOT used: it wipes
-    // every test user and would destroy the other workers' fixtures.
+    // Teardown deletes each account through the TESTING-only
+    // `DELETE /testing/users/{id}`: the superadmin's own delete needs a reason
+    // and a password and writes the admin log, none of which belongs to test
+    // cleanup. A 404 means the test already deleted it — which is exactly what
+    // some of these tests do — so it must be tolerated. POST /testing/reset is
+    // deliberately NOT used: it wipes every test user and would destroy the
+    // other workers' fixtures.
     for (const user of created) {
-      const res = await serverApiRaw('DELETE', `/users/${user.id}`, adminUser.email)
+      const res = await serverApiRaw('DELETE', `/testing/users/${user.id}`, '')
       if (!res.ok && res.status !== 404) {
         throw new Error(
           `Failed to clean up disposable user ${user.email}: ` +

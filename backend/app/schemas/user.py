@@ -95,14 +95,6 @@ class UserOwnedContent(BaseModel):
     total: int = Field(..., description="Total number of owned items")
 
 
-class OwnershipTransferRequest(BaseModel):
-    """Request body for transferring a user's owned content to another user."""
-
-    target_user_id: uuid.UUID = Field(
-        ..., description="User who takes over ownership of all events and tasks"
-    )
-
-
 class OwnershipTransferResult(BaseModel):
     """Summary of a completed ownership transfer."""
 

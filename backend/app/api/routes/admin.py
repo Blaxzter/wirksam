@@ -13,9 +13,11 @@ The rules every route follows:
   (``app.logic.admin.labels``).
 * Every change and every look at personal data writes ``admin_audit`` through
   ``app.logic.admin.audit``.
-* A critical action (owner, delete) takes ``reason`` and, unless this device
-  confirmed the password in the last ten minutes, ``password``, and calls
-  ``reauth.require_recent_reauth`` before it writes anything.
+* A critical action (an event's owner or deletion; suspending, reinstating,
+  the platform role, deleting or handing on an account; erasing a list guest)
+  takes ``reason`` and, unless this device confirmed the password in the last
+  ten minutes, ``password``, and calls ``reauth.require_recent_reauth`` before
+  it writes anything.
 """
 
 import datetime as dt
@@ -26,7 +28,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from app.api.deps import CurrentSuperuser, DBDep, RequestSessionId, require_superuser
 from app.crud.admin_audit import admin_audit as crud_admin_audit
 from app.logic.admin import activity, audit, events, overview, reauth
+from app.logic.admin import users as admin_users
 from app.logic.admin.audit import AdminAuditAction
+from app.models.user import User
 from app.schemas.admin import (
     ActivityPage,
     AdminAssignOwner,
@@ -34,6 +38,7 @@ from app.schemas.admin import (
     AdminAuditRead,
     AdminBadge,
     AdminCriticalConfirm,
+    AdminDeleteUser,
     AdminEventFilter,
     AdminEventListResponse,
     AdminEventRow,
@@ -41,8 +46,12 @@ from app.schemas.admin import (
     AdminReauthRequest,
     AdminReauthStatus,
     AdminSetFeatured,
+    AdminSetPlatformAdmin,
+    AdminSuspendUser,
+    AdminTransferContent,
     OwnerCandidate,
 )
+from app.schemas.user import OwnershipTransferResult, UserRead
 
 router = APIRouter(
     prefix="/admin",
@@ -151,6 +160,120 @@ async def set_event_featured(
     event = await events.get_event(session, event_id)
     event = await events.set_featured(session, admin, event, body.is_featured)
     return (await events.build_rows(session, [event]))[0]
+
+
+@router.post("/users/{user_id}/suspend", response_model=UserRead)
+async def suspend_user(
+    user_id: uuid.UUID,
+    body: AdminSuspendUser,
+    session: DBDep,
+    admin: CurrentSuperuser,
+    session_id: RequestSessionId,
+    background_tasks: BackgroundTasks,
+) -> User:
+    """Suspend an account, optionally with a message the person reads.
+    Critical: needs a reason, and the password unless recently confirmed."""
+    return await admin_users.suspend(
+        session,
+        admin=admin,
+        session_id=session_id,
+        user_id=user_id,
+        body=body,
+        background_tasks=background_tasks,
+    )
+
+
+@router.post("/users/{user_id}/reinstate", response_model=UserRead)
+async def reinstate_user(
+    user_id: uuid.UUID,
+    body: AdminCriticalConfirm,
+    session: DBDep,
+    admin: CurrentSuperuser,
+    session_id: RequestSessionId,
+    background_tasks: BackgroundTasks,
+) -> User:
+    """Lift a suspension. Critical: needs a reason, and the password unless
+    recently confirmed."""
+    return await admin_users.reinstate(
+        session,
+        admin=admin,
+        session_id=session_id,
+        user_id=user_id,
+        body=body,
+        background_tasks=background_tasks,
+    )
+
+
+@router.put("/users/{user_id}/platform-admin", response_model=UserRead)
+async def set_platform_admin(
+    user_id: uuid.UUID,
+    body: AdminSetPlatformAdmin,
+    session: DBDep,
+    admin: CurrentSuperuser,
+    session_id: RequestSessionId,
+) -> User:
+    """Grant or revoke the platform ``admin`` role. Critical: needs a reason,
+    and the password unless recently confirmed."""
+    return await admin_users.set_platform_admin(
+        session, admin=admin, session_id=session_id, user_id=user_id, body=body
+    )
+
+
+@router.post(
+    "/users/{user_id}/transfer-ownership", response_model=OwnershipTransferResult
+)
+async def transfer_user_content(
+    user_id: uuid.UUID,
+    body: AdminTransferContent,
+    session: DBDep,
+    admin: CurrentSuperuser,
+    session_id: RequestSessionId,
+) -> OwnershipTransferResult:
+    """Hand every event and task an account created to another account.
+    Critical: needs a reason, and the password unless recently confirmed."""
+    return await admin_users.transfer_content(
+        session, admin=admin, session_id=session_id, user_id=user_id, body=body
+    )
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    user_id: uuid.UUID,
+    body: AdminDeleteUser,
+    session: DBDep,
+    admin: CurrentSuperuser,
+    session_id: RequestSessionId,
+) -> None:
+    """Delete an account; ``409 user.owns_content`` while it still owns events
+    or tasks and no ``transfer_to_user_id`` is given. Critical: needs a reason,
+    and the password unless recently confirmed."""
+    await admin_users.delete_user(
+        session, admin=admin, session_id=session_id, user_id=user_id, body=body
+    )
+    # Committed here, as the event delete does, so a deferred constraint fails
+    # in this request and takes the audit row back with the delete.
+    await session.commit()
+
+
+@router.post(
+    "/list-guests/{guest_user_id}/erase", status_code=status.HTTP_204_NO_CONTENT
+)
+async def erase_list_guest(
+    guest_user_id: uuid.UUID,
+    body: AdminCriticalConfirm,
+    session: DBDep,
+    admin: CurrentSuperuser,
+    session_id: RequestSessionId,
+) -> None:
+    """Erase one shared-list guest's data. Critical: needs a reason, and the
+    password unless recently confirmed."""
+    await admin_users.erase_list_guest(
+        session,
+        admin=admin,
+        session_id=session_id,
+        guest_user_id=guest_user_id,
+        body=body,
+    )
 
 
 @router.get("/activity", response_model=ActivityPage)

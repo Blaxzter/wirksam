@@ -96,7 +96,8 @@ export async function registerAccount(
 /**
  * Delete the account with this address, if there still is one.
  *
- * Runs as the worker's admin, who is a platform superadmin. A missing account
+ * Looked up as the worker's admin, who is a platform superadmin, and deleted
+ * through the TESTING-only `DELETE /testing/users/{id}`. A missing account
  * is the expected outcome of a test that deleted its own, so it is not an
  * error — and neither is a teardown that runs twice.
  */
@@ -110,5 +111,6 @@ export async function deleteAccount(adminEmail: string, email: string): Promise<
   const match = items.find((item) => item.email?.toLowerCase() === email.toLowerCase())
   if (!match) return
 
-  await serverApiRaw('DELETE', `/users/${match.id}`, adminEmail)
+  // Test cleanup, not a superadmin decision: no password, no admin log row.
+  await serverApiRaw('DELETE', `/testing/users/${match.id}`, '')
 }

@@ -2,7 +2,7 @@
 
 One rule for every way it happens: the guest's own "Meine Daten löschen" and
 "Das war ich nicht", an event admin removing sign-ups with ``erase``, the
-operator answering a request (``POST /list-guests/{id}/erase``), and, for the
+operator answering a request (``POST /admin/list-guests/{id}/erase``), and, for the
 anonymising part, the retention sweep.
 
 What goes: every booking whose shift is not over yet, which frees the place

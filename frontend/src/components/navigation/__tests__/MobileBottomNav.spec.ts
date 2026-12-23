@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,9 @@ const auth = vi.hoisted(() => ({
   canManageEvent: (): boolean => false,
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
+
+const badge = vi.hoisted(() => ({ pending: 0, loaded: false, refresh: vi.fn() }))
+vi.mock('@/stores/adminBadge', () => ({ useAdminBadgeStore: () => badge }))
 
 vi.mock('@/stores/notification', () => ({
   useNotificationStore: () => ({ unreadCount: 3, hasUnread: true }),
@@ -56,7 +59,10 @@ const routes: RouteRecordRaw[] = [
   ['event-settings', '/app/event-settings/:eventId?'],
   ['reporting', '/app/reporting'],
   ['my-events', '/app/events'],
+  ['admin-overview', '/app/admin'],
+  ['admin-events', '/app/admin/events'],
   ['admin-users', '/app/admin/users'],
+  ['admin-activity', '/app/admin/activity'],
   ['shared-lists', '/app/shared-lists/:eventId?'],
   ['shared-list-create', '/app/shared-lists/:eventId/new'],
 ].map(([name, path]) => ({ name, path, component: page }))
@@ -74,6 +80,11 @@ beforeEach(() => {
   i18n.global.locale.value = 'en'
   auth.selectedEvent = null
   auth.canManageEvent = () => false
+  auth.isManager = false
+  auth.isAdmin = false
+  badge.pending = 0
+  badge.loaded = false
+  badge.refresh.mockReset()
 })
 
 afterEach(() => {
@@ -194,6 +205,68 @@ describe('MobileBottomNav', () => {
       auth.selectedEvent = { ...member, can_manage: true }
       const w = await mountAt('shared-list-create', { eventId: 'e1' })
       expect(w.find('[data-testid="mobile-nav-more"]').classes()).toContain('text-primary')
+    })
+  })
+
+  describe('platform administration', () => {
+    const ADMIN_ROWS = ['admin-overview', 'admin-events', 'admin-users', 'admin-activity']
+
+    async function sheetRows(name = 'home') {
+      const w = await mountAt(name)
+      await w.find('[data-testid="mobile-nav-more"]').trigger('click')
+      const rows = w
+        .findAll('[data-testid^="mobile-more-"]')
+        .map((row) => row.attributes('data-testid')!.replace('mobile-more-', ''))
+      return { w, rows }
+    }
+
+    it('lists the platform pages for the superadmin, with the waiting registrations', async () => {
+      auth.isAdmin = true
+      badge.pending = 2
+      badge.loaded = true
+      const { w, rows } = await sheetRows()
+      expect(rows.filter((row) => row.startsWith('admin-'))).toEqual(ADMIN_ROWS)
+      const count = w.find('[data-testid="mobile-more-badge-admin-users"]')
+      expect(count.text()).toContain('2')
+      expect(count.find('.sr-only').text()).toBe('2 registrations waiting')
+      expect(w.find('[data-testid="mobile-nav-more"]').attributes('aria-label')).toBe(
+        'More, 2 requests to decide',
+      )
+    })
+
+    it('asks for the badge on arrival and on every admin page', async () => {
+      auth.isAdmin = true
+      badge.loaded = true
+      const w = await mountAt('home')
+      expect(badge.refresh).not.toHaveBeenCalled()
+      // The nav stays put while the superadmin moves between pages.
+      const router = w.vm.$router
+      await router.push({ name: 'admin-events' })
+      await flushPromises()
+      expect(badge.refresh).toHaveBeenCalledTimes(1)
+      await router.push({ name: 'admin-users' })
+      await flushPromises()
+      expect(badge.refresh).toHaveBeenCalledTimes(2)
+      await router.push({ name: 'tasks' })
+      await flushPromises()
+      expect(badge.refresh).toHaveBeenCalledTimes(2)
+    })
+
+    it('lights More on a platform page', async () => {
+      auth.isAdmin = true
+      const w = await mountAt('admin-activity')
+      expect(w.find('[data-testid="mobile-nav-more"]').classes()).toContain('text-primary')
+    })
+
+    it('keeps them from a manager and a member', async () => {
+      auth.isManager = true
+      badge.pending = 5
+      expect((await sheetRows()).rows.filter((row) => row.startsWith('admin-'))).toEqual([])
+      auth.isManager = false
+      const { w, rows } = await sheetRows()
+      expect(rows.filter((row) => row.startsWith('admin-'))).toEqual([])
+      expect(w.find('[data-testid="mobile-nav-more-dot"]').exists()).toBe(false)
+      expect(badge.refresh).not.toHaveBeenCalled()
     })
   })
 })
