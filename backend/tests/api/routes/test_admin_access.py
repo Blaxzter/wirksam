@@ -44,8 +44,9 @@ def _fill(path: str) -> str:
 
 
 def test_admin_routes_are_collected() -> None:
-    # The eleven endpoints of the spec, so a route lost in a refactor shows up.
-    assert len(ADMIN_ROUTES) >= 11
+    # The eleven endpoints of the spec and the six critical account and guest
+    # actions, so a route lost in a refactor shows up.
+    assert len(ADMIN_ROUTES) >= 17
 
 
 @pytest.mark.parametrize("route", ADMIN_API_ROUTES, ids=lambda r: r.path)

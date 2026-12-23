@@ -10,9 +10,12 @@ import {
   CalendarCog,
   CalendarDays,
   CalendarRange,
+  CalendarSearch,
+  Gauge,
   House,
   Map as MapIcon,
   Menu,
+  ScrollText,
   Share2,
   Sparkles,
   Ticket,
@@ -22,9 +25,11 @@ import {
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { useAdminBadgeStore } from '@/stores/adminBadge'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notification'
 
+import { useAdminBadgeAutoRefresh } from '@/composables/useAdminBadgeAutoRefresh'
 import { useChangelogStatus } from '@/composables/useChangelogStatus'
 
 import {
@@ -41,6 +46,7 @@ const { t } = useI18n()
 const route = useRoute()
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
+const adminBadge = useAdminBadgeStore()
 const { hasNewVersions } = useChangelogStatus()
 
 const moreOpen = ref(false)
@@ -61,8 +67,14 @@ const canManageSelected = computed(() => {
 const joinRequestCount = computed(() =>
   canManageSelected.value ? (authStore.selectedEvent?.pending_request_count ?? 0) : 0,
 )
+/** Registrations waiting for the superadmin; nobody else is asked. */
+const pendingRegistrations = computed(() => (authStore.isAdmin ? adminBadge.pending : 0))
 /** Everything in the sheet that waits on a decision. */
-const waitingCount = computed(() => teamRequestCount.value + joinRequestCount.value)
+const waitingCount = computed(
+  () => teamRequestCount.value + joinRequestCount.value + pendingRegistrations.value,
+)
+
+useAdminBadgeAutoRefresh()
 
 interface MoreItem {
   routeName: string
@@ -71,6 +83,8 @@ interface MoreItem {
   query?: Record<string, string>
   /** A count to draw on the row, like the Notifications badge. */
   badge?: number
+  /** What a screen reader hears for the count; requests to decide, unless said otherwise. */
+  badgeLabel?: string
 }
 
 /**
@@ -149,7 +163,19 @@ const moreGroups = computed<MoreItem[][]>(() => {
     )
   }
   if (authStore.isAdmin) {
-    manage.push({ routeName: 'admin-users', labelKey: 'admin.users.title', icon: Users })
+    const pending = pendingRegistrations.value
+    manage.push(
+      { routeName: 'admin-overview', labelKey: 'adminPlatform.nav.overview', icon: Gauge },
+      { routeName: 'admin-events', labelKey: 'adminPlatform.nav.events', icon: CalendarSearch },
+      {
+        routeName: 'admin-users',
+        labelKey: 'admin.users.title',
+        icon: Users,
+        badge: pending,
+        badgeLabel: t('adminPlatform.nav.pending', { count: pending }, pending),
+      },
+      { routeName: 'admin-activity', labelKey: 'adminPlatform.nav.activity', icon: ScrollText },
+    )
   }
 
   const app: MoreItem[] = [{ routeName: 'changelog', labelKey: 'changelog.title', icon: Sparkles }]
@@ -363,7 +389,7 @@ const notificationDisplayCount = computed(() => {
               >
                 <span aria-hidden="true">{{ item.badge > 99 ? '99+' : item.badge }}</span>
                 <span class="sr-only">
-                  {{ t('teams.nav.waiting', { count: item.badge }, item.badge) }}
+                  {{ item.badgeLabel ?? t('teams.nav.waiting', { count: item.badge }, item.badge) }}
                 </span>
               </span>
               <span

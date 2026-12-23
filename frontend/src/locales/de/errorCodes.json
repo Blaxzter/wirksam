@@ -2,7 +2,8 @@
     "admin": {
         "owner_target_unapproved": "Dieses Konto ist noch nicht freigegeben.",
         "password_incorrect": "Das Passwort stimmt nicht.",
-        "reauth_required": "Bitte bestätige dein Passwort, um fortzufahren."
+        "reauth_required": "Bitte bestätige dein Passwort, um fortzufahren.",
+        "self_target": "Dein eigenes Konto kannst du hier nicht deaktivieren, löschen oder dir selbst die Admin-Rechte entziehen. Das muss ein anderer Admin tun."
     },
     "auth": {
         "account_pending": "Dein Konto wartet noch auf Freigabe.",
@@ -37,6 +38,7 @@
         "time_conflict_with": "Diese Schicht überschneidet sich mit deiner Schicht „{name}“ ({when})"
     },
     "event": {
+        "admin_route_required": "Diese Veranstaltung gehört nicht dir. Als Plattform-Admin löschst du sie oder bestimmst ihre Eigentümer:in unter „Alle Veranstaltungen“, mit Grund und Passwort.",
         "already_invited": "An diese Adresse ging schon eine Einladung, die noch offen ist.",
         "already_member": "Diese Person ist schon bei dieser Veranstaltung dabei.",
         "already_owner": "Diese Person ist schon Eigentümer:in dieser Veranstaltung.",
@@ -175,6 +177,7 @@
         "requirements_need_approval": "Ein Team mit Nachweisen muss entscheiden, wer beitritt. Schalte die Freigabe ein oder entferne die Nachweise."
     },
     "user": {
+        "critical_field": "Deaktivieren, Aktivieren und Admin-Rechte gehen nur mit Passwort-Bestätigung. Die E-Mail-Adresse eines Admins lässt sich erst ändern, wenn die Admin-Rechte entzogen sind.",
         "not_found": "Dieser Benutzer wurde nicht gefunden.",
         "not_pending": "Diese Registrierung wartet nicht mehr auf Freigabe.",
         "owns_content": "Dieses Mitglied hat noch selbst erstellte Veranstaltungen oder Aufgaben. Wähle zuerst, wer sie übernehmen soll.",

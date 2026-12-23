@@ -69,7 +69,7 @@ test.afterEach(async ({ adminPage }) => {
   for (const id of createdTaskIds) await deleteTask(adminPage, id).catch(() => {})
   createdTaskIds = []
   await deleteTask(adminPage, task.id).catch(() => {})
-  await deleteEvent(adminPage, event.id).catch(() => {})
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test('an organiser puts a member in charge from the task page', async ({

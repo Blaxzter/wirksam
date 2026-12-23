@@ -510,6 +510,54 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
             ],
           },
         },
+        // The superadmin's platform pages. Their breadcrumbs start at the
+        // overview, which is the eyebrow ("Overview / ...") of the design.
+        {
+          path: 'admin',
+          name: 'admin-overview',
+          component: () => import('@/views/admin/PlatformOverviewView.vue'),
+          meta: {
+            requiresRole: 'admin',
+            breadcrumbs: [
+              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
+              { title: 'Platform overview', titleKey: 'adminPlatform.nav.overview' },
+            ],
+          },
+        },
+        {
+          path: 'admin/events',
+          name: 'admin-events',
+          component: () => import('@/views/admin/PlatformEventsView.vue'),
+          meta: {
+            requiresRole: 'admin',
+            breadcrumbs: [
+              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
+              {
+                title: 'Platform overview',
+                titleKey: 'adminPlatform.nav.overview',
+                to: { name: 'admin-overview' },
+              },
+              { title: 'All events', titleKey: 'adminPlatform.nav.events' },
+            ],
+          },
+        },
+        {
+          path: 'admin/activity',
+          name: 'admin-activity',
+          component: () => import('@/views/admin/PlatformActivityView.vue'),
+          meta: {
+            requiresRole: 'admin',
+            breadcrumbs: [
+              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
+              {
+                title: 'Platform overview',
+                titleKey: 'adminPlatform.nav.overview',
+                to: { name: 'admin-overview' },
+              },
+              { title: 'Activity & log', titleKey: 'adminPlatform.nav.activity' },
+            ],
+          },
+        },
         {
           path: 'admin/users',
           name: 'admin-users',

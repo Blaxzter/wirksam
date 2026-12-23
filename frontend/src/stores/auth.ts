@@ -66,6 +66,17 @@ export const useAuthStore = defineStore('auth', () => {
     return eventRole(eventId) === 'owner'
   }
 
+  /**
+   * Whether the user passes an owner check only through the platform role: a
+   * superadmin who is not an owner of the event themselves. The owner's
+   * delete and hand-over refuse them (`403 event.admin_route_required`); they
+   * go through the `/admin` routes instead, with a reason and the password.
+   */
+  function ownsOnlyAsSuperadmin(eventId: string | null | undefined): boolean {
+    if (!isAdmin.value || !eventId) return false
+    return eventRoles.value[eventId] !== 'owner'
+  }
+
   /** Whether the user belongs to the event at all. */
   function isEventMember(eventId: string | null | undefined): boolean {
     return eventRole(eventId) !== null
@@ -234,6 +245,7 @@ export const useAuthStore = defineStore('auth', () => {
     eventRole,
     canManageEvent,
     isEventOwner,
+    ownsOnlyAsSuperadmin,
     isEventMember,
     loading,
     profileLoading,

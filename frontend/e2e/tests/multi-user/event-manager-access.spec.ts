@@ -105,7 +105,7 @@ test.describe('Event Manager – unpublished visibility', () => {
 
   test.afterEach(async ({ adminPage }) => {
     await deleteTask(adminPage, task?.id).catch(() => {})
-    await deleteEvent(adminPage, event?.id).catch(() => {})
+    await deleteEvent(event?.id).catch(() => {})
   })
 
   test('scoped manager can see unpublished event in list', async ({ memberPage }) => {
@@ -203,7 +203,7 @@ test.describe('Event Manager – task detail controls', () => {
   test.afterEach(async ({ adminPage }) => {
     await deleteTask(adminPage, managedTask?.id).catch(() => {})
     await deleteTask(adminPage, unmanagedTask?.id).catch(() => {})
-    await deleteEvent(adminPage, event?.id).catch(() => {})
+    await deleteEvent(event?.id).catch(() => {})
   })
 
   test('scoped manager sees manage controls on managed task', async ({
@@ -259,7 +259,7 @@ test.describe('Event Manager – edit page access', () => {
   test.afterEach(async ({ adminPage }) => {
     await deleteTask(adminPage, managedTask?.id).catch(() => {})
     await deleteTask(adminPage, unmanagedTask?.id).catch(() => {})
-    await deleteEvent(adminPage, event?.id).catch(() => {})
+    await deleteEvent(event?.id).catch(() => {})
   })
 
   test('scoped manager can access edit page for managed task', async ({
@@ -301,7 +301,7 @@ test.describe('Event Manager – CRUD operations', () => {
 
   test.afterEach(async ({ adminPage }) => {
     await deleteTask(adminPage, task?.id).catch(() => {})
-    await deleteEvent(adminPage, event?.id).catch(() => {})
+    await deleteEvent(event?.id).catch(() => {})
   })
 
   test('scoped manager can update task name', async ({ memberPage }) => {
@@ -433,9 +433,9 @@ test.describe('Event Manager – cross-event isolation', () => {
     await assignManager(adminPage, groupA.id, memberUser.email, memberPage)
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, groupA?.id).catch(() => {})
-    await deleteEvent(adminPage, groupB?.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(groupA?.id).catch(() => {})
+    await deleteEvent(groupB?.id).catch(() => {})
   })
 
   test('scoped manager cannot update task in unmanaged event', async ({
@@ -485,8 +485,8 @@ test.describe('Event Manager – reporting', () => {
     await assignManager(adminPage, event.id, memberUser.email, memberPage)
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, event?.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event?.id).catch(() => {})
   })
 
   test('scoped manager can access reporting page', async ({ memberPage }) => {
@@ -511,8 +511,8 @@ test.describe('Event Manager – self-service creation', () => {
     await assignManager(adminPage, event.id, memberUser.email, memberPage)
   })
 
-  test.afterEach(async ({ adminPage }) => {
-    await deleteEvent(adminPage, event?.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event?.id).catch(() => {})
   })
 
   test('a non-admin can create their own event and owns it', async ({

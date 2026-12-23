@@ -39,7 +39,7 @@ test.beforeEach(async ({ adminPage: page }) => {
 
 test.afterEach(async ({ adminPage: page }) => {
   await deleteTask(page, created.task.id).catch(() => {})
-  await deleteEvent(page, event.id).catch(() => {})
+  await deleteEvent(event.id).catch(() => {})
 })
 
 test.describe('Print Task – smoke', () => {
@@ -168,7 +168,7 @@ test.describe('Print – the whole event', () => {
       const me = await api<{ selected_event_id: string }>(page, 'GET', '/users/me')
       expect(me.selected_event_id).toBe(mine.id)
     } finally {
-      await deleteEvent(page, mine.id).catch(() => {})
+      await deleteEvent(mine.id).catch(() => {})
     }
   })
 
@@ -190,7 +190,7 @@ test.describe('Print Task – venue mini-map', () => {
 
   test.afterEach(async ({ adminPage: page }) => {
     await deleteTask(page, mapped.task.id).catch(() => {})
-    await deleteEvent(page, mapped.event.id).catch(() => {})
+    await deleteEvent(mapped.event.id).catch(() => {})
   })
 
   test('a task whose location has a pin prints the mini-map', async ({ adminPage: page }) => {

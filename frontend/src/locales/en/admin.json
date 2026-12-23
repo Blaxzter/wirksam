@@ -101,9 +101,29 @@
             "roles": "Roles",
             "status": "Status"
         },
+        "critical": {
+            "grantAdmin": {
+                "confirm": "Grant admin rights",
+                "description": "{name} gets admin rights for the whole platform: every event, every account and the admin log.",
+                "title": "Grant admin rights"
+            },
+            "reinstate": {
+                "confirm": "Activate",
+                "description": "{name} can sign in again and take part as before.",
+                "title": "Activate account again"
+            },
+            "revokeAdmin": {
+                "confirm": "Remove admin rights",
+                "description": "{name} loses the admin rights for the whole platform. Their own events stay as they are.",
+                "title": "Remove admin rights"
+            },
+            "suspend": {
+                "confirm": "Deactivate",
+                "description": "{name} can no longer sign in or take part until you activate the account again.",
+                "title": "Deactivate account"
+            }
+        },
         "deactivate": "Deactivate",
-        "deactivateConfirm": "Deactivate {name}'s account?",
-        "deactivateHint": "{name} can't use WirkSam any more until you activate the account again. They only get a message if you give a reason afterwards.",
         "deactivated": "Deactivated account for {name}.",
         "delete": "Delete User",
         "deleteDialogDescription": "Are you sure you want to permanently delete {name}'s account? This action cannot be undone.",
@@ -121,8 +141,6 @@
         "grantedAdmin": "Granted admin role to {name}.",
         "inactive": "Inactive",
         "makeAdmin": "Make Admin",
-        "makeAdminConfirm": "Give {name} the admin role?",
-        "makeAdminHint": "{name} can then see, change and delete every event and account on the platform, private ones included. You can remove the role again later.",
         "ownedEvents": "Events: {count}",
         "ownedTasks": "Tasks: {count}",
         "pending": "Pending",
@@ -146,6 +164,9 @@
         "subtitle": "See everyone on the platform and manage their roles.",
         "suspendDialogDescription": "Tell {name} why their account was suspended. They see this message when they sign in, and we send it to them.",
         "suspendDialogTitle": "Why was this account suspended?",
+        "suspendMessageHint": "They see it when they sign in, and we send it to them. Without a message they are not told.",
+        "suspendMessageLabel": "Message to {name} (optional)",
+        "suspendMessagePlaceholder": "Why the account was deactivated",
         "suspendReason": "Give a reason",
         "suspendReasonPlaceholder": "Reason for the suspension (optional)…",
         "suspendReasonSaved": "Saved the reason and let {name} know.",

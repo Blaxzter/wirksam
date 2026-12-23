@@ -44,6 +44,7 @@ from app.models.user import User
 from app.schemas.task_manager import TaskManagerAdd
 from tests.fixtures.client import act_as
 from tests.fixtures.clock import fixed_clock
+from tests.fixtures.users import TEST_USER_PASSWORD
 
 #: The clock for the shift history tests: the morning of the fixture task's
 #: first day, so a 08:00-12:00 shift that day is running.
@@ -1231,8 +1232,12 @@ class TestLifecycle:
         await db_session.flush()
 
         r = await async_client.post(
-            f"/api/v1/users/{source.id}/transfer-ownership",
-            json={"target_user_id": str(cast.admin.id)},
+            f"/api/v1/admin/users/{source.id}/transfer-ownership",
+            json={
+                "to_user_id": str(cast.admin.id),
+                "reason": "Konto wird aufgelöst",
+                "password": TEST_USER_PASSWORD,
+            },
         )
         assert r.status_code == 200, r.text
 

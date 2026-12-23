@@ -50,7 +50,7 @@ test.describe('Event time zone', () => {
     await page.goto(`/app/event-settings/${created.id}`)
     await expect(page.getByTestId('timezone-picker-value')).toHaveText('Asia/Tokyo')
 
-    await deleteEvent(page, created.id).catch(() => {})
+    await deleteEvent(created.id).catch(() => {})
     // Creating an event selects it.
     await setSelectedEvent(page, workerEvent.id)
   })
@@ -75,7 +75,7 @@ test.describe('Event time zone', () => {
     ])
     expect(((await saved.json()) as EventRead).timezone).toBe('America/New_York')
 
-    await deleteEvent(page, event.id).catch(() => {})
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test.describe('on a device a whole day behind the event', () => {
@@ -112,7 +112,7 @@ test.describe('Event time zone', () => {
         page.getByRole('button', { name: /this shift is over|schicht ist vorbei/i }),
       ).toBeVisible()
 
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     })
   })
 
@@ -140,7 +140,7 @@ test.describe('Event time zone', () => {
       await page.goto(`/app/tasks/${task.task.id}`)
       await expect(page.getByTestId('event-zone-hint')).toContainText('Asia/Tokyo')
 
-      await deleteEvent(page, event.id).catch(() => {})
+      await deleteEvent(event.id).catch(() => {})
     })
   })
 })

@@ -101,9 +101,29 @@
             "roles": "Rollen",
             "status": "Status"
         },
+        "critical": {
+            "grantAdmin": {
+                "confirm": "Admin-Rechte vergeben",
+                "description": "{name} bekommt Admin-Rechte für die ganze Plattform: alle Veranstaltungen, alle Konten und das Admin-Protokoll.",
+                "title": "Admin-Rechte vergeben"
+            },
+            "reinstate": {
+                "confirm": "Aktivieren",
+                "description": "{name} kann sich wieder anmelden und wie vorher mitmachen.",
+                "title": "Konto wieder aktivieren"
+            },
+            "revokeAdmin": {
+                "confirm": "Admin-Rechte entziehen",
+                "description": "{name} verliert die Admin-Rechte für die ganze Plattform. Die eigenen Veranstaltungen bleiben, wie sie sind.",
+                "title": "Admin-Rechte entziehen"
+            },
+            "suspend": {
+                "confirm": "Deaktivieren",
+                "description": "{name} kann sich dann nicht mehr anmelden und nicht mehr mitmachen, bis du das Konto wieder aktivierst.",
+                "title": "Konto deaktivieren"
+            }
+        },
         "deactivate": "Deaktivieren",
-        "deactivateConfirm": "Konto von {name} deaktivieren?",
-        "deactivateHint": "{name} kann WirkSam dann nicht mehr nutzen, bis du das Konto wieder aktivierst. Eine Nachricht geht erst raus, wenn du danach einen Grund angibst.",
         "deactivated": "Konto für {name} deaktiviert.",
         "delete": "Benutzer löschen",
         "deleteDialogDescription": "Möchtest du das Konto von {name} wirklich dauerhaft löschen? Das lässt sich nicht rückgängig machen.",
@@ -121,8 +141,6 @@
         "grantedAdmin": "Adminrolle an {name} vergeben.",
         "inactive": "Inaktiv",
         "makeAdmin": "Admin machen",
-        "makeAdminConfirm": "Adminrolle an {name} vergeben?",
-        "makeAdminHint": "{name} kann dann alle Veranstaltungen und Konten der Plattform sehen, ändern und löschen, auch private. Du kannst die Rolle später wieder entfernen.",
         "ownedEvents": "Veranstaltungsgruppen: {count}",
         "ownedTasks": "Aufgaben: {count}",
         "pending": "Ausstehend",
@@ -146,6 +164,9 @@
         "subtitle": "Alle Benutzer der Plattform sehen und ihre Rollen verwalten.",
         "suspendDialogDescription": "Teile {name} mit, warum das Konto gesperrt wurde. Die Nachricht erscheint bei der Anmeldung und wird zusätzlich zugestellt.",
         "suspendDialogTitle": "Warum wurde dieses Konto gesperrt?",
+        "suspendMessageHint": "Erscheint bei der Anmeldung und wird zusätzlich zugestellt. Ohne Nachricht erfährt die Person nichts davon.",
+        "suspendMessageLabel": "Nachricht an {name} (optional)",
+        "suspendMessagePlaceholder": "Warum das Konto deaktiviert wurde",
         "suspendReason": "Grund angeben",
         "suspendReasonPlaceholder": "Grund für die Sperre (optional)…",
         "suspendReasonSaved": "Grund gespeichert, {name} wurde benachrichtigt.",

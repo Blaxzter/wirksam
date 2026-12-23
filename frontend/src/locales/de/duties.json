@@ -552,6 +552,11 @@
             "leaveConfirmTitle": "Diese Veranstaltung verlassen?",
             "left": "Du machst bei dieser Veranstaltung nicht mehr mit",
             "ownershipTransferred": "Die Veranstaltung hat jetzt eine neue Eigentümerin bzw. einen neuen Eigentümer",
+            "platformTransfer": {
+                "description": "{name} ist danach die einzige Eigentümer:in dieser Veranstaltung. Bisherige Eigentümer:innen bleiben als Organisator:innen dabei. Du tust das als Plattform-Admin, deshalb wird es mit deinem Grund im Admin-Protokoll vermerkt.",
+                "hint": "Du bist nicht Eigentümer:in dieser Veranstaltung. Als Plattform-Admin kannst du trotzdem bestimmen, wem sie gehört: Diese Person ist dann die einzige Eigentümer:in, und bisherige Eigentümer:innen bleiben als Organisator:innen dabei.",
+                "title": "{name} zur Eigentümer:in machen"
+            },
             "remove": "{name} entfernen",
             "removeConfirmAction": "Entfernen",
             "removeConfirmText": "Die Buchungen dieser Person für Schichten, die noch nicht vorbei sind, werden storniert. Auch ihre Plätze in Teams und die Verantwortung für Aufgaben fallen weg. WirkSam sagt ihr nicht Bescheid, also sag es ihr selbst.",

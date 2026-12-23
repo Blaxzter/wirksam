@@ -125,7 +125,7 @@ test.afterEach(async ({ adminPage }) => {
   // Tasks outlive their event, so they go first; the event takes its teams,
   // requests, checks and files with it.
   await deleteTask(adminPage, task.id).catch(() => {})
-  await deleteEvent(adminPage, event.id).catch(() => {})
+  await deleteEvent(event.id).catch(() => {})
 })
 
 // ── Organiser: setting a team up ────────────────────────────────────────────

@@ -1,4 +1,4 @@
-import { type Locator, expect } from '@playwright/test'
+import { type Locator, type Page, expect } from '@playwright/test'
 
 /**
  * Pick a date from a shadcn-vue/reka-ui DatePicker (popover calendar).
@@ -47,4 +47,25 @@ export async function pickOption(trigger: Locator, name: string | RegExp) {
   const listbox = trigger.page().getByRole('listbox')
   await listbox.getByRole('option', { name, exact: typeof name === 'string' }).click()
   await expect(listbox).toHaveCount(0)
+}
+
+/**
+ * Fill and send the password confirmation in front of a critical admin action
+ * (`CriticalConfirmFields` inside whatever dialog is open). Under the header
+ * bypass there is no session to hold the 10-minute grace, so the password
+ * field is always there.
+ * @param page - the page with the dialog open
+ * @param reason - why, at least 3 characters; it ends up in the admin log
+ * @param password - the admin's password (`E2E_ADMIN_PASSWORD` for the worker admin)
+ */
+export async function confirmCritical(
+  page: Page,
+  { reason, password }: { reason: string; password: string },
+) {
+  const dialog = page.getByRole('dialog')
+  await dialog.getByTestId('critical-confirm-reason').fill(reason)
+  const field = dialog.getByTestId('critical-confirm-password')
+  await expect(field).toBeVisible()
+  await field.fill(password)
+  await dialog.getByTestId('critical-confirm-submit').click()
 }

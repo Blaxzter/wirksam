@@ -21,6 +21,7 @@ import Input from '@/components/ui/input/Input.vue'
 import AdminEventCardList from '@/components/admin/AdminEventCardList.vue'
 import AdminEventRow from '@/components/admin/AdminEventRow.vue'
 import AdminEventRowSkeleton from '@/components/admin/AdminEventRowSkeleton.vue'
+import DeleteEventDialog from '@/components/admin/platform/DeleteEventDialog.vue'
 import ListPagination from '@/components/data-table/ListPagination.vue'
 import StickyPageBar from '@/components/layout/StickyPageBar.vue'
 
@@ -195,7 +196,29 @@ watch(expiredPage, () => {
   if (expiredOpen.value) loadExpired()
 })
 
+/** Load again whichever section the deleted event was listed in. */
+async function reloadAfterDelete(event: EventRead) {
+  // The app was showing it: without this the menu keeps linking into it.
+  if (event.id === selectedEventId.value) await authStore.loadProfile()
+  if (event.is_expired) {
+    if (expiredOpen.value) await loadExpired()
+    else expiredLoaded.value = false
+  } else {
+    await loadActive()
+  }
+}
+
+const platformDeleteOpen = ref(false)
+const platformDeleteEvent = ref<EventRead | null>(null)
+
 const handleDelete = async (event: EventRead) => {
+  // A superadmin on an event someone else owns: the owner's route refuses
+  // them, the platform one asks for a reason and the password.
+  if (authStore.ownsOnlyAsSuperadmin(event.id)) {
+    platformDeleteEvent.value = event
+    platformDeleteOpen.value = true
+    return
+  }
   const keepFocus = rememberPlace(document.activeElement)
   const confirmed = await confirmDestructive({
     title: t('duties.events.deleteTitle', { name: event.name }),
@@ -210,18 +233,14 @@ const handleDelete = async (event: EventRead) => {
     await del({ url: `/events/${event.id}` })
     toast.success(t('duties.events.deleted', { name: event.name }))
     keepFocus()
-    // The app was showing it: without this the menu keeps linking into it.
-    if (event.id === selectedEventId.value) await authStore.loadProfile()
-    // Reload whichever section the deleted item belonged to
-    if (event.is_expired) {
-      if (expiredOpen.value) await loadExpired()
-      else expiredLoaded.value = false
-    } else {
-      await loadActive()
-    }
+    await reloadAfterDelete(event)
   } catch (error) {
     toastApiError(error)
   }
+}
+
+async function onPlatformDeleted() {
+  if (platformDeleteEvent.value) await reloadAfterDelete(platformDeleteEvent.value)
 }
 
 const handleEdit = (event: EventRead) => {
@@ -488,6 +507,12 @@ onMounted(loadActive)
         </template>
       </CollapsibleContent>
     </Collapsible>
+
+    <DeleteEventDialog
+      v-model:open="platformDeleteOpen"
+      :event="platformDeleteEvent"
+      @done="onPlatformDeleted"
+    />
 
     <Button
       size="icon"

@@ -5,16 +5,17 @@
  *   - /app/select-event (user-facing picker, covered in select-event.spec.ts)
  *   - /app/events (this spec — table/CRUD view for admins)
  */
-import { expect, test } from '../../fixtures.js'
+import { E2E_ADMIN_PASSWORD, expect, test } from '../../fixtures.js'
 import {
   type EventRead,
+  apiStatus,
   createEvent,
   deleteEvent,
   futureDate,
   setSelectedEvent,
   uniqueName,
 } from '../../helpers/api.js'
-import { pickDate } from '../../helpers/ui.js'
+import { confirmCritical, pickDate } from '../../helpers/ui.js'
 
 // ── navigation ────────────────────────────────────────────────────────────────
 
@@ -55,8 +56,8 @@ test.describe('Admin Events – list view', () => {
     event = await createEvent(page, eventName)
   })
 
-  test.afterEach(async ({ adminPage: page }) => {
-    await deleteEvent(page, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('shows heading and search input', async ({ adminPage: page }) => {
@@ -150,7 +151,7 @@ test.describe('Admin Events – create & delete', () => {
     // It is the event the app shows now.
     await expect(row.getByTestId('badge-current-event')).toBeVisible()
 
-    await deleteEvent(page, created.id).catch(() => {})
+    await deleteEvent(created.id).catch(() => {})
     await setSelectedEvent(page, workerEvent.id)
   })
 
@@ -172,6 +173,35 @@ test.describe('Admin Events – create & delete', () => {
 
     await expect(row).toBeHidden()
     // Double-confirm via API
-    await deleteEvent(page, created.id).catch(() => {})
+    await deleteEvent(created.id).catch(() => {})
+  })
+
+  test('a superadmin deletes someone else’s event only with a reason and the password', async ({
+    adminPage: page,
+    disposablePage,
+  }) => {
+    const name = uniqueName('E2E Admin Delete Foreign')
+    const created = await createEvent(disposablePage, name)
+    try {
+      // The owner's route refuses the platform role outright.
+      expect(await apiStatus(page, 'DELETE', `/events/${created.id}`)).toBe(403)
+
+      await page.goto('/app/events')
+      await page.getByTestId('input-search').fill(name)
+      const row = page.getByTestId('admin-event-row').filter({ hasText: name })
+      await row.getByTestId('btn-delete-event').click()
+
+      const confirm = page.getByTestId('critical-confirm-dialog')
+      await expect(confirm).toContainText(`“${name}” will be deleted.`)
+      const deleted = page.waitForResponse(
+        (r) => r.url().includes(`/admin/events/${created.id}`) && r.request().method() === 'DELETE',
+      )
+      await confirmCritical(page, { reason: 'E2E: not mine', password: E2E_ADMIN_PASSWORD })
+      expect((await deleted).status()).toBe(204)
+      await expect(confirm).toBeHidden()
+      await expect(row).toBeHidden()
+    } finally {
+      await deleteEvent(created.id).catch(() => {})
+    }
   })
 })

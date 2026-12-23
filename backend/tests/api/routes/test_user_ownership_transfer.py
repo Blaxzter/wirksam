@@ -1,4 +1,8 @@
-"""Tests for the event/task ownership transfer flow before user deletion."""
+"""Tests for the event/task ownership transfer flow before user deletion.
+
+Both are critical superadmin actions under ``/admin/users`` (a reason, and the
+password under the header-less test client, which never has a grace).
+"""
 
 import datetime as dt
 import uuid
@@ -6,7 +10,7 @@ from collections.abc import Callable
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.event import event as crud_event
@@ -18,6 +22,27 @@ from app.models.event import Event
 from app.models.shift import Shift
 from app.models.task import Task
 from app.models.user import User
+from tests.fixtures.users import TEST_USER_PASSWORD
+
+CONFIRM = {"reason": "Konto wird aufgelöst", "password": TEST_USER_PASSWORD}
+
+
+async def _transfer(
+    client: AsyncClient, source_id: uuid.UUID, target_id: uuid.UUID
+) -> Response:
+    return await client.post(
+        f"/api/v1/admin/users/{source_id}/transfer-ownership",
+        json={"to_user_id": str(target_id), **CONFIRM},
+    )
+
+
+async def _delete(
+    client: AsyncClient, user_id: uuid.UUID, transfer_to: uuid.UUID | None = None
+) -> Response:
+    body: dict[str, object] = dict(CONFIRM)
+    if transfer_to is not None:
+        body["transfer_to_user_id"] = str(transfer_to)
+    return await client.request("DELETE", f"/api/v1/admin/users/{user_id}", json=body)
 
 
 @pytest_asyncio.fixture
@@ -110,10 +135,7 @@ class TestTransferOwnership:
         transfer_target_user: User,
         as_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(transfer_target_user.id)},
-        )
+        response = await _transfer(async_client, test_user.id, transfer_target_user.id)
         assert response.status_code == 200
         data = response.json()
         assert data["events_transferred"] == 1
@@ -131,9 +153,8 @@ class TestTransferOwnership:
         test_admin_user: User,
         as_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{transfer_target_user.id}/transfer-ownership",
-            json={"target_user_id": str(test_admin_user.id)},
+        response = await _transfer(
+            async_client, transfer_target_user.id, test_admin_user.id
         )
         assert response.status_code == 200
         data = response.json()
@@ -146,10 +167,7 @@ class TestTransferOwnership:
         transfer_target_user: User,
         as_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{uuid.uuid4()}/transfer-ownership",
-            json={"target_user_id": str(transfer_target_user.id)},
-        )
+        response = await _transfer(async_client, uuid.uuid4(), transfer_target_user.id)
         assert response.status_code == 404
 
     async def test_transfer_target_not_found(
@@ -158,10 +176,7 @@ class TestTransferOwnership:
         test_user: User,
         as_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(uuid.uuid4())},
-        )
+        response = await _transfer(async_client, test_user.id, uuid.uuid4())
         assert response.status_code == 404
         assert response.json()["code"] == "user.transfer_target_not_found"
 
@@ -172,10 +187,7 @@ class TestTransferOwnership:
         test_inactive_user: User,
         as_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(test_inactive_user.id)},
-        )
+        response = await _transfer(async_client, test_user.id, test_inactive_user.id)
         assert response.status_code == 400
         assert response.json()["code"] == "user.transfer_target_inactive"
 
@@ -185,10 +197,7 @@ class TestTransferOwnership:
         test_user: User,
         as_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(test_user.id)},
-        )
+        response = await _transfer(async_client, test_user.id, test_user.id)
         assert response.status_code == 400
         assert response.json()["code"] == "user.transfer_same_user"
 
@@ -198,10 +207,7 @@ class TestTransferOwnership:
         test_user: User,
         transfer_target_user: User,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(transfer_target_user.id)},
-        )
+        response = await _transfer(async_client, test_user.id, transfer_target_user.id)
         assert response.status_code == 403
 
     async def test_transfer_forbidden_for_event_admin(
@@ -211,10 +217,7 @@ class TestTransferOwnership:
         transfer_target_user: User,
         as_event_admin: None,
     ):
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(transfer_target_user.id)},
-        )
+        response = await _transfer(async_client, test_user.id, transfer_target_user.id)
         assert response.status_code == 403
 
     async def test_the_source_users_unfinished_bookings_are_cancelled(
@@ -255,10 +258,7 @@ class TestTransferOwnership:
         db_session.add_all([worked, to_come])
         await db_session.flush()
 
-        response = await async_client.post(
-            f"/api/v1/users/{test_user.id}/transfer-ownership",
-            json={"target_user_id": str(transfer_target_user.id)},
-        )
+        response = await _transfer(async_client, test_user.id, transfer_target_user.id)
         assert response.status_code == 200
         assert response.json()["events_transferred"] == 1
 
@@ -288,7 +288,7 @@ class TestGuardedDelete:
         test_task: Task,
         as_admin: None,
     ):
-        response = await async_client.delete(f"/api/v1/users/{test_user.id}")
+        response = await _delete(async_client, test_user.id)
         assert response.status_code == 409
         assert response.json()["code"] == "user.owns_content"
 
@@ -305,12 +305,8 @@ class TestGuardedDelete:
         transfer_target_user: User,
         as_admin: None,
     ):
-        response = await async_client.delete(
-            f"/api/v1/users/{test_user.id}",
-            params={"transfer_to_user_id": str(transfer_target_user.id)},
-        )
-        assert response.status_code == 200
-        assert response.json()["id"] == str(test_user.id)
+        response = await _delete(async_client, test_user.id, transfer_target_user.id)
+        assert response.status_code == 204, response.text
 
         deleted = await crud_user.get(db_session, id=test_user.id)
         assert deleted is None
@@ -332,10 +328,7 @@ class TestGuardedDelete:
         test_inactive_user: User,
         as_admin: None,
     ):
-        response = await async_client.delete(
-            f"/api/v1/users/{test_user.id}",
-            params={"transfer_to_user_id": str(test_inactive_user.id)},
-        )
+        response = await _delete(async_client, test_user.id, test_inactive_user.id)
         assert response.status_code == 400
         assert response.json()["code"] == "user.transfer_target_inactive"
 
@@ -349,8 +342,8 @@ class TestGuardedDelete:
         transfer_target_user: User,
         as_admin: None,
     ):
-        response = await async_client.delete(f"/api/v1/users/{transfer_target_user.id}")
-        assert response.status_code == 200
+        response = await _delete(async_client, transfer_target_user.id)
+        assert response.status_code == 204, response.text
 
         deleted = await crud_user.get(db_session, id=transfer_target_user.id)
         assert deleted is None

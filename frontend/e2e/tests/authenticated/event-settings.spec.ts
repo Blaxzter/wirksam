@@ -25,8 +25,8 @@ test.describe('Event Settings – details tab', () => {
     event = await createEvent(page, uniqueName('E2E Edit'))
   })
 
-  test.afterEach(async ({ adminPage: page }) => {
-    await deleteEvent(page, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('details tab is the default view', async ({ adminPage: page }) => {
@@ -100,7 +100,7 @@ test.describe('Event Settings – details tab', () => {
       expect(updated.status).toBe('published')
       expect(updated.visibility).toBe('public')
     } finally {
-      await deleteEvent(page, draft.id).catch(() => {})
+      await deleteEvent(draft.id).catch(() => {})
     }
   })
 
@@ -166,7 +166,7 @@ test.describe('Event Settings – date constraints', () => {
 
   test.afterEach(async ({ adminPage: page }) => {
     await deleteTask(page, task?.id).catch(() => {})
-    await deleteEvent(page, event.id).catch(() => {})
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('shows calendar legend when tasks exist', async ({ adminPage: page }) => {
@@ -222,7 +222,7 @@ test.describe('Event Settings – shift dates', () => {
 
   test.afterEach(async ({ adminPage: page }) => {
     await deleteTask(page, task?.id).catch(() => {})
-    await deleteEvent(page, event.id).catch(() => {})
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('shift-dates API shifts event start forward', async ({ adminPage: page }) => {
@@ -258,7 +258,7 @@ test.describe('Event Settings – shift dates', () => {
       await expect(page.getByTestId('btn-save-event')).toBeVisible()
       await expect(page.getByTestId('btn-shift-dates')).toBeHidden()
     } finally {
-      await deleteEvent(page, emptyEvent.id)
+      await deleteEvent(emptyEvent.id)
     }
   })
 })
@@ -272,8 +272,8 @@ test.describe('Event Settings – member restrictions', () => {
     event = await createEvent(page, uniqueName('E2E Member Edit'))
   })
 
-  test.afterEach(async ({ adminPage: page }) => {
-    await deleteEvent(page, event.id).catch(() => {})
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
   })
 
   test('a non-member cannot see the event settings content', async ({

@@ -241,7 +241,7 @@ test.describe('Dashboard – switching event', () => {
   test.afterEach(async ({ adminPage }) => {
     // Tasks outlive their event, so they go first.
     await deleteTask(adminPage, otherTask?.task.id ?? '').catch(() => {})
-    await deleteEvent(adminPage, other?.id ?? '').catch(() => {})
+    await deleteEvent(other?.id ?? '').catch(() => {})
   })
 
   test('the dashboard follows a switch from the sidebar without a reload', async ({

@@ -13,6 +13,7 @@ from app.models.shared_list import SharedList
 from app.models.user import User
 from app.schemas.users import UserProfileUpdate
 from tests.fixtures.shared_lists import ListGuestFactory
+from tests.fixtures.users import TEST_USER_PASSWORD
 
 
 @pytest.mark.asyncio
@@ -248,10 +249,13 @@ class TestUserRoutes:
         test_user: User,
         as_admin: None,
     ):
-        response = await async_client.delete(f"/api/v1/users/{test_user.id}")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["id"] == str(test_user.id)
+        # Behind the password confirmation, under ``/admin`` (``test_admin_users.py``).
+        response = await async_client.request(
+            "DELETE",
+            f"/api/v1/admin/users/{test_user.id}",
+            json={"reason": "Doppeltes Konto", "password": TEST_USER_PASSWORD},
+        )
+        assert response.status_code == 204, response.text
 
         deleted = await crud_user.get(db_session, id=test_user.id)
         assert deleted is None

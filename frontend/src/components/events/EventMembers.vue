@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import { Clock, Crown, LogOut, ShieldCheck, UserMinus, Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -9,12 +9,15 @@ import { useAuthStore } from '@/stores/auth'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { avatarUrlFor } from '@/composables/useAvatarUrl'
+import type { CriticalConfirmBody } from '@/composables/useCriticalConfirm'
 import { useDialog } from '@/composables/useDialog'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import Label from '@/components/ui/label/Label.vue'
 import {
   Select,
   SelectContent,
@@ -23,7 +26,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-import type { EventMemberRead } from '@/client/types.gen'
+import CriticalConfirmDialog from '@/components/admin/platform/CriticalConfirmDialog.vue'
+
+import type { AdminAssignOwner, EventMemberRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 import { type AssignableEventRole, type EventRole, roleLabelKey } from '@/lib/event-roles'
 import { formatHours } from '@/lib/format'
@@ -59,6 +64,27 @@ const myUserId = computed(() => authStore.profile?.id ?? null)
 
 /** Members eligible to take over the event — anyone but the current owner. */
 const transferCandidates = computed(() => props.members.filter((m) => m.role !== 'owner'))
+
+/**
+ * A superadmin who does not own the event: the owner's hand-over refuses
+ * them, so they choose the owner through the platform route, with a reason
+ * and the password. Its effect differs too: one owner, every other owner
+ * becomes an organiser.
+ */
+const viaPlatform = computed(() => authStore.ownsOnlyAsSuperadmin(props.eventId))
+const platformTransferOpen = ref(false)
+/** Who the open platform dialog is about; kept while it closes, after the choice is cleared. */
+const platformTarget = ref<{ id: string; name: string } | null>(null)
+/** Whether the new owner is told, as on the platform's own hand-over (on by default). */
+const platformNotify = ref(true)
+const notifyId = `${useId()}-notify`
+watch(platformTransferOpen, (open) => {
+  if (open) platformNotify.value = true
+})
+const transferTargetName = computed(() => {
+  const target = props.members.find((m) => m.user_id === transferTargetId.value)
+  return target?.name ?? target?.email ?? ''
+})
 
 function avatarSrc(member: EventMemberRead): string | undefined {
   return avatarUrlFor({ id: member.user_id, avatar_etag: member.avatar_etag }) ?? undefined
@@ -117,8 +143,12 @@ async function removeMember(member: EventMemberRead) {
 
 async function transferOwnership() {
   if (!transferTargetId.value) return
-  const target = props.members.find((m) => m.user_id === transferTargetId.value)
-  const name = target?.name ?? target?.email ?? ''
+  if (viaPlatform.value) {
+    platformTarget.value = { id: transferTargetId.value, name: transferTargetName.value }
+    platformTransferOpen.value = true
+    return
+  }
+  const name = transferTargetName.value
   const confirmed = await confirm({
     title: t('duties.events.members.transferConfirmTitle', { name }),
     text: t('duties.events.members.transferConfirmText', { name }),
@@ -133,6 +163,7 @@ async function transferOwnership() {
       body: { new_owner_id: transferTargetId.value },
     })
     transferTargetId.value = ''
+    await reloadMyRoles()
     emit('updated')
     toast.success(t('duties.events.members.ownershipTransferred'))
   } catch (error) {
@@ -140,6 +171,37 @@ async function transferOwnership() {
   } finally {
     transferring.value = false
   }
+}
+
+async function sendPlatformTransfer(body: CriticalConfirmBody) {
+  if (!platformTarget.value) return
+  const payload: AdminAssignOwner = {
+    ...body,
+    user_id: platformTarget.value.id,
+    notify: platformNotify.value,
+  }
+  await post({ url: `/admin/events/${props.eventId}/owner`, body: payload })
+}
+
+/**
+ * A hand-over changes the viewer's own role in the event too (the owner's
+ * makes them an organiser, the platform one may make them owner or take it
+ * away). The screens choose the owner's or the platform route by that role,
+ * so the profile is loaded again before anything else is offered.
+ */
+async function reloadMyRoles() {
+  try {
+    await authStore.loadProfile()
+  } catch {
+    // Logged by the store. The hand-over itself went through.
+  }
+}
+
+async function onPlatformTransferred() {
+  transferTargetId.value = ''
+  await reloadMyRoles()
+  emit('updated')
+  toast.success(t('duties.events.members.ownershipTransferred'))
 }
 
 function roleIcon(role: EventRole) {
@@ -274,8 +336,12 @@ function roleIcon(role: EventRole) {
         data-testid="transfer-ownership"
       >
         <p class="text-sm font-medium">{{ t('duties.events.members.transferTitle') }}</p>
-        <p class="text-xs text-muted-foreground">
-          {{ t('duties.events.members.transferHint') }}
+        <p class="text-xs text-muted-foreground" data-testid="transfer-hint">
+          {{
+            viaPlatform
+              ? t('duties.events.members.platformTransfer.hint')
+              : t('duties.events.members.transferHint')
+          }}
         </p>
         <div class="flex flex-col gap-2 sm:flex-row">
           <Select v-model="transferTargetId">
@@ -304,5 +370,36 @@ function roleIcon(role: EventRole) {
         </div>
       </div>
     </CardContent>
+
+    <CriticalConfirmDialog
+      v-if="viaPlatform"
+      v-model:open="platformTransferOpen"
+      :title="
+        t('duties.events.members.platformTransfer.title', { name: platformTarget?.name ?? '' })
+      "
+      :confirm-label="t('adminPlatform.events.assign.confirm')"
+      :action="sendPlatformTransfer"
+      @done="onPlatformTransferred"
+    >
+      <template #description>
+        <i18n-t keypath="duties.events.members.platformTransfer.description" scope="global">
+          <template #name>
+            <strong class="font-semibold text-foreground">{{ platformTarget?.name }}</strong>
+          </template>
+        </i18n-t>
+      </template>
+      <div class="flex items-center gap-3">
+        <Checkbox
+          :id="notifyId"
+          :model-value="platformNotify"
+          class="size-5"
+          data-testid="platform-transfer-notify"
+          @update:model-value="(value) => (platformNotify = value === true)"
+        />
+        <Label :for="notifyId" class="font-normal">
+          {{ t('adminPlatform.events.assign.notify') }}
+        </Label>
+      </div>
+    </CriticalConfirmDialog>
   </Card>
 </template>
