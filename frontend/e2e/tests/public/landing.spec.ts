@@ -10,6 +10,16 @@ test.describe('landing page', () => {
     await expect(page.getByTestId('btn-cta-primary')).toBeVisible()
   })
 
+  test('starting an event leads to the sign-up, an invitation to the sign-in', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('btn-cta-primary').click()
+    await expect(page).toHaveURL(/\/register$/)
+
+    await page.goto('/')
+    await page.getByTestId('btn-cta-secondary').click()
+    await expect(page).toHaveURL(/\/login\?from=invite$/)
+  })
+
   test('every section the in-page nav links to actually exists', async ({ page }) => {
     await page.goto('/')
     // Anchor on the hero first: under parallel load the section assertions can
@@ -76,12 +86,12 @@ test.describe('public pages per language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
     await page.getByRole('button', { name: 'Switch language' }).click()
-    await page.getByRole('menuitem', { name: /Deutsch/ }).click()
+    await page.getByRole('menuitemradio', { name: /Deutsch/ }).click()
     await expect(page).toHaveURL(/\/de\/terms$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
 
     await page.getByRole('button', { name: 'Sprache wechseln' }).click()
-    await page.getByRole('menuitem', { name: /English/ }).click()
+    await page.getByRole('menuitemradio', { name: /English/ }).click()
     await expect(page).toHaveURL(/\/terms$/)
     await expect(page).not.toHaveURL(/\/de\//)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -105,7 +115,7 @@ test.describe('an English page opened by a German browser', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
 
     await page.getByRole('button', { name: 'Sprache wechseln' }).click()
-    await page.getByRole('menuitem', { name: /English/ }).click()
+    await page.getByRole('menuitemradio', { name: /English/ }).click()
     await expect(page).toHaveURL(/\/terms\?ref=test$/)
     await expect(page).not.toHaveURL(/\/de\//)
 
@@ -136,6 +146,6 @@ test.describe('a deployment without the landing page', () => {
   test('the legal pages stay, without links into the missing landing page', async ({ page }) => {
     await page.goto('/terms')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Features' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Features' })).toHaveCount(0)
   })
 })

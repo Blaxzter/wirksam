@@ -22,8 +22,12 @@ const authStore = useAuthStore()
 
 // Both halves of "who is this?" have to answer before anything renders: the
 // session restore at boot, and the profile fetch that follows it. Rendering in
-// between flashes the signed-out shell at someone who is signed in.
-const isLoading = computed(() => sessionLoading.value || authStore.profileLoading)
+// between flashes the signed-out shell at someone who is signed in. Only the
+// first fetch counts: a later one (a new event changed the roles) must not take
+// the open page away and hand back an empty one.
+const isLoading = computed(
+  () => sessionLoading.value || (authStore.profileLoading && !authStore.profile),
+)
 
 // Initialize color mode + palette early so the right classes are on <html>
 // before the first render.

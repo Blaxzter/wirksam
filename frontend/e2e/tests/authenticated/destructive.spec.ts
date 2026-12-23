@@ -126,6 +126,7 @@ test.describe('Destructive – deactivate and reactivate', () => {
     const row = await findUserRow(adminPage, disposableUser.email)
     await expect(row).toContainText(STATUS.active)
     await runRowAction(adminPage, row, MENU.deactivate)
+    await adminPage.getByTestId('btn-dialog-confirm').click()
     await expect(row).toContainText(STATUS.suspended)
 
     // The blocked user is bounced to the suspended-account screen…
@@ -163,6 +164,7 @@ test.describe('Destructive – grant and revoke admin', () => {
 
     const row = await findUserRow(adminPage, disposableUser.email)
     await runRowAction(adminPage, row, MENU.makeAdmin)
+    await adminPage.getByTestId('btn-dialog-confirm').click()
     await expect(row).toContainText('admin')
 
     // A fresh load re-fetches the profile, so the sidebar picks the role up.

@@ -5,7 +5,6 @@ import { ArrowRight, Compass, Plus, Star, Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@/components/ui/button/Button.vue'
-import { Card, CardContent } from '@/components/ui/card'
 
 import type { SelectEventMode } from '@/components/select-event/SelectEventHeroPane.vue'
 import SelectableEventCard, {
@@ -104,6 +103,9 @@ const discoverIsEmpty = computed(
           <p class="mt-1 text-sm text-muted-foreground">
             {{ t('duties.selectEvent.emptyMine.body') }}
           </p>
+          <p class="mt-3 text-sm text-muted-foreground" data-testid="invited-hint">
+            {{ t('duties.selectEvent.invitedHint') }}
+          </p>
           <div class="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
             <Button data-testid="btn-empty-create" @click="emit('openCreate')">
               <Plus class="mr-2 h-4 w-4" />
@@ -127,18 +129,15 @@ const discoverIsEmpty = computed(
             @select="(e) => emit('stage', e)"
           />
 
-          <Card
+          <button
+            type="button"
             data-testid="select-event-create-card"
-            class="cursor-pointer border-dashed transition-colors hover:border-primary"
+            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed bg-card p-5 text-sm font-medium text-muted-foreground shadow-sm transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             @click="emit('openCreate')"
           >
-            <CardContent class="flex items-center justify-center gap-2 p-5 text-muted-foreground">
-              <Plus class="h-5 w-5" />
-              <span class="text-sm font-medium">
-                {{ t('duties.selectEvent.pick.createNew') }}
-              </span>
-            </CardContent>
-          </Card>
+            <Plus class="h-5 w-5" aria-hidden="true" />
+            {{ t('duties.selectEvent.pick.createNew') }}
+          </button>
         </template>
 
         <div
@@ -196,6 +195,9 @@ const discoverIsEmpty = computed(
           <p class="font-medium">{{ t('duties.selectEvent.discover.emptyTitle') }}</p>
           <p class="mt-1 text-sm text-muted-foreground">
             {{ t('duties.selectEvent.discover.emptyBody') }}
+          </p>
+          <p class="mt-3 text-sm text-muted-foreground" data-testid="invited-hint">
+            {{ t('duties.selectEvent.invitedHint') }}
           </p>
           <Button class="mt-4" data-testid="btn-discover-create" @click="emit('openCreate')">
             <Plus class="mr-2 h-4 w-4" />

@@ -35,6 +35,17 @@ function makeRouter(): Router {
         meta: { noindex: true, titleKey: 'guestSignup.page.title' },
       },
       {
+        path: '/app/tasks/:id/edit',
+        name: 'task-edit',
+        component: Empty,
+        meta: {
+          breadcrumbs: [
+            { title: 'Tasks', titleKey: 'nav.tasks' },
+            { title: 'Edit', titleKey: 'nav.edit' },
+          ],
+        },
+      },
+      {
         path: '/guest-signup',
         name: 'guest-signup-manage',
         component: Empty,
@@ -128,7 +139,7 @@ describe('installPageHead', () => {
   describe('a page that names its own title', () => {
     it('takes it from its title key', async () => {
       await router.push('/l/abc')
-      expect(document.title).toBe('en:guestSignup.page.title')
+      expect(document.title).toBe('en:guestSignup.page.title · WirkSam')
       expect(description()).toBe('Default description')
     })
 
@@ -136,7 +147,15 @@ describe('installPageHead', () => {
       await router.push('/l/abc')
       locale.value = 'de'
       await nextTick()
-      expect(document.title).toBe('de:guestSignup.page.title')
+      expect(document.title).toBe('de:guestSignup.page.title · WirkSam')
+    })
+
+    it('is titled after its last breadcrumb without one', async () => {
+      await router.push('/app/tasks/1/edit')
+      expect(document.title).toBe('en:nav.edit · WirkSam')
+      locale.value = 'de'
+      await nextTick()
+      expect(document.title).toBe('de:nav.edit · WirkSam')
     })
 
     it('gives the default title back on the way out', async () => {

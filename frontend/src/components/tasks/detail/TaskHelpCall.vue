@@ -52,7 +52,7 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { get, post } = useAuthenticatedClient()
 const { confirmDestructive } = useDialog()
 
@@ -98,7 +98,7 @@ const visible = computed(() => canSend.value || running.value.length > 0)
 
 function durationLabel(m: number): string {
   const { value, unit } = durationParts(m)
-  return t(`staffing.help.duration.${unit}`, { n: value })
+  return t(`staffing.help.duration.${unit}`, { n: value.toLocaleString(locale.value) })
 }
 
 function openDialog() {

@@ -43,14 +43,14 @@ Not yet covered, and not currently tracked by an issue:
 | ------------ | ---------- | ------- |
 | `a11y`       | 6          | 45      |
 | `auth`       | 5          | 20      |
-| `chromium`   | 32         | 276     |
-| `guest`      | 3          | 22      |
+| `chromium`   | 32         | 277     |
+| `guest`      | 3          | 23      |
 | `member`     | 3          | 29      |
 | `mobile`     | 9          | 30      |
 | `multi-user` | 8          | 79      |
-| `public`     | 8          | 52      |
+| `public`     | 8          | 54      |
 | `test-reset` | 1          | 1       |
-| **Total**    | **75**     | **554** |
+| **Total**    | **75**     | **558** |
 
 ## Inventory
 
@@ -177,7 +177,7 @@ Not yet covered, and not currently tracked by an issue:
 - **Registration modes – allowed domains** (1)
   - the form names the domains and refuses any other address
 
-### Project `chromium` — 32 files, 276 tests
+### Project `chromium` — 32 files, 277 tests
 
 #### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 13 tests
 
@@ -309,7 +309,7 @@ Not yet covered, and not currently tracked by an issue:
   - every booking is in your plan, the next one marked
 - **Dashboard – the organiser view** (3)
   - an organiser is told which shifts have nobody on them
-  - the gap link leads to the task list
+  - the gap link leads to the shifts it counts
   - somebody who only helps out sees none of it
 - **Dashboard – getting around** (2)
   - Find a shift in the header opens the open shifts
@@ -436,11 +436,12 @@ Not yet covered, and not currently tracked by an issue:
   - shows default reminders section
   - can toggle a global channel switch
 
-#### `frontend/e2e/tests/authenticated/print-views.spec.ts` — 17 tests
+#### `frontend/e2e/tests/authenticated/print-views.spec.ts` — 18 tests
 
-- **Print Task – smoke** (5)
+- **Print Task – smoke** (6)
   - print task page loads
   - shows print toolbar
+  - Back leads to the task when the sheet was opened on its own
   - shows print content
   - shows task name in print content
   - a task’s own sheet has a line per place and no QR code
@@ -647,13 +648,13 @@ Not yet covered, and not currently tracked by an issue:
 - **Venue plan templates** (1)
   - save a plan as a template, start a new plan from it, rename and delete it
 
-### Project `guest` — 3 files, 22 tests
+### Project `guest` — 3 files, 23 tests
 
 #### `frontend/e2e/tests/guest/guest-manage.spec.ts` — 6 tests
 
 - **Guest – managing a sign-up** (6)
   - reads the link, takes the token out of the address bar and lists the shifts
-  - a link that does not work says so, also after a reload
+  - a link that does not work says so, and a reload asks for the link again
   - takes the guest off a shift once they confirm
   - switches the reminder mail off
   - deletes the data, after which the link stops working
@@ -666,9 +667,9 @@ Not yet covered, and not currently tracked by an issue:
   - two sign-ups with one address end on one page once both are confirmed
   - at phone width the vouchers card and the code screen scroll no page sideways
 
-#### `frontend/e2e/tests/guest/shared-list-signup.spec.ts` — 13 tests
+#### `frontend/e2e/tests/guest/shared-list-signup.spec.ts` — 14 tests
 
-- **Guest – signing up on a shared list** (10)
+- **Guest – signing up on a shared list** (11)
   - signs up with an email address and ends on "You're signed up"
   - signs up for another shift through the same chain
   - goes on with a new chain once the first was confirmed from its mail
@@ -676,6 +677,7 @@ Not yet covered, and not currently tracked by an issue:
   - "Done – next person" leaves nothing of the last guest in the form
   - shows the manage link to keep when there is no address to mail
   - says a shift has just filled up when someone else took the last place
+  - the browser’s Back leads from the form, and from the end, to the list
   - checks the fields before sending, in the order they are laid out
   - says first names show where the list shows them, how long details are kept, then links to privacy
   - asks search engines to stay away
@@ -773,7 +775,7 @@ Not yet covered, and not currently tracked by an issue:
 #### `frontend/e2e/tests/mobile/shared-lists.spec.ts` — 4 tests
 
 - the viewport really is a phone
-- lists are cards with a sort control, and nothing scrolls sideways
+- lists are cards with a sort menu, and nothing scrolls sideways
 - the ⋯ menu opens the list’s own page
 - the selection bar stays clear of the bottom navigation
 
@@ -921,7 +923,7 @@ Not yet covered, and not currently tracked by an issue:
 - the dashboard shows a code at the stand, without going to the vouchers page
 - a refused camera says so, and a bad code is explained next to the field
 
-### Project `public` — 8 files, 52 tests
+### Project `public` — 8 files, 54 tests
 
 #### `frontend/e2e/tests/public/content-pages.spec.ts` — 18 tests
 
@@ -955,10 +957,11 @@ Not yet covered, and not currently tracked by an issue:
   - the old /how-it-works path redirects to the landing section
   - shows both the organiser and volunteer journeys
 
-#### `frontend/e2e/tests/public/landing.spec.ts` — 10 tests
+#### `frontend/e2e/tests/public/landing.spec.ts` — 11 tests
 
-- **landing page** (5)
+- **landing page** (6)
   - renders main hero and auth actions
+  - starting an event leads to the sign-up, an invitation to the sign-in
   - every section the in-page nav links to actually exists
   - the old /about path redirects into the landing page
   - a screenshot opens in the viewer and pages through the gallery
@@ -972,11 +975,12 @@ Not yet covered, and not currently tracked by an issue:
   - / leads to the sign-in screen
   - the legal pages stay, without links into the missing landing page
 
-#### `frontend/e2e/tests/public/pages.spec.ts` — 2 tests
+#### `frontend/e2e/tests/public/pages.spec.ts` — 3 tests
 
-- **public pages** (2)
+- **public pages** (3)
   - header links jump to the landing page sections
   - a legal page can navigate back into a landing section
+  - away from the landing page, Features leads to the overview
 
 #### `frontend/e2e/tests/public/preauth-pages.spec.ts` — 3 tests
 

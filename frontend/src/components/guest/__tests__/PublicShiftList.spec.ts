@@ -30,10 +30,10 @@ function shift(overrides: Partial<PublicShift> = {}): PublicShift {
   }
 }
 
-function mountList(shifts: PublicShift[], readonly = false) {
+function mountList(shifts: PublicShift[], readonly = false, taken?: ReadonlySet<string>) {
   const days: PublicDay[] = [{ date: '2026-11-20', shifts }]
   return mount(PublicShiftList, {
-    props: { days, showNames: false, readonly },
+    props: { days, showNames: false, readonly, taken },
     global: { plugins: [i18n] },
   })
 }
@@ -69,5 +69,21 @@ describe('PublicShiftList: vouchers', () => {
     i18n.global.locale.value = 'de'
     const w = mountList([shift({ vouchers: 1 }), shift({ id: 'shift-2', vouchers: 2 })])
     expect(badges(w)).toEqual(['1 Marke', '2 Marken'])
+  })
+})
+
+describe('PublicShiftList: shifts the guest has', () => {
+  it('says so in place of the button, also once nothing more can be picked', () => {
+    const shifts = [shift({ free: 0, full: true }), shift({ id: 'shift-2' })]
+    const w = mountList(shifts, false, new Set(['shift-1']))
+    const rows = w.findAll('[data-testid="public-shift"]')
+    expect(rows[0]!.get('[data-testid="public-shift-taken"]').text()).toBe("You're in")
+    expect(rows[0]!.find('button').exists()).toBe(false)
+    expect(rows[1]!.find('[data-testid="public-shift-taken"]').exists()).toBe(false)
+    expect(rows[1]!.find('button').exists()).toBe(true)
+
+    const done = mountList(shifts, true, new Set(['shift-1']))
+    expect(done.findAll('[data-testid="public-shift-taken"]')).toHaveLength(1)
+    expect(done.find('button').exists()).toBe(false)
   })
 })

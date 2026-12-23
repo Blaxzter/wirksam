@@ -22,13 +22,16 @@ const auth = vi.hoisted(() => ({
   profile: null,
   isManager: false,
   isAdmin: false,
-  canManageEvent: () => false,
+  canManageEvent: (): boolean => false,
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 
-vi.mock('@/stores/sidebar', () => ({
-  useSidebarStore: () => ({ tasks: [], bookings: [], fetch: () => {} }),
+const sidebar = vi.hoisted(() => ({
+  tasks: [] as unknown[],
+  bookings: [] as unknown[],
+  fetch: () => {},
 }))
+vi.mock('@/stores/sidebar', () => ({ useSidebarStore: () => sidebar }))
 
 vi.mock('@/stores/notification', () => ({
   useNotificationStore: () => ({ unreadCount: 0, hasUnread: false }),
@@ -51,12 +54,19 @@ const PLAIN_MEMBER = {
   managed_task_count: 0,
 }
 
-async function mountSidebar() {
+async function mountSidebar(path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ name: 'home', path: '/', component: { template: '<div />' } }],
+    routes: [
+      { name: 'home', path: '/', component: { template: '<div />' } },
+      {
+        name: 'event-settings',
+        path: '/event-settings/:eventId?',
+        component: { template: '<div />' },
+      },
+    ],
   })
-  await router.push('/')
+  await router.push(path)
   await router.isReady()
   // The groups sit in the stubbed sidebar's slots, so those still render.
   return shallowMount(AppSidebar, {
@@ -78,9 +88,12 @@ beforeEach(() => {
   i18n.global.locale.value = 'en'
   auth.selectedEvent = { ...PLAIN_MEMBER }
   auth.isManager = false
+  auth.canManageEvent = () => false
 })
 
 afterEach(() => {
+  sidebar.bookings = []
+  vi.unstubAllGlobals()
   delete globalThis.__APP_CONFIG__
 })
 
@@ -121,5 +134,79 @@ describe('AppSidebar: shared lists', () => {
     globalThis.__APP_CONFIG__ = { SHARED_LISTS_ENABLED: 'false' }
     auth.selectedEvent = { ...PLAIN_MEMBER, can_manage: true }
     expect(await eventItems()).not.toContain('shared-lists')
+  })
+})
+
+describe('AppSidebar: the event entry', () => {
+  async function eventEntry(path: string): Promise<NavItem> {
+    auth.selectedEvent = { ...PLAIN_MEMBER, can_manage: true, pending_request_count: 2 }
+    auth.isManager = true
+    auth.canManageEvent = () => true
+    const w = await mountSidebar(path)
+    return w
+      .findAllComponents(NavMain)
+      .flatMap((nav) => nav.props('items') as NavItem[])
+      .find((item) => item.routeName === 'event-settings')!
+  }
+
+  it('follows the selected event, with what waits there', async () => {
+    const entry = await eventEntry('/')
+    expect(entry.routeParams).toBeUndefined()
+    expect(entry.badge).toBe(2)
+  })
+
+  it('stays with another event while its settings are open', async () => {
+    const entry = await eventEntry('/event-settings/e2')
+    expect(entry.routeParams).toEqual({ eventId: 'e2' })
+    expect(entry.items?.every((tab) => tab.routeParams?.eventId === 'e2')).toBe(true)
+    expect(entry.badge).toBe(0)
+  })
+
+  it('keeps the address of the selected event too, with what waits there', async () => {
+    // Another path for the same event reads as leaving the page, and a form
+    // with unsaved changes would ask about it.
+    const entry = await eventEntry('/event-settings/e1')
+    expect(entry.routeParams).toEqual({ eventId: 'e1' })
+    expect(entry.items?.every((tab) => tab.routeParams?.eventId === 'e1')).toBe(true)
+    expect(entry.badge).toBe(2)
+  })
+
+  it('heads the event group with the name of the selected event', async () => {
+    auth.selectedEvent = { ...PLAIN_MEMBER, name: 'Sommerfest' }
+    const w = await mountSidebar()
+    expect(w.findComponent(NavMain).props('groupLabel')).toBe('Sommerfest')
+  })
+})
+
+describe('AppSidebar: the task and booking lists', () => {
+  function screenIsTall(matches: boolean) {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  }
+  const open = async () => {
+    const [platform] = await groups()
+    return platform.filter((i) => i.isActive).map((i) => i.routeName)
+  }
+
+  it('start open, but folded for an organiser on a short screen', async () => {
+    screenIsTall(false)
+    expect(await open()).toEqual(['tasks', 'my-bookings'])
+    auth.isManager = true
+    expect(await open()).toEqual([])
+    screenIsTall(true)
+    expect(await open()).toEqual(['tasks', 'my-bookings'])
+  })
+
+  it('names a booking without its times', async () => {
+    sidebar.bookings = [
+      { id: 'b1', slot_title: 'Bar 14:00-17:00', date: '2026-07-18', status: 'confirmed' },
+    ]
+    const [platform] = await groups()
+    const bookings = platform.find((i) => i.routeName === 'my-bookings')
+    expect(bookings?.items?.[0].title).toBe('Bar')
   })
 })

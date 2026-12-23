@@ -1,26 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import type { DateValue } from '@internationalized/date'
 import { parseDate } from '@internationalized/date'
-import { Archive, CalendarClock, Check, FilePen, MoveRight, Send, X } from '@lucide/vue'
+import { Archive, CalendarClock, FilePen, MoveRight, Send } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
+import { useDialog } from '@/composables/useDialog'
+
+import Button from '@/components/ui/button/Button.vue'
+import type { MarkerVariant } from '@/components/ui/calendar'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { DatePicker } from '@/components/ui/date-picker'
+import Input from '@/components/ui/input/Input.vue'
+import Label from '@/components/ui/label/Label.vue'
+import Textarea from '@/components/ui/textarea/Textarea.vue'
+import { TimePicker } from '@/components/ui/time-picker'
 
 import EventOptionCards from '@/components/events/EventOptionCards.vue'
 import EventTimezonePicker from '@/components/events/EventTimezonePicker.vue'
 import EventVisibilityPicker from '@/components/events/EventVisibilityPicker.vue'
-import Button from '@/components/ui/button/Button.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import type { MarkerVariant } from '@/components/ui/calendar'
-import { DatePicker } from '@/components/ui/date-picker'
-import Input from '@/components/ui/input/Input.vue'
-import Label from '@/components/ui/label/Label.vue'
-import Separator from '@/components/ui/separator/Separator.vue'
-import Textarea from '@/components/ui/textarea/Textarea.vue'
-import { TimePicker } from '@/components/ui/time-picker'
 
 import type { EventRead, TaskRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
@@ -36,23 +37,78 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   updated: [event: EventRead]
-  cancel: []
+  /** Everything in the event moved to other days, so `tasks` is out of date. */
+  moved: []
 }>()
 
 const { t } = useI18n()
 const { get, patch, post } = useAuthenticatedClient()
+const { confirm } = useDialog()
 
 // ── Edit form state ──
-const name = ref(props.event.name)
-const description = ref(props.event.description ?? '')
+const name = ref('')
+const description = ref('')
 const startDate = ref<DateValue>()
 const endDate = ref<DateValue>()
-const startTime = ref(props.event.default_start_time?.slice(0, 5) ?? '')
-const endTime = ref(props.event.default_end_time?.slice(0, 5) ?? '')
+const startTime = ref('')
+const endTime = ref('')
 const timezone = ref(props.event.timezone)
 const status = ref(props.event.status ?? 'draft')
-const visibility = ref<EventVisibility>(props.event.visibility ?? 'private')
+const visibility = ref<EventVisibility>('private')
 const saving = ref(false)
+const nameInput = ref<InstanceType<typeof Input> | null>(null)
+/** Save was pressed with something missing: from then on it is said at the field. */
+const attempted = ref(false)
+
+function resetDates(event: EventRead) {
+  startDate.value = parseDate(event.start_date)
+  endDate.value = parseDate(event.end_date)
+}
+
+/** Puts the form back to what is saved. */
+function reset(event: EventRead) {
+  name.value = event.name
+  description.value = event.description ?? ''
+  resetDates(event)
+  startTime.value = event.default_start_time?.slice(0, 5) ?? ''
+  endTime.value = event.default_end_time?.slice(0, 5) ?? ''
+  timezone.value = event.timezone
+  status.value = event.status ?? 'draft'
+  visibility.value = event.visibility ?? 'private'
+  attempted.value = false
+}
+reset(props.event)
+
+// Moving the whole event changes its dates from outside the form. Only those
+// follow: a name typed but not saved yet stays.
+watch(
+  () => [props.event.start_date, props.event.end_date],
+  () => resetDates(props.event),
+)
+
+const dirty = computed(() => {
+  const saved = props.event
+  return (
+    name.value.trim() !== saved.name.trim() ||
+    description.value.trim() !== (saved.description ?? '').trim() ||
+    startDate.value?.toString() !== saved.start_date ||
+    endDate.value?.toString() !== saved.end_date ||
+    startTime.value !== (saved.default_start_time?.slice(0, 5) ?? '') ||
+    endTime.value !== (saved.default_end_time?.slice(0, 5) ?? '') ||
+    timezone.value !== saved.timezone ||
+    status.value !== (saved.status ?? 'draft') ||
+    visibility.value !== (saved.visibility ?? 'private')
+  )
+})
+defineExpose({ dirty })
+
+const nameMissing = computed(() => attempted.value && !name.value.trim())
+const datesError = computed<string | null>(() => {
+  if (!startDate.value || !endDate.value) return null
+  return endDate.value.compare(startDate.value) < 0
+    ? t('duties.events.fields.endBeforeStart')
+    : null
+})
 
 const statusOptions = computed(() => [
   {
@@ -76,9 +132,12 @@ const statusOptions = computed(() => [
 ])
 
 // An end before the start runs into the next morning (18:00–02:00, #85); only
-// a window that starts where it ends is refused.
+// a window that starts where it ends is refused. One time alone is no window.
 const defaultTimesError = computed<string | null>(() => {
-  if (!startTime.value || !endTime.value) return null
+  if (!startTime.value !== !endTime.value) {
+    return attempted.value ? t('duties.events.fields.defaultTimesPartial') : null
+  }
+  if (!startTime.value) return null
   if (endTime.value === startTime.value) {
     return t('duties.events.fields.defaultTimesInvalid')
   }
@@ -120,9 +179,22 @@ const eventMarkers = computed(() => {
 const shiftTargetDate = ref<DateValue>()
 const shifting = ref(false)
 
-const shiftDays = computed(() => {
-  if (!shiftTargetDate.value || !startDate.value) return 0
-  return shiftTargetDate.value.compare(parseDate(props.event.start_date))
+const shiftDays = computed(() =>
+  shiftTargetDate.value ? shiftTargetDate.value.compare(parseDate(props.event.start_date)) : 0,
+)
+
+/** What the move comes to in words: the new first and last day, and how far. */
+const shiftFacts = computed(() => {
+  const days = Math.abs(shiftDays.value)
+  return {
+    from: formatDate(parseDate(props.event.start_date).add({ days: shiftDays.value }).toString()),
+    to: formatDate(parseDate(props.event.end_date).add({ days: shiftDays.value }).toString()),
+    move: t(
+      shiftDays.value > 0 ? 'duties.events.detail.shiftLater' : 'duties.events.detail.shiftEarlier',
+      { days },
+      days,
+    ),
+  }
 })
 
 async function loadTaskDateBounds() {
@@ -140,8 +212,15 @@ async function loadTaskDateBounds() {
 }
 
 async function handleSubmit() {
-  if (!startDate.value || !endDate.value || !name.value.trim()) return
-  if (defaultTimesError.value) return
+  if (saving.value) return
+  attempted.value = true
+  if (!name.value.trim()) {
+    await nextTick()
+    ;(nameInput.value?.$el as HTMLElement | undefined)?.focus()
+    return
+  }
+  if (!startDate.value || !endDate.value) return
+  if (datesError.value || defaultTimesError.value) return
   saving.value = true
   try {
     const res = await patch<{ data: EventRead }>({
@@ -158,6 +237,7 @@ async function handleSubmit() {
         default_end_time: endTime.value ? `${endTime.value}:00` : null,
       },
     })
+    reset(res.data)
     emit('updated', res.data)
     toast.success(t('duties.events.detail.updated'))
   } catch (error) {
@@ -168,7 +248,18 @@ async function handleSubmit() {
 }
 
 async function handleShiftDates() {
-  if (!shiftTargetDate.value || shiftDays.value === 0) return
+  if (!shiftTargetDate.value || shiftDays.value === 0 || shifting.value) return
+  const { from, to, move } = shiftFacts.value
+  const confirmed = await confirm({
+    title: t('duties.events.detail.shiftConfirm.title', { name: props.event.name, from, to }),
+    text: t(
+      'duties.events.detail.shiftConfirm.text',
+      { count: props.tasks.length, move },
+      props.tasks.length,
+    ),
+    confirmText: t('duties.events.detail.shiftApply'),
+  })
+  if (!confirmed) return
   shifting.value = true
   try {
     const res = await post<{ data: EventRead }>({
@@ -176,7 +267,10 @@ async function handleShiftDates() {
       body: { new_start_date: shiftTargetDate.value.toString() },
     })
     emit('updated', res.data)
+    emit('moved')
+    shiftTargetDate.value = undefined
     toast.success(t('duties.events.detail.shiftSuccess'))
+    void loadTaskDateBounds()
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -184,25 +278,33 @@ async function handleShiftDates() {
   }
 }
 
-onMounted(() => {
-  startDate.value = parseDate(props.event.start_date)
-  endDate.value = parseDate(props.event.end_date)
-  loadTaskDateBounds()
-})
+onMounted(loadTaskDateBounds)
 </script>
 
 <template>
   <!-- Edit event details -->
   <Card>
     <CardHeader>
-      <CardTitle>{{ t('duties.events.edit') }}</CardTitle>
+      <CardTitle as="h2">{{ t('duties.events.edit') }}</CardTitle>
       <CardDescription>{{ t('duties.events.detail.editDescription') }}</CardDescription>
     </CardHeader>
     <CardContent>
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <div class="space-y-2">
           <Label for="event-name">{{ t('duties.events.fields.name') }}</Label>
-          <Input id="event-name" v-model="name" required />
+          <!-- Room above for the pinned tab row, when the empty field is scrolled to. -->
+          <Input
+            id="event-name"
+            ref="nameInput"
+            v-model="name"
+            class="scroll-mt-24"
+            aria-required="true"
+            :aria-invalid="nameMissing || undefined"
+            :aria-describedby="nameMissing ? 'event-name-error' : undefined"
+          />
+          <p v-if="nameMissing" id="event-name-error" class="text-sm text-destructive" role="alert">
+            {{ t('duties.events.fields.nameRequired') }}
+          </p>
         </div>
         <div class="space-y-2">
           <Label for="event-description">{{ t('duties.events.fields.description') }}</Label>
@@ -217,16 +319,22 @@ onMounted(() => {
           </p>
         </div>
         <div class="space-y-2">
-          <Label>{{ t('duties.events.fields.status') }}</Label>
+          <Label id="event-status-label">{{ t('duties.events.fields.status') }}</Label>
           <EventOptionCards
             v-model="status"
+            role="group"
+            aria-labelledby="event-status-label"
             :options="statusOptions"
             testid-prefix="btn-event-status-"
           />
         </div>
         <div class="space-y-2">
-          <Label>{{ t('duties.events.fields.visibility') }}</Label>
-          <EventVisibilityPicker v-model="visibility" />
+          <Label id="event-visibility-label">{{ t('duties.events.fields.visibility') }}</Label>
+          <EventVisibilityPicker
+            v-model="visibility"
+            role="group"
+            aria-labelledby="event-visibility-label"
+          />
           <p
             v-if="visibility === 'public' && status !== 'published'"
             class="text-xs font-medium text-amber-700 dark:text-amber-400"
@@ -235,29 +343,55 @@ onMounted(() => {
             {{ t('duties.events.detail.publicNotPublished') }}
           </p>
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
           <div class="space-y-1.5">
-            <Label>{{ t('duties.events.fields.startDate') }}</Label>
+            <Label for="event-start-date">{{ t('duties.events.fields.startDate') }}</Label>
+            <!-- Every task has to stay inside: the event starts no later than
+                 the first of them and ends no earlier than the last. -->
             <DatePicker
+              id="event-start-date"
               v-model="startDate"
-              :max-value="latestTaskDate"
+              :aria-describedby="earliestTaskDate ? 'event-start-date-hint' : undefined"
+              :max-value="earliestTaskDate"
               :markers="eventMarkers"
               :placeholder="t('duties.events.pickDate')"
             />
-            <p v-if="earliestTaskDate" class="text-xs text-muted-foreground">
-              {{ t('duties.events.detail.earliestTask', { date: formatDate(earliestTaskDate.toString()) }) }}
+            <p
+              v-if="earliestTaskDate"
+              id="event-start-date-hint"
+              class="text-xs text-muted-foreground"
+            >
+              {{
+                t('duties.events.detail.earliestTask', {
+                  date: formatDate(earliestTaskDate.toString()),
+                })
+              }}
             </p>
           </div>
           <div class="space-y-1.5">
-            <Label>{{ t('duties.events.fields.endDate') }}</Label>
+            <Label for="event-end-date">{{ t('duties.events.fields.endDate') }}</Label>
             <DatePicker
+              id="event-end-date"
               v-model="endDate"
-              :min-value="earliestTaskDate"
+              :aria-describedby="
+                [latestTaskDate && 'event-end-date-hint', datesError && 'event-end-date-error']
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              "
+              :aria-invalid="!!datesError || undefined"
+              :min-value="latestTaskDate"
               :markers="eventMarkers"
               :placeholder="t('duties.events.pickDate')"
             />
-            <p v-if="latestTaskDate" class="text-xs text-muted-foreground">
-              {{ t('duties.events.detail.latestTask', { date: formatDate(latestTaskDate.toString()) }) }}
+            <p v-if="datesError" id="event-end-date-error" class="text-sm text-destructive">
+              {{ datesError }}
+            </p>
+            <p v-if="latestTaskDate" id="event-end-date-hint" class="text-xs text-muted-foreground">
+              {{
+                t('duties.events.detail.latestTask', {
+                  date: formatDate(latestTaskDate.toString()),
+                })
+              }}
             </p>
           </div>
         </div>
@@ -299,42 +433,72 @@ onMounted(() => {
           </p>
         </div>
         <div class="space-y-2">
-          <Label class="text-sm">{{ t('duties.events.fields.defaultTimes') }}</Label>
-          <div class="grid grid-cols-2 gap-4">
+          <span id="event-default-times-label" class="block text-sm leading-none font-medium">
+            {{ t('duties.events.fields.defaultTimes') }}
+          </span>
+          <div
+            class="grid grid-cols-2 gap-4"
+            role="group"
+            aria-labelledby="event-default-times-label"
+            aria-describedby="event-default-times-hint"
+          >
             <div class="space-y-1">
-              <Label class="text-muted-foreground text-xs">{{ t('duties.events.fields.startTime') }}</Label>
+              <Label for="event-start-time" class="text-muted-foreground text-xs">
+                {{ t('duties.events.fields.startTime') }}
+              </Label>
               <TimePicker
+                id="event-start-time"
                 v-model="startTime"
                 class="w-full"
-                :class="defaultTimesError ? 'border-destructive' : ''"
+                :aria-invalid="!!defaultTimesError || undefined"
+                :aria-describedby="defaultTimesError ? 'event-default-times-error' : undefined"
                 :placeholder="t('duties.events.fields.timeOptional')"
               />
             </div>
             <div class="space-y-1">
-              <Label class="text-muted-foreground text-xs">{{ t('duties.events.fields.endTime') }}</Label>
+              <Label for="event-end-time" class="text-muted-foreground text-xs">
+                {{ t('duties.events.fields.endTime') }}
+              </Label>
               <TimePicker
+                id="event-end-time"
                 v-model="endTime"
                 class="w-full"
-                :class="defaultTimesError ? 'border-destructive' : ''"
+                :aria-invalid="!!defaultTimesError || undefined"
+                :aria-describedby="defaultTimesError ? 'event-default-times-error' : undefined"
                 :placeholder="t('duties.events.fields.timeOptional')"
               />
             </div>
           </div>
-          <p v-if="defaultTimesError" class="text-destructive text-xs">
+          <p
+            v-if="defaultTimesError"
+            id="event-default-times-error"
+            class="text-sm text-destructive"
+            role="alert"
+          >
             {{ defaultTimesError }}
           </p>
-          <p class="text-muted-foreground text-xs">
+          <p id="event-default-times-hint" class="text-muted-foreground text-xs">
             {{ t('duties.events.fields.defaultTimesHint') }}
           </p>
         </div>
-        <div class="flex items-center gap-2 pt-2">
-          <Button type="submit" size="sm" :disabled="saving" data-testid="btn-save-event">
-            <Check class="mr-2 h-4 w-4" />
-            {{ t('common.actions.save') }}
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            class="aria-disabled:opacity-50"
+            :aria-disabled="!dirty || saving || undefined"
+            data-testid="btn-discard-event"
+            @click="!saving && reset(event)"
+          >
+            {{ t('duties.events.detail.discard') }}
           </Button>
-          <Button type="button" variant="outline" size="sm" :disabled="saving" @click="emit('cancel')">
-            <X class="mr-2 h-4 w-4" />
-            {{ t('common.actions.cancel') }}
+          <Button
+            type="submit"
+            class="aria-disabled:opacity-50"
+            :aria-disabled="saving || undefined"
+            data-testid="btn-save-event"
+          >
+            {{ saving ? t('common.states.saving') : t('common.actions.save') }}
           </Button>
         </div>
       </form>
@@ -344,8 +508,8 @@ onMounted(() => {
   <!-- Shift dates -->
   <Card v-if="hasTasks">
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
-        <CalendarClock class="h-5 w-5" />
+      <CardTitle as="h2" class="flex items-center gap-2">
+        <CalendarClock class="size-5 shrink-0" />
         {{ t('duties.events.detail.shiftDates') }}
       </CardTitle>
       <CardDescription>{{ t('duties.events.detail.shiftDescription') }}</CardDescription>
@@ -353,28 +517,30 @@ onMounted(() => {
     <CardContent>
       <div class="space-y-4">
         <div class="space-y-1.5">
-          <Label>{{ t('duties.events.detail.shiftNewStart') }}</Label>
+          <Label for="event-shift-date">{{ t('duties.events.detail.shiftNewStart') }}</Label>
           <DatePicker
+            id="event-shift-date"
             v-model="shiftTargetDate"
             :placeholder="t('duties.events.pickDate')"
             :highlight="startDate"
             :markers="eventMarkers"
           />
         </div>
-        <p v-if="shiftDays !== 0" class="text-sm text-muted-foreground">
-          {{ t('duties.events.detail.shiftPreview', { days: Math.abs(shiftDays), direction: shiftDays > 0 ? t('duties.events.detail.shiftForward') : t('duties.events.detail.shiftBackward') }) }}
+        <p v-if="shiftDays !== 0" class="text-sm text-muted-foreground" data-testid="shift-preview">
+          {{ t('duties.events.detail.shiftPreview', shiftFacts) }}
         </p>
-        <Separator />
-        <Button
-          size="sm"
-          :disabled="shifting || shiftDays === 0"
-          @click="handleShiftDates"
-        >
-          <MoveRight class="mr-2 h-4 w-4" />
-          {{ t('duties.events.detail.shiftApply') }}
-        </Button>
+        <div class="flex justify-end">
+          <Button
+            class="aria-disabled:opacity-50"
+            :aria-disabled="shifting || shiftDays === 0 || undefined"
+            data-testid="btn-shift-dates"
+            @click="handleShiftDates"
+          >
+            <MoveRight />
+            {{ t('duties.events.detail.shiftApply') }}
+          </Button>
+        </div>
       </div>
     </CardContent>
   </Card>
-
 </template>

@@ -36,11 +36,14 @@ defineExpose({ ready })
 </script>
 
 <template>
-  <div class="flex items-start justify-between gap-4">
-    <div class="space-y-2 flex-1">
+  <!-- Side by side on paper, whatever the width of the screen it is printed from. -->
+  <div
+    class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between print:flex-row print:items-start print:justify-between"
+  >
+    <div class="min-w-0 flex-1 space-y-2">
       <div class="flex items-center gap-4">
         <EventLogo :event="event" :fallback="false" size="xl" />
-        <h1 class="text-3xl font-bold">{{ event.name }}</h1>
+        <h1 class="min-w-0 text-3xl font-bold break-words">{{ event.name }}</h1>
       </div>
       <MarkdownBody :source="event.description" class="text-muted-foreground text-lg" />
       <p class="text-sm text-muted-foreground flex items-center gap-1">
@@ -48,13 +51,13 @@ defineExpose({ ready })
         {{ formatDate(event.start_date) }} – {{ formatDate(event.end_date) }}
       </p>
     </div>
-    <div class="shrink-0 text-center space-y-1">
-      <QrCode :value="eventUrl" :size="96" @ready="qrDrawn" />
+    <div class="w-28 shrink-0 space-y-1 text-center">
+      <QrCode class="mx-auto" :value="eventUrl" :size="96" @ready="qrDrawn" />
       <p class="text-xs text-muted-foreground">{{ t('print.scanToSignUp') }}</p>
     </div>
   </div>
 
-  <hr class="border-foreground/20" />
+  <hr class="my-4 border-foreground/20" />
 
   <div class="space-y-4">
     <h2 class="text-xl font-semibold">{{ t('duties.events.detail.tasks') }}</h2>

@@ -2,13 +2,15 @@
 /**
  * The wizard's last step, once the list is open: its link to copy, a text for
  * the group that can be edited before copying, and a QR code for a notice,
- * which "Aushang drucken" prints with the list's shifts.
+ * which "Aushang drucken" prints with the list's shifts. A phone puts the text
+ * with the link straight into the group through its own share sheet.
  */
-import { Check, Copy, FlaskConical, Printer } from '@lucide/vue'
+import { Check, Copy, FlaskConical, Printer, Share2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useClipboardCopy } from '@/composables/useClipboardCopy'
+import { useNativeShare } from '@/composables/useNativeShare'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +31,7 @@ const message = defineModel<string>('message', { required: true })
 
 const { t } = useI18n()
 const { copied, copy } = useClipboardCopy<'link' | 'text'>()
+const { canShare, share } = useNativeShare()
 
 async function copyLink() {
   if (await copy('link', props.url)) {
@@ -42,6 +45,12 @@ async function copyLink() {
 async function copyText() {
   if (await copy('text', message.value)) toast.success(t('sharedListWizard.share.textCopied'))
   else toast.warning(t('sharedListWizard.share.copyFailed'))
+}
+
+/** The text as it stands, which has the link in it unless that was edited out. */
+async function shareText() {
+  const text = message.value.includes(props.url) ? message.value : `${message.value}\n${props.url}`
+  if ((await share({ text })) === 'failed') await copyText()
 }
 
 function selectAll(event: FocusEvent) {
@@ -87,7 +96,23 @@ function selectAll(event: FocusEvent) {
           data-testid="wizard-share-link"
           @focus="selectAll"
         />
-        <Button type="button" class="shrink-0" data-testid="wizard-copy-link" @click="copyLink">
+        <Button
+          v-if="canShare"
+          type="button"
+          class="h-11 shrink-0"
+          data-testid="wizard-share-native"
+          @click="shareText"
+        >
+          <Share2 aria-hidden="true" />
+          {{ t('sharedLists.actions.share') }}
+        </Button>
+        <Button
+          type="button"
+          class="shrink-0 max-sm:h-11"
+          :variant="canShare ? 'outline' : 'default'"
+          data-testid="wizard-copy-link"
+          @click="copyLink"
+        >
           <Check v-if="copied === 'link'" aria-hidden="true" />
           <Copy v-else aria-hidden="true" />
           {{

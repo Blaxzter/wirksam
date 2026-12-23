@@ -108,7 +108,7 @@
             },
             "wirksam": {
                 "cells": {
-                    "account": "Nicht zum Eintragen über eine geteilte Liste; kostenloses Konto für mehr",
+                    "account": "Nein, Eintragen über eine geteilte Liste; mit kostenlosem Konto gibt es Erinnerungen und mehr",
                     "languages": "Deutsch, Englisch",
                     "openSource": "Ja (MIT)",
                     "price": "Kostenlos, keine Bezahlversion",
@@ -152,8 +152,9 @@
     },
     "cookieNotice": {
         "dismiss": "OK",
+        "label": "Cookie-Hinweis",
         "learnMore": "Mehr zum Datenschutz",
-        "message": "Diese Seite verwendet ausschließlich technisch notwendige Cookies für Authentifizierung und Sitzungsverwaltung. Es werden keine Tracking- oder Analyse-Cookies verwendet."
+        "message": "Nur technisch notwendige Cookies, kein Tracking."
     },
     "docs": {
         "ctaTitle": "Probier es selbst aus",
@@ -167,7 +168,7 @@
             "feature": {
                 "people": "Wer was macht",
                 "plan": "Planen",
-                "run": "Selbst betreiben",
+                "run": "Hosting",
                 "thanks": "Danken und zählen",
                 "volunteers": "Für Helfende"
             },
@@ -317,7 +318,6 @@
         "readOn": "Weiterlesen"
     },
     "impressum": {
-        "backToHome": "Zurück zur Startseite",
         "contact": {
             "emailLabel": "E-Mail",
             "phoneLabel": "Telefon",
@@ -333,7 +333,7 @@
             "title": "Haftungsausschluss"
         },
         "liability": {
-            "content": "Die Inhalte dieser Website wurden mit größtmöglicher Sorgfalt erstellt. Für die Richtigkeit, Vollständigkeit und Aktualität der Inhalte können wir jedoch keine Gewähr übernehmen. Als Diensteanbieter sind wir gemäß § 7 Abs. 1 TMG für eigene Inhalte auf diesen Seiten nach den allgemeinen Gesetzen verantwortlich. Wir sind jedoch nicht verpflichtet, übermittelte oder gespeicherte fremde Informationen zu überwachen oder nach Umständen zu forschen, die auf eine rechtswidrige Tätigkeit hinweisen.",
+            "content": "Die Inhalte dieser Website wurden mit größtmöglicher Sorgfalt erstellt. Für die Richtigkeit, Vollständigkeit und Aktualität der Inhalte können wir jedoch keine Gewähr übernehmen. Als Diensteanbieter sind wir für eigene Inhalte auf diesen Seiten nach den allgemeinen Gesetzen verantwortlich. Wir sind jedoch nicht verpflichtet, übermittelte oder gespeicherte fremde Informationen zu überwachen oder nach Umständen zu forschen, die auf eine rechtswidrige Tätigkeit hinweisen.",
             "title": "Haftung für Inhalte"
         },
         "links": {
@@ -343,7 +343,7 @@
         "responsible": {
             "title": "Verantwortlich"
         },
-        "subtitle": "Angaben gemäß § 5 TMG",
+        "subtitle": "Angaben gemäß § 5 DDG",
         "title": "Impressum"
     },
     "landing": {
@@ -539,7 +539,7 @@
             "button": "Veranstaltung starten",
             "demoButton": "Demo-Veranstaltung ansehen",
             "eyebrow": "Loslegen",
-            "lede": "Melde dich an, leg deine Veranstaltung an und lade dein Team ein. Niemand muss dich vorher freischalten.",
+            "lede": "Leg ein Konto an, erstell deine Veranstaltung und lade dein Team ein. Niemand muss dich vorher freischalten.",
             "title": "Probier es bei deiner nächsten Veranstaltung aus"
         },
         "hero": {
@@ -649,6 +649,7 @@
             "github": "Quellcode auf GitHub",
             "guides": "Anleitungen",
             "impressum": "Impressum",
+            "label": "Fußzeile",
             "privacy": "Datenschutz",
             "terms": "Nutzungsbedingungen",
             "version": "Version {version} · Aktualisiert {date}"
@@ -660,13 +661,13 @@
             "goToDashboard": "Zum Dashboard",
             "guides": "Anleitungen",
             "howItWorks": "Der Ablauf",
+            "label": "Hauptnavigation",
             "signIn": "Anmelden",
             "whoItsFor": "Für wen"
         },
         "openMenu": "Menü öffnen"
     },
     "privacy": {
-        "backToHome": "Zurück zur Startseite",
         "changes": {
             "description": "Wir können diese Datenschutzerklärung von Zeit zu Zeit aktualisieren. Die aktuelle Fassung ist stets auf dieser Seite verfügbar. Wir empfehlen Ihnen, sie regelmäßig zu überprüfen.",
             "title": "Änderungen dieser Erklärung"
@@ -771,7 +772,7 @@
         },
         "changelog": {
             "description": "Was ist neu in WirkSam: jede Version der Schichtplanung für Ehrenamtliche, mit ihren Funktionen und Korrekturen.",
-            "title": "Änderungsprotokoll · WirkSam"
+            "title": "Neuigkeiten · WirkSam"
         },
         "clubFestival": {
             "description": "So planst du die Helfenden für Vereinsfest, Sommerfest oder Sportfest: Stände als Aufgaben anlegen, Schichten erzeugen lassen, per Link einladen, und alle tragen sich selbst ein, mit Erinnerung vor jeder Schicht. Kostenlos.",
@@ -900,7 +901,6 @@
             "description": "WirkSam wird ohne Garantie einer ununterbrochenen Verfügbarkeit bereitgestellt. Wir bemühen uns, die Plattform zuverlässig zu betreiben, aber Wartungsfenster, Ausfälle oder Änderungen können auftreten. Geplante Ausfallzeiten werden wir nach Möglichkeit im Voraus kommunizieren.",
             "title": "Verfügbarkeit des Dienstes"
         },
-        "backToHome": "Zurück zur Startseite",
         "bookings": {
             "description": "Wenn Sie eine Dienstschicht buchen, verpflichten Sie sich, zur geplanten Zeit am geplanten Ort verfügbar zu sein. Falls Sie nicht mehr teilnehmen können, stornieren Sie Ihre Buchung bitte so früh wie möglich, damit die Schicht anderweitig besetzt werden kann. Organisatoren und Administratoren können Buchungen bei Bedarf stornieren oder neu zuweisen.",
             "title": "Buchungen & Stornierungen"
@@ -913,14 +913,15 @@
             "description": "WirkSam läuft auf einem einzelnen Server und wird in der Freizeit betreut. Wir können den Dienst deshalb einschränken, zum Beispiel neue Registrierungen pausieren, keine neuen Veranstaltungen mehr annehmen oder die Zahl der Veranstaltungen pro Konto begrenzen. Wir können den gehosteten Dienst auch ganz einstellen. Eine Einstellung kündigen wir per E-Mail und auf dieser Seite an, in der Regel mindestens vier Wochen vorher, damit Sie Ihre Planung rechtzeitig sichern können. Der Quellcode bleibt öffentlich verfügbar, sodass Sie WirkSam auf einem eigenen Server weiter betreiben können.",
             "title": "Einschränkung und Einstellung"
         },
-        "lastUpdated": "Letzte Aktualisierung: Oktober 2026",
+        "lastUpdated": "Letzte Aktualisierung: Dezember 2026",
         "law": {
             "description": "Diese Bedingungen unterliegen dem Recht der Bundesrepublik Deutschland.",
             "title": "Anwendbares Recht"
         },
         "liability": {
-            "description": "WirkSam ist ein kostenloses, ehrenamtlich betriebenes Projekt. Wir haften nicht für Schäden, die aus der Nutzung der Plattform entstehen, einschließlich, aber nicht beschränkt auf verpasste Schichten, Terminplanungskonflikte oder Datenverlust. Die Nutzung der Plattform erfolgt auf eigene Verantwortung.",
-            "title": "Haftungsbeschränkung"
+            "description": "WirkSam ist kostenlos und wird ehrenamtlich betrieben. Wir haften nur für Vorsatz und grobe Fahrlässigkeit. Diese Beschränkung gilt nicht bei Verletzung von Leben, Körper oder Gesundheit und nicht, soweit das Gesetz eine Haftung zwingend vorschreibt.",
+            "title": "Haftungsbeschränkung",
+            "userContent": "Für Inhalte, die Nutzer:innen einstellen, sind diese selbst verantwortlich. Erfahren wir von rechtswidrigen Inhalten, entfernen wir sie."
         },
         "scope": {
             "description": "WirkSam ist eine kostenlose, nicht-kommerzielle Plattform zur Koordination ehrenamtlicher Schichtpläne bei Veranstaltungen, in Vereinen, Gemeinden und anderen Gruppen. Mit der Erstellung eines Kontos und der Nutzung der Plattform stimmen Sie diesen Bedingungen zu.",

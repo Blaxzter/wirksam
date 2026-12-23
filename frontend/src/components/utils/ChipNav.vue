@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Component, nextTick, ref, watch } from 'vue'
+import { type Component, nextTick, onMounted, ref, watch } from 'vue'
 
 import ScrollRow from '@/components/utils/ScrollRow.vue'
 
@@ -25,14 +25,18 @@ function select(index: number) {
   activeIndex.value = index
 }
 
-watch(activeIndex, async () => {
+async function showActive(behavior: ScrollBehavior) {
   await nextTick()
-  itemRefs.value[activeIndex.value]?.scrollIntoView({
-    behavior: 'smooth',
+  itemRefs.value[activeIndex.value]?.scrollIntoView?.({
+    behavior,
     block: 'nearest',
     inline: 'center',
   })
-})
+}
+
+watch(activeIndex, () => showActive('smooth'))
+// A page opened by link can start on an item that is out of sight.
+onMounted(() => showActive('auto'))
 </script>
 
 <template>
@@ -41,6 +45,8 @@ watch(activeIndex, async () => {
       v-for="(item, index) in props.items"
       :key="index"
       :ref="(el) => (itemRefs[index] = el as HTMLElement)"
+      type="button"
+      :aria-current="activeIndex === index ? 'true' : undefined"
       @click="select(index)"
       class="flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium transition-all duration-200"
       :class="[

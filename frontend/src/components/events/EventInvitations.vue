@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { Check, Copy, Link2, Mail, Send, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
+import { useDialog } from '@/composables/useDialog'
 
 import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
@@ -25,7 +26,9 @@ import { joinNames } from '@/components/events/teams/teamHelpers'
 
 import type { EventInvitationBulkResult, EventInvitationRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { looksLikeEmail } from '@/lib/email'
 import { type AssignableEventRole, roleLabelKey } from '@/lib/event-roles'
+import { rememberPlace } from '@/lib/keep-focus'
 import { parseServerDate } from '@/lib/server-time'
 
 const props = defineProps<{
@@ -37,6 +40,7 @@ const emit = defineEmits<{ updated: [] }>()
 
 const { t, locale } = useI18n()
 const { post, delete: del } = useAuthenticatedClient()
+const { confirmDestructive } = useDialog()
 
 const emails = ref('')
 const role = ref<AssignableEventRole>('member')
@@ -53,6 +57,11 @@ const parsedEmails = computed(() =>
     .filter(Boolean),
 )
 
+/** Parts that are no address, named at the field once sending was tried. */
+const invalidEmails = ref<string[]>([])
+watch(emails, () => (invalidEmails.value = []))
+const emailsField = ref<InstanceType<typeof Textarea> | null>(null)
+
 const emailInvites = computed(() => props.invitations.filter((i) => i.email))
 const linkInvites = computed(() => props.invitations.filter((i) => !i.email))
 
@@ -60,6 +69,15 @@ const linkInvites = computed(() => props.invitations.filter((i) => !i.email))
 function isExpired(invitation: EventInvitationRead): boolean {
   const expires = parseServerDate(invitation.expires_at)
   return !!expires && expires <= new Date()
+}
+
+/** "Jan 5, 2027": the last day an invitation works; '' when it never ends. */
+function expiryDate(invitation: EventInvitationRead): string {
+  return (
+    parseServerDate(invitation.expires_at)?.toLocaleDateString(locale.value, {
+      dateStyle: 'medium',
+    }) ?? ''
+  )
 }
 
 function inviteUrl(token: string): string {
@@ -75,7 +93,13 @@ function taskNames(invitation: EventInvitationRead): string {
 }
 
 async function sendInvites() {
-  if (parsedEmails.value.length === 0) return
+  if (parsedEmails.value.length === 0 || sending.value) return
+  invalidEmails.value = parsedEmails.value.filter((email) => !looksLikeEmail(email))
+  if (invalidEmails.value.length > 0) {
+    await nextTick()
+    ;(emailsField.value?.$el as HTMLElement | undefined)?.focus()
+    return
+  }
   sending.value = true
   try {
     const res = await post<{ data: EventInvitationBulkResult }>({
@@ -117,6 +141,7 @@ async function sendInvites() {
 }
 
 async function createShareLink() {
+  if (creatingLink.value) return
   creatingLink.value = true
   try {
     const res = await post<{ data: EventInvitationRead }>({
@@ -124,7 +149,11 @@ async function createShareLink() {
       body: { role: role.value },
     })
     emit('updated')
-    await copyLink(res.data.token)
+    const until = expiryDate(res.data)
+    await copyLink(
+      res.data.token,
+      until ? t('duties.events.invitations.linkWorksUntil', { date: until }) : undefined,
+    )
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -132,26 +161,39 @@ async function createShareLink() {
   }
 }
 
-async function copyLink(token: string) {
+async function copyLink(token: string, description?: string) {
   try {
     await navigator.clipboard.writeText(inviteUrl(token))
     copiedToken.value = token
-    toast.success(t('duties.events.invitations.linkCopied'))
+    toast.success(t('duties.events.invitations.linkCopied'), { description })
     setTimeout(() => {
       if (copiedToken.value === token) copiedToken.value = null
     }, 2000)
   } catch {
     // Clipboard can be blocked (insecure context, denied permission) — show
     // the URL so it can still be copied by hand.
-    toast.info(inviteUrl(token))
+    toast.info(inviteUrl(token), { description })
   }
 }
 
 async function revoke(invitation: EventInvitationRead) {
+  if (revokingId.value) return
+  const keepFocus = rememberPlace(document.activeElement)
+  // A mail can be sent again; a link may already hang on a notice board.
+  if (!invitation.email && !isExpired(invitation)) {
+    const confirmed = await confirmDestructive({
+      title: t('duties.events.invitations.revokeLinkTitle'),
+      text: t('duties.events.invitations.revokeLinkText'),
+      confirmText: t('duties.events.invitations.revokeLinkAction'),
+    })
+    if (!confirmed) return
+  }
   revokingId.value = invitation.id
   try {
     await del({ url: `/events/${props.eventId}/invitations/${invitation.id}` })
     emit('updated')
+    // The row goes with its button.
+    keepFocus()
     toast.success(t('duties.events.invitations.revoked'))
   } catch (error) {
     toastApiError(error)
@@ -165,7 +207,7 @@ async function revoke(invitation: EventInvitationRead) {
   <Card data-testid="section-event-invitations">
     <CardHeader>
       <div class="space-y-1">
-        <CardTitle class="flex items-center gap-2">
+        <CardTitle as="h2" class="flex items-center gap-2">
           <Mail class="h-5 w-5 shrink-0" />
           {{ t('duties.events.invitations.title') }}
         </CardTitle>
@@ -178,12 +220,33 @@ async function revoke(invitation: EventInvitationRead) {
         <Label for="invite-emails">{{ t('duties.events.invitations.emailsLabel') }}</Label>
         <Textarea
           id="invite-emails"
+          ref="emailsField"
           v-model="emails"
           data-testid="input-invite-emails"
           rows="2"
           :placeholder="t('duties.events.invitations.emailsPlaceholder')"
+          :aria-invalid="invalidEmails.length > 0 || undefined"
+          :aria-describedby="
+            invalidEmails.length > 0
+              ? 'invite-emails-error invite-emails-hint'
+              : 'invite-emails-hint'
+          "
         />
-        <p class="text-xs text-muted-foreground">
+        <p
+          v-if="invalidEmails.length > 0"
+          id="invite-emails-error"
+          class="text-sm break-words text-destructive"
+          data-testid="invite-emails-error"
+        >
+          {{
+            t(
+              'duties.events.invitations.invalidEmails',
+              { emails: invalidEmails.join(', ') },
+              invalidEmails.length,
+            )
+          }}
+        </p>
+        <p id="invite-emails-hint" class="text-xs text-muted-foreground">
           {{ t('duties.events.invitations.emailsHint') }}
         </p>
       </div>
@@ -202,12 +265,14 @@ async function revoke(invitation: EventInvitationRead) {
           </Select>
         </div>
         <div class="flex flex-1 flex-wrap gap-2">
+          <!-- aria-disabled: a button that goes grey under the click drops the focus. -->
           <Button
+            class="aria-disabled:opacity-50"
             data-testid="btn-send-invites"
-            :disabled="parsedEmails.length === 0 || sending"
+            :aria-disabled="parsedEmails.length === 0 || sending || undefined"
             @click="sendInvites"
           >
-            <Send class="mr-1.5 h-4 w-4" />
+            <Send />
             {{
               parsedEmails.length > 1
                 ? t('duties.events.invitations.sendMany', { count: parsedEmails.length })
@@ -216,11 +281,12 @@ async function revoke(invitation: EventInvitationRead) {
           </Button>
           <Button
             variant="outline"
+            class="aria-disabled:opacity-50"
             data-testid="btn-create-share-link"
-            :disabled="creatingLink"
+            :aria-disabled="creatingLink || undefined"
             @click="createShareLink"
           >
-            <Link2 class="mr-1.5 h-4 w-4" />
+            <Link2 />
             {{ t('duties.events.invitations.createLink') }}
           </Button>
         </div>
@@ -229,7 +295,7 @@ async function revoke(invitation: EventInvitationRead) {
       <template v-if="linkInvites.length > 0">
         <Separator />
         <div class="space-y-1.5">
-          <p class="text-sm font-medium">{{ t('duties.events.invitations.linksTitle') }}</p>
+          <h3 class="text-sm font-medium">{{ t('duties.events.invitations.linksTitle') }}</h3>
           <div
             v-for="invitation in linkInvites"
             :key="invitation.id"
@@ -248,30 +314,39 @@ async function revoke(invitation: EventInvitationRead) {
               >
                 {{ t('duties.events.invitations.expiredLinkHint') }}
               </p>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <Badge
-                v-if="isExpired(invitation)"
-                variant="destructive"
-                data-testid="invitation-expired"
+              <p
+                v-else-if="expiryDate(invitation)"
+                class="mt-1 text-xs text-muted-foreground"
+                data-testid="share-link-valid-until"
               >
-                {{ t('duties.events.expired') }}
-              </Badge>
-              <Badge variant="outline">{{ t(roleLabelKey(invitation.role)) }}</Badge>
-              <Badge variant="secondary">
-                {{
-                  t(
-                    'duties.events.invitations.uses',
-                    { count: invitation.use_count ?? 0 },
-                    invitation.use_count ?? 0,
-                  )
-                }}
-              </Badge>
+                {{ t('duties.events.invitations.validUntil', { date: expiryDate(invitation) }) }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2 max-sm:w-full">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <Badge
+                  v-if="isExpired(invitation)"
+                  variant="destructive"
+                  data-testid="invitation-expired"
+                >
+                  {{ t('duties.events.expired') }}
+                </Badge>
+                <Badge variant="outline">{{ t(roleLabelKey(invitation.role)) }}</Badge>
+                <Badge variant="secondary">
+                  {{
+                    t(
+                      'duties.events.invitations.uses',
+                      { count: invitation.use_count ?? 0 },
+                      invitation.use_count ?? 0,
+                    )
+                  }}
+                </Badge>
+              </div>
               <Button
                 v-if="!isExpired(invitation)"
                 variant="ghost"
                 size="icon"
-                class="size-7"
+                class="size-7 max-sm:ml-auto"
                 :aria-label="t('duties.events.invitations.copyLink')"
                 @click="copyLink(invitation.token)"
               >
@@ -281,8 +356,10 @@ async function revoke(invitation: EventInvitationRead) {
               <Button
                 variant="ghost"
                 size="icon"
-                class="size-7 text-muted-foreground hover:text-destructive"
-                :disabled="revokingId === invitation.id"
+                :class="isExpired(invitation) ? 'max-sm:ml-auto' : ''"
+                class="size-7 text-muted-foreground hover:text-destructive aria-disabled:opacity-50"
+                data-testid="btn-revoke-link"
+                :aria-disabled="revokingId === invitation.id || undefined"
                 :aria-label="t('duties.events.invitations.revoke')"
                 @click="revoke(invitation)"
               >
@@ -296,7 +373,7 @@ async function revoke(invitation: EventInvitationRead) {
       <template v-if="emailInvites.length > 0">
         <Separator />
         <div class="space-y-1.5">
-          <p class="text-sm font-medium">{{ t('duties.events.invitations.pendingTitle') }}</p>
+          <h3 class="text-sm font-medium">{{ t('duties.events.invitations.pendingTitle') }}</h3>
           <div
             v-for="invitation in emailInvites"
             :key="invitation.id"
@@ -320,7 +397,7 @@ async function revoke(invitation: EventInvitationRead) {
                 {{ t('duties.events.invitations.expiredEmailHint') }}
               </p>
             </div>
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="flex items-center gap-2 max-sm:w-full">
               <Badge
                 v-if="isExpired(invitation)"
                 variant="destructive"
@@ -332,9 +409,9 @@ async function revoke(invitation: EventInvitationRead) {
               <Button
                 variant="ghost"
                 size="icon"
-                class="size-7 text-muted-foreground hover:text-destructive"
+                class="size-7 text-muted-foreground max-sm:ml-auto hover:text-destructive aria-disabled:opacity-50"
                 data-testid="btn-revoke-invite"
-                :disabled="revokingId === invitation.id"
+                :aria-disabled="revokingId === invitation.id || undefined"
                 :aria-label="t('duties.events.invitations.revoke')"
                 @click="revoke(invitation)"
               >

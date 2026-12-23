@@ -22,6 +22,7 @@ import { z } from 'zod'
 import { useAuth } from '@/composables/useAuth'
 
 import AuthShell from '@/components/auth/AuthShell.vue'
+import { refocusSubmit } from '@/components/auth/form-focus'
 import { Button } from '@/components/ui/button'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -126,6 +127,7 @@ const onSubmit = handleSubmit(
       submitError.value = toastApiError(error).message
     } finally {
       busy.value = false
+      void refocusSubmit(formRef.value)
     }
   },
   ({ errors: invalid }) => {
@@ -139,9 +141,19 @@ const onSubmit = handleSubmit(
     hero="login"
     :icon="LogInIcon"
     :title="t('auth.login.title')"
-    :description="t('auth.login.description')"
+    :description="
+      route.query.from === 'invite'
+        ? t('auth.login.descriptionInvited')
+        : t('auth.login.description')
+    "
   >
-    <form ref="formRef" class="space-y-4" data-testid="login-form" @submit="onSubmit">
+    <form
+      ref="formRef"
+      class="space-y-4"
+      novalidate
+      data-testid="login-form"
+      @submit="onSubmit"
+    >
       <FormField
         v-slot="{ componentField }"
         name="email"

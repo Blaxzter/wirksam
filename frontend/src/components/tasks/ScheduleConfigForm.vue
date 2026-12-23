@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, nextTick, useId, watch } from 'vue'
 
 import { CircleAlert, Plus, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -21,6 +21,7 @@ import {
 import Separator from '@/components/ui/separator/Separator.vue'
 import { TimePicker } from '@/components/ui/time-picker'
 
+import { clockMinutes, endsAfterStart, isPeopleCount } from '@/lib/schedule'
 import { durationOptions } from '@/lib/shift-durations'
 
 const props = defineProps<{
@@ -45,6 +46,8 @@ const overrides = defineModel<Array<{ date: string; startTime: string; endTime: 
 
 const { t } = useI18n()
 const { formatDateLabel } = useFormatters()
+/** Ties each label and message to its field; the page may hold other forms. */
+const uid = useId()
 
 // A length set elsewhere, say 5 hours, is offered too, or the box stays empty.
 const durations = computed(() => durationOptions(shiftDurationMinutes.value))
@@ -57,8 +60,11 @@ const addOverride = () => {
   })
 }
 
-const removeOverride = (index: number) => {
+const removeOverride = async (index: number) => {
   overrides.value.splice(index, 1)
+  // The bin went with its row.
+  await nextTick()
+  document.getElementById(`${uid}-add-exception`)?.focus()
 }
 
 watch(
@@ -68,22 +74,14 @@ watch(
   },
 )
 
-function toMinutes(hhmm: string): number | null {
-  const [h, m] = hhmm.split(':')
-  const hi = parseInt(h, 10)
-  const mi = parseInt(m, 10)
-  if (Number.isNaN(hi) || Number.isNaN(mi)) return null
-  return hi * 60 + mi
-}
-
 const DAY_MINUTES = 24 * 60
 
 // An event window whose end is at or before its start runs into the next
 // morning (18:00–02:00, #85). A task's own window cannot: the shift generator
 // and the backend refuse it, so it is compared as written and flagged below.
 function span(startHhmm: string, endHhmm: string): [number, number] | null {
-  const start = toMinutes(startHhmm)
-  let end = toMinutes(endHhmm)
+  const start = clockMinutes(startHhmm)
+  let end = clockMinutes(endHhmm)
   if (start === null || end === null) return null
   if (end <= start) end += DAY_MINUTES
   return [start, end]
@@ -102,16 +100,30 @@ const eventWindow = computed(() => {
 
 /** The task's window ends at or before it starts: not possible for a task. */
 const taskEndsBeforeStart = computed(() => {
-  const start = toMinutes(defaultStartTime.value)
-  const end = toMinutes(defaultEndTime.value)
+  const start = clockMinutes(defaultStartTime.value)
+  const end = clockMinutes(defaultEndTime.value)
   return start !== null && end !== null && end <= start
 })
+
+/** Longer than the day's window, so the plan would hold no shift at all. */
+const noShiftFits = computed(() => {
+  const start = clockMinutes(defaultStartTime.value)
+  const end = clockMinutes(defaultEndTime.value)
+  if (start === null || end === null || end <= start) return false
+  return shiftDurationMinutes.value > end - start && remainderMode.value !== 'short'
+})
+
+const peopleInvalid = computed(() => !isPeopleCount(peoplePerShift.value))
+
+/** An exception's times are both there, but the wrong way round. */
+const exceptionReversed = (o: { startTime: string; endTime: string }) =>
+  !!o.startTime && !!o.endTime && !endsAfterStart(o.startTime, o.endTime)
 
 const outsideEventWindow = computed(() => {
   const w = eventWindow.value
   if (!w || taskEndsBeforeStart.value) return false
-  const start = toMinutes(defaultStartTime.value)
-  const end = toMinutes(defaultEndTime.value)
+  const start = clockMinutes(defaultStartTime.value)
+  const end = clockMinutes(defaultEndTime.value)
   if (start === null || end === null) return false
   const task: [number, number] = [start, end]
   // Inside if it fits the window that day, or (the small hours) the one of the
@@ -125,20 +137,30 @@ const outsideEventWindow = computed(() => {
 <template>
   <div class="grid grid-cols-2 gap-4" data-testid="input-daily-window">
     <div class="space-y-2" data-testid="input-default-start-time">
-      <Label>{{ t('duties.tasks.createView.schedule.defaultStartTime') }}</Label>
-      <TimePicker v-model="defaultStartTime" />
+      <Label :for="`${uid}-start`">
+        {{ t('duties.tasks.createView.schedule.defaultStartTime') }}
+      </Label>
+      <TimePicker :id="`${uid}-start`" v-model="defaultStartTime" />
     </div>
     <div class="space-y-2">
-      <Label>{{ t('duties.tasks.createView.schedule.defaultEndTime') }}</Label>
-      <TimePicker v-model="defaultEndTime" />
+      <Label :for="`${uid}-end`">
+        {{ t('duties.tasks.createView.schedule.defaultEndTime') }}
+      </Label>
+      <TimePicker
+        :id="`${uid}-end`"
+        v-model="defaultEndTime"
+        :aria-invalid="taskEndsBeforeStart || undefined"
+        :aria-describedby="taskEndsBeforeStart ? `${uid}-end-error` : undefined"
+      />
     </div>
   </div>
   <p
     v-if="taskEndsBeforeStart"
+    :id="`${uid}-end-error`"
     class="text-destructive -mt-2 flex items-start gap-1.5 text-xs"
     data-testid="task-window-ends-before-start"
   >
-    <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
+    <CircleAlert class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
     <span>{{ t('duties.tasks.createView.schedule.endBeforeStart') }}</span>
   </p>
   <p
@@ -146,16 +168,22 @@ const outsideEventWindow = computed(() => {
     class="text-muted-foreground -mt-2 flex items-start gap-1.5 text-xs"
     data-testid="task-outside-event-window"
   >
-    <CircleAlert class="text-amber-500 mt-0.5 size-3.5 shrink-0" />
+    <CircleAlert class="text-amber-500 mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
     <span>{{
       t('duties.tasks.createView.schedule.outsideEventWindow', { range: eventWindow.label })
     }}</span>
   </p>
   <div class="grid grid-cols-2 gap-4">
     <div class="space-y-2" data-testid="input-shift-duration">
-      <Label>{{ t('duties.tasks.createView.schedule.slotDuration') }}</Label>
+      <Label :for="`${uid}-duration`">
+        {{ t('duties.tasks.createView.schedule.slotDuration') }}
+      </Label>
       <Select v-model="shiftDurationMinutes">
-        <SelectTrigger :aria-label="t('duties.tasks.createView.schedule.slotDuration')">
+        <SelectTrigger
+          :id="`${uid}-duration`"
+          :aria-invalid="noShiftFits || undefined"
+          :aria-describedby="noShiftFits ? `${uid}-duration-error` : undefined"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -164,12 +192,42 @@ const outsideEventWindow = computed(() => {
           </SelectItem>
         </SelectContent>
       </Select>
+      <p
+        v-if="noShiftFits"
+        :id="`${uid}-duration-error`"
+        class="text-destructive text-xs"
+        data-testid="task-no-shift-fits"
+      >
+        {{ t('duties.tasks.createView.schedule.noShiftFits') }}
+      </p>
     </div>
     <div class="space-y-2" data-testid="input-people-per-shift">
-      <Label>{{ t('duties.tasks.createView.schedule.peoplePerShift') }}</Label>
-      <Input v-model.number="peoplePerShift" type="number" min="1" />
+      <Label :for="`${uid}-people`">
+        {{ t('duties.tasks.createView.schedule.peoplePerShift') }}
+      </Label>
+      <Input
+        :id="`${uid}-people`"
+        v-model.number="peoplePerShift"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        step="1"
+        :aria-invalid="peopleInvalid || undefined"
+        :aria-describedby="peopleInvalid ? `${uid}-people-error` : undefined"
+      />
+      <p
+        v-if="peopleInvalid"
+        :id="`${uid}-people-error`"
+        class="text-destructive text-xs"
+        data-testid="people-per-shift-error"
+      >
+        {{ t('common.validation.numberMin', { min: 1 }) }}
+      </p>
     </div>
   </div>
+  <p class="text-muted-foreground -mt-2 text-sm">
+    {{ t('duties.tasks.createView.schedule.breaksHint') }}
+  </p>
 
   <!-- Remainder handling -->
   <Transition
@@ -183,11 +241,17 @@ const outsideEventWindow = computed(() => {
     <div v-if="hasRemainder">
       <div class="overflow-hidden">
         <div class="space-y-2">
-          <Label>{{ t('duties.tasks.createView.schedule.remainder') }}</Label>
+          <Label :id="`${uid}-remainder`">
+            {{ t('duties.tasks.createView.schedule.remainder') }}
+          </Label>
           <p class="text-sm text-muted-foreground">
             {{ t('duties.tasks.createView.schedule.remainderDesc') }}
           </p>
-          <RadioGroup v-model="remainderMode" class="flex gap-4 pt-1">
+          <RadioGroup
+            v-model="remainderMode"
+            class="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:gap-4"
+            :aria-labelledby="`${uid}-remainder`"
+          >
             <div class="flex items-center gap-2">
               <RadioGroupItem value="drop" id="rm-drop" />
               <Label for="rm-drop">{{
@@ -224,28 +288,36 @@ const outsideEventWindow = computed(() => {
           </p>
         </div>
         <Button
+          :id="`${uid}-add-exception`"
           variant="outline"
           size="sm"
           class="shrink-0"
           :disabled="availableDates.length === 0"
           @click="addOverride"
         >
-          <Plus class="sm:mr-1.5 h-4 w-4" />
-          <span class="hidden sm:inline">{{
+          <Plus class="h-4 w-4 sm:mr-1.5" aria-hidden="true" />
+          <span class="max-sm:sr-only">{{
             t('duties.tasks.createView.schedule.addException')
           }}</span>
         </Button>
       </div>
 
+      <!--
+        A phone stacks it: the day with the bin beside it, start and end below.
+        Side by side the row is wider than the screen.
+      -->
       <div
         v-for="(override, index) in overrides"
         :key="index"
-        class="flex items-end gap-3 rounded-md border p-3"
+        role="group"
+        :aria-label="t('duties.tasks.createView.schedule.exception', { n: index + 1 })"
+        class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+        data-testid="schedule-exception"
       >
-        <div class="flex-1 space-y-2">
-          <Label>{{ t('duties.shifts.fields.date') }}</Label>
+        <div class="min-w-0 space-y-2 max-sm:col-span-2">
+          <Label :for="`${uid}-exception-${index}`">{{ t('duties.shifts.fields.date') }}</Label>
           <Select v-model="override.date">
-            <SelectTrigger class="min-w-40" :aria-label="t('duties.shifts.fields.date')">
+            <SelectTrigger :id="`${uid}-exception-${index}`" class="w-full">
               <SelectValue :placeholder="t('duties.shifts.pickDate')" />
             </SelectTrigger>
             <SelectContent>
@@ -262,22 +334,46 @@ const outsideEventWindow = computed(() => {
             </SelectContent>
           </Select>
         </div>
-        <div class="space-y-2">
-          <Label>{{ t('duties.shifts.fields.startTime') }}</Label>
-          <TimePicker v-model="override.startTime" />
+        <div class="min-w-0 space-y-2 max-sm:row-start-2">
+          <Label :for="`${uid}-exception-${index}-start`">
+            {{ t('duties.shifts.fields.startTime') }}
+          </Label>
+          <TimePicker
+            :id="`${uid}-exception-${index}-start`"
+            v-model="override.startTime"
+            class="max-sm:w-full"
+          />
         </div>
-        <div class="space-y-2">
-          <Label>{{ t('duties.shifts.fields.endTime') }}</Label>
-          <TimePicker v-model="override.endTime" />
+        <div class="min-w-0 space-y-2 max-sm:col-span-2 max-sm:row-start-2">
+          <Label :for="`${uid}-exception-${index}-end`">
+            {{ t('duties.shifts.fields.endTime') }}
+          </Label>
+          <TimePicker
+            :id="`${uid}-exception-${index}-end`"
+            v-model="override.endTime"
+            class="max-sm:w-full"
+            :aria-invalid="exceptionReversed(override) || undefined"
+            :aria-describedby="
+              exceptionReversed(override) ? `${uid}-exception-${index}-error` : undefined
+            "
+          />
         </div>
         <Button
           variant="ghost"
           size="icon"
+          class="max-sm:col-start-3 max-sm:row-start-1"
           :aria-label="t('duties.tasks.createView.schedule.removeExceptionLabel')"
           @click="removeOverride(index)"
         >
           <Trash2 class="h-4 w-4 text-destructive" />
         </Button>
+        <p
+          v-if="exceptionReversed(override)"
+          :id="`${uid}-exception-${index}-error`"
+          class="text-destructive col-span-full text-xs"
+        >
+          {{ t('duties.tasks.createView.schedule.exceptionEndBeforeStart') }}
+        </p>
       </div>
     </div>
   </template>

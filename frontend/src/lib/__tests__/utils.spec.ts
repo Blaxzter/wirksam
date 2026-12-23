@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 
-import { cn, getTranslationList } from '@/lib/utils'
+import { cn, focusHeading, getTranslationList, initials } from '@/lib/utils'
 
 describe('cn', () => {
   it('joins plain class strings', () => {
@@ -118,5 +119,52 @@ describe('getTranslationList', () => {
     expect(result[size - 1]).toBe(`entry ${size - 1}`)
     // Exactly one extra call: the one that hit the sentinel and broke the loop.
     expect(t).toHaveBeenCalledTimes(size + 1)
+  })
+})
+
+describe('initials', () => {
+  it('takes the first letters of the first two parts of a name or an address', () => {
+    expect(initials('Lena Hartmann')).toBe('LH')
+    expect(initials('anna.schmidt@example.com')).toBe('AS')
+  })
+
+  it('leaves out a demo prefix', () => {
+    expect(initials('[DEMO] Carla Meier')).toBe('CM')
+    expect(initials('  [DEMO] Carla Meier')).toBe('CM')
+  })
+
+  it('takes two letters of a single name', () => {
+    expect(initials('Marco')).toBe('MA')
+  })
+
+  it('stands in for nobody, with "?" unless told otherwise', () => {
+    expect(initials('')).toBe('?')
+    expect(initials(null)).toBe('?')
+    expect(initials(undefined, 'U')).toBe('U')
+  })
+})
+
+describe('focusHeading', () => {
+  it('moves focus to something that cannot take it by itself', () => {
+    document.body.innerHTML = '<h2>Your sign-ups</h2>'
+    const heading = document.querySelector('h2')!
+    const focus = vi.spyOn(heading, 'focus')
+
+    focusHeading(heading)
+
+    expect(document.activeElement).toBe(heading)
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('keeps a tabindex that is already there, and ignores a target that is gone', () => {
+    document.body.innerHTML = '<div tabindex="0"></div>'
+    const box = document.querySelector('div')!
+
+    focusHeading(box)
+    focusHeading(null)
+
+    expect(box.getAttribute('tabindex')).toBe('0')
+    expect(document.activeElement).toBe(box)
   })
 })

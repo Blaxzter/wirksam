@@ -1,6 +1,7 @@
 {
     "allTasks": "Alle Aufgaben drucken",
     "contactColumn": "Kontakt",
+    "eventNotFound": "Diese Veranstaltung gibt es nicht, oder du kannst sie nicht sehen.",
     "freeColumn": "Frei",
     "list": {
         "closesSoon": "Über den QR-Code geht das Eintragen nur {ends}.",
@@ -55,11 +56,11 @@
     "printTask": "Aufgabe drucken",
     "scanToSignUp": "Scannen, um sich online anzumelden",
     "shiftsRegion": "Schichten",
+    "taskNotFound": "Diese Aufgabe gibt es nicht, oder du kannst sie nicht sehen.",
     "toolbar": {
-        "close": "Druckoptionen schließen",
         "filterDates": "Tage filtern",
         "includeNames": "Gebuchte Namen anzeigen",
-        "open": "Druckoptionen öffnen",
+        "options": "Optionen",
         "paperLines": "Zeilen zum Eintragen auf Papier",
         "repeatHeader": "Kopfzeile auf jeder Seite",
         "showLocation": "Ortsspalte anzeigen",

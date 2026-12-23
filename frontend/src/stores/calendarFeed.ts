@@ -11,12 +11,15 @@ export const useCalendarFeedStore = defineStore('calendarFeed', () => {
 
   const feedSettings = ref<CalendarFeedRead | null>(null)
   const loading = ref(false)
+  /** The last read failed, so `feedSettings` being null does not mean "never set up". */
+  const loadFailed = ref(false)
   let fetched = false
 
   async function fetchFeedSettings() {
     if (fetched) return
     fetched = true
     loading.value = true
+    loadFailed.value = false
     try {
       const res = await get<{ data: CalendarFeedRead | null }>({
         url: '/calendar/feed-settings',
@@ -24,6 +27,7 @@ export const useCalendarFeedStore = defineStore('calendarFeed', () => {
       feedSettings.value = res.data
     } catch (error) {
       fetched = false
+      loadFailed.value = true
       console.error('Failed to fetch calendar feed settings:', error)
     } finally {
       loading.value = false
@@ -78,6 +82,7 @@ export const useCalendarFeedStore = defineStore('calendarFeed', () => {
   return {
     feedSettings,
     loading,
+    loadFailed,
     fetchFeedSettings,
     enableFeed,
     regenerateFeed,

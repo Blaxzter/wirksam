@@ -11,7 +11,7 @@ defineProps<{
   /** Whether the deployment offers demo sessions at all — see `stores/sandbox.ts`. */
   demoEnabled: boolean
 }>()
-const emit = defineEmits<{ signIn: []; dashboard: []; demo: [] }>()
+const emit = defineEmits<{ start: []; signIn: []; dashboard: []; demo: [] }>()
 
 const { t } = useI18n()
 
@@ -82,7 +82,7 @@ const proofPoints = ['free', 'noInstall', 'privacy'] as const
               data-testid="btn-cta-primary"
               size="lg"
               class="w-full gap-2 sm:w-auto"
-              @click="emit('signIn')"
+              @click="emit('start')"
             >
               {{ t('preauth.landing.hero.ctaPrimary') }}
               <ArrowRightIcon class="size-4" />

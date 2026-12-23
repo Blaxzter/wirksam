@@ -5,6 +5,7 @@ import { reactiveOmit } from '@vueuse/core'
 import { ChevronLeft } from '@lucide/vue'
 import type { CalendarPrevProps } from 'reka-ui'
 import { CalendarPrev, useForwardProps } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 
 import { buttonVariants } from '@/components/ui/button'
 
@@ -15,11 +16,14 @@ const props = defineProps<CalendarPrevProps & { class?: HTMLAttributes['class'] 
 const delegatedProps = reactiveOmit(props, 'class')
 
 const forwardedProps = useForwardProps(delegatedProps)
+
+const { t } = useI18n()
 </script>
 
 <template>
   <CalendarPrev
     data-slot="calendar-prev-button"
+    :aria-label="t('utils.calendar.previousMonth')"
     :class="
       cn(
         buttonVariants({ variant: 'outline' }),

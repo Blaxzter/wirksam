@@ -14,10 +14,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
-import UserRowActions from './UserRowActions.vue'
-
 import type { UserRead } from '@/client/types.gen'
+import { formatDate } from '@/lib/format'
 import { userStatus, userStatusBadgeVariant } from '@/lib/user-status'
+
+import UserRowActions from './UserRowActions.vue'
 
 defineProps<{
   users: UserRead[]
@@ -47,13 +48,6 @@ const getInitials = (user: UserRead) => {
   }
   return user.email?.[0]?.toUpperCase() ?? '?'
 }
-
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
 </script>
 
 <template>
@@ -79,9 +73,7 @@ const formatDate = (iso: string) =>
                   :src="avatarUrlFor(user)!"
                   :alt="user.name ?? ''"
                 />
-                <AvatarFallback class="rounded-sm text-xs">{{
-                  getInitials(user)
-                }}</AvatarFallback>
+                <AvatarFallback class="rounded-sm text-xs">{{ getInitials(user) }}</AvatarFallback>
               </Avatar>
               <span class="font-medium">{{ user.name ?? '—' }}</span>
             </div>

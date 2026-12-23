@@ -48,6 +48,9 @@ const props = defineProps<{
   lastShift: WizardShift | null
   /** Today on the event's clock, `YYYY-MM-DD`. */
   today: string
+  /** Why the heading, or the closing day, keeps the list from being saved. */
+  titleError?: string
+  endsOnError?: string
 }>()
 
 const title = defineModel<string>('title', { required: true })
@@ -119,9 +122,20 @@ function setAsk(field: 'email' | 'phone', value: unknown) {
         id="wizard-title"
         v-model="title"
         :maxlength="TITLE_MAX"
-        aria-describedby="wizard-title-hint"
+        :aria-invalid="!!titleError || undefined"
+        :aria-describedby="
+          titleError ? 'wizard-title-error wizard-title-hint' : 'wizard-title-hint'
+        "
         data-testid="wizard-title"
       />
+      <p
+        v-if="titleError"
+        id="wizard-title-error"
+        class="text-sm text-destructive"
+        data-testid="wizard-title-error"
+      >
+        {{ titleError }}
+      </p>
       <p id="wizard-title-hint" class="text-xs text-muted-foreground">
         {{ t('sharedListWizard.settings.title.hint') }}
       </p>
@@ -333,15 +347,28 @@ function setAsk(field: 'email' | 'phone', value: unknown) {
             </Label>
             <div
               v-if="endsMode === 'date'"
-              role="group"
-              aria-labelledby="wizard-ends-on-label"
               class="grid gap-1.5 sm:max-w-xs"
               data-testid="wizard-ends-on"
             >
-              <span id="wizard-ends-on-label" class="text-xs font-medium">
+              <Label for="wizard-ends-on-date" class="text-xs">
                 {{ t('sharedListWizard.settings.ends.date.pick') }}
-              </span>
-              <DatePicker v-model="endsOnValue" :min-value="minDate" :max-value="maxDate" />
+              </Label>
+              <DatePicker
+                id="wizard-ends-on-date"
+                v-model="endsOnValue"
+                :min-value="minDate"
+                :max-value="maxDate"
+                :aria-invalid="!!endsOnError || undefined"
+                :aria-describedby="endsOnError ? 'wizard-ends-on-error' : undefined"
+              />
+              <p
+                v-if="endsOnError"
+                id="wizard-ends-on-error"
+                class="text-sm text-destructive"
+                data-testid="wizard-ends-on-error"
+              >
+                {{ endsOnError }}
+              </p>
             </div>
           </div>
         </div>

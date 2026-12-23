@@ -31,7 +31,7 @@
         "rebook_required": "Diese Buchung wurde storniert. Buche die Schicht noch einmal, um sie zurückzuholen.",
         "shift_over": "Diese Schicht ist schon vorbei und kann nicht mehr gebucht oder abgesagt werden.",
         "shift_started": "Diese Schicht hat schon begonnen. Schichten mit Marken lassen sich nur vor Beginn buchen. Wenn du trotzdem hilfst, sag den Verantwortlichen Bescheid.",
-        "slot_full": "Diese Dienstschicht ist ausgebucht",
+        "slot_full": "Diese Schicht ist ausgebucht",
         "team_required": "Nur Mitglieder des Teams dieser Aufgabe können ihre Schichten buchen. Frag auf der Seite „Teams“ den Beitritt zum Team an.",
         "time_conflict": "Diese Schicht überschneidet sich mit einer deiner gebuchten Schichten",
         "time_conflict_with": "Diese Schicht überschneidet sich mit deiner Schicht „{name}“ ({when})"

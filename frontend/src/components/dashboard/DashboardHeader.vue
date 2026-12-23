@@ -11,7 +11,8 @@
  *
  * The event's logo, when its organisers have set one, sits beside the
  * greeting: the dashboard is where everyone lands, so it is where the event
- * should look like itself. Without a logo nothing changes.
+ * should look like itself. Its name is always there, logo or not: nothing else
+ * on the page says which event this is.
  *
  * "Find a shift" sits here on desktop only: on a phone the empty next-shift
  * card and the open-shifts list already end in that same offer, and a fourth
@@ -38,7 +39,7 @@ const props = defineProps<{
   eventDay: { day: number; total: number } | null
   /** False in an event that is over, where there is nothing left to find. */
   showFindShift: boolean
-  /** The selected event, for its logo. */
+  /** The selected event, for its name and logo. */
   event?: EventRead | null
 }>()
 
@@ -69,7 +70,17 @@ const greeting = computed(() => {
         class="@4xl:h-16 @4xl:rounded-xl"
       />
       <div class="min-w-0">
-        <p class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <!-- A line of its own on a phone, where the date and the day chip fill
+               the next one. -->
+          <span
+            v-if="event"
+            data-testid="dashboard-event-name"
+            class="w-full truncate font-semibold text-foreground @xl:w-auto @xl:max-w-80"
+          >
+            {{ event.name }}
+          </span>
+          <span v-if="event" class="hidden @xl:inline" aria-hidden="true">·</span>
           <span>{{ longDate }}</span>
           <span
             v-if="eventDay"
@@ -81,7 +92,7 @@ const greeting = computed(() => {
         </p>
         <h1
           data-testid="page-heading"
-          class="mt-0.5 text-[1.625rem] leading-tight font-bold tracking-[-0.01em] @4xl:mt-1 @4xl:text-[2rem] @4xl:tracking-[-0.015em]"
+          class="mt-0.5 text-2xl leading-tight font-bold sm:text-3xl @4xl:mt-1"
         >
           {{ greeting }}
         </h1>

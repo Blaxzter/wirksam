@@ -99,6 +99,7 @@ import type {
   VenueTemplateRead,
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusHeading } from '@/lib/utils'
 import { propLabelKey } from '@/lib/venue-decor'
 import {
   GENERIC_MARKER_KINDS,
@@ -125,7 +126,8 @@ import { planSize, planSurfaceClass, sortShapes } from '@/lib/venue-shapes'
  * a palette strip over the plan; never a place); snapping to a grid and to corners; every
  * step is one undoable command (Ctrl+Z / Ctrl+Shift+Z), saved optimistically
  * through the batch endpoint and rolled back if the server says no. Pins keep
- * their own endpoints and are not part of the undo history.
+ * their own endpoints and are not part of the undo history: the buttons say
+ * "Undo drawing", and adding or removing a pin offers its own "Undo".
  *
  * Works with every input:
  * - mouse: draw with the primary button; drag the ground (select tool), the
@@ -364,8 +366,9 @@ async function deletePlan() {
   const current = plan.value
   if (!current) return
   const confirmed = await confirmDestructive({
-    text: t('mapEditor.plans.deleteConfirm', { name: current.name }),
-    confirmText: t('common.actions.delete'),
+    title: t('mapEditor.plans.deleteTitle', { name: current.name }),
+    text: t('mapEditor.plans.deleteConfirm'),
+    confirmText: t('mapEditor.plans.delete'),
   })
   if (!confirmed) return
   try {
@@ -416,6 +419,7 @@ async function removePicture() {
   const current = plan.value
   if (!current?.image_etag) return
   const confirmed = await confirmDestructive({
+    title: t('mapEditor.picture.removeTitle'),
     text: t('mapEditor.picture.removeConfirm', { name: current.name }),
     confirmText: t('mapEditor.picture.remove'),
   })
@@ -731,7 +735,10 @@ async function placeAt(point: Point) {
     // Focus the new pin, so the arrow keys nudge it straight away; the banner
     // that held focus has just gone.
     focusLater(`[data-testid="map-marker-${res.data.location_id ?? res.data.id}"]`)
-    toast.success(t('mapEditor.place.added'))
+    const added = res.data
+    toast.success(t('mapEditor.place.added'), {
+      action: { label: t('mapEditor.place.undo'), onClick: () => void takeOffPin(added) },
+    })
   } catch (error) {
     toastApiError(error)
   } finally {
@@ -858,21 +865,64 @@ function onKindChange(value: unknown) {
   void patchMarker(marker, { kind }, () => (marker.kind = previous))
 }
 
-async function deleteMarker(marker: VenueMarkerRead) {
-  const confirmed = await confirmDestructive({
-    text: t('mapEditor.marker.deleteConfirm', { name: markerName(marker) }),
-    confirmText: t('common.actions.delete'),
-  })
-  if (!confirmed) return
-  const current = plan.value
+/** Takes a pin off its map, which need not be the one shown. False if the server says no. */
+async function takeOffPin(marker: VenueMarkerRead): Promise<boolean> {
   try {
     await del({ url: `/venue-markers/${marker.id}` })
-    if (current?.markers) current.markers = current.markers.filter((m) => m.id !== marker.id)
+    const from = plans.value.find((p) => p.id === marker.plan_id)
+    if (from?.markers) from.markers = from.markers.filter((m) => m.id !== marker.id)
     if (selectedMarkerId.value === marker.id) selectedMarkerId.value = null
+    emit('changed')
+    return true
+  } catch (error) {
+    toastApiError(error)
+    return false
+  }
+}
+
+/** Back where it was, as a new pin with the same place, label and spot. */
+async function putPinBack(marker: VenueMarkerRead) {
+  const { kind, location_id, label, x, y } = marker
+  try {
+    const res = await post<{ data: VenueMarkerRead }>({
+      url: `/venue-plans/${marker.plan_id}/markers`,
+      body: { kind, location_id, label, x, y },
+    })
+    const to = plans.value.find((p) => p.id === marker.plan_id)
+    if (to) (to.markers ??= []).push(res.data)
     emit('changed')
   } catch (error) {
     toastApiError(error)
   }
+}
+
+/**
+ * A removed pin takes its panel along, and focus with it: on to the pins to add,
+ * or on a phone to the button that opens them.
+ */
+function focusPins() {
+  const opener = rootRef.value?.querySelector<HTMLElement>('[data-testid="editor-sheet-open"]')
+  opener?.focus({ preventScroll: true })
+  // Not on a phone: the button is hidden and takes no focus.
+  if (document.activeElement !== opener) {
+    focusHeading(rootRef.value?.querySelector<HTMLElement>('#map-editor-panel h3'))
+  }
+}
+
+async function deleteMarker(marker: VenueMarkerRead) {
+  const confirmed = await confirmDestructive({
+    title: t('mapEditor.marker.deleteTitle'),
+    text: t('mapEditor.marker.deleteConfirm', { name: markerName(marker) }),
+    confirmText: t('mapEditor.marker.delete'),
+    // For when the pin is gone before the dialog has closed.
+    focusInstead: focusPins,
+  })
+  if (!confirmed || !(await takeOffPin(marker))) return
+  await nextTick()
+  if (document.activeElement === document.body) focusPins()
+  toast.success(t('mapEditor.marker.deleted'), {
+    action: { label: t('mapEditor.place.undo'), onClick: () => void putPinBack(marker) },
+  })
 }
 
 // ── Dragging a pin ────────────────────────────────────────────────────────
@@ -1218,7 +1268,7 @@ const planActionsButton = useTemplateRef<ComponentPublicInstance>('planActionsBu
             @click="openCreate"
           >
             <Plus />
-            <span class="hidden sm:inline">{{ t('mapEditor.plans.add') }}</span>
+            <span class="hidden lg:inline">{{ t('mapEditor.plans.add') }}</span>
           </Button>
         </template>
       </VenuePlanSwitcher>
@@ -1611,14 +1661,17 @@ const planActionsButton = useTemplateRef<ComponentPublicInstance>('planActionsBu
               <p class="text-muted-foreground text-xs">{{ t('mapEditor.marker.title') }}</p>
               <p class="truncate font-medium">{{ markerName(selectedMarker) }}</p>
             </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              data-testid="marker-panel-close"
-              @click="selectedMarkerId = null"
-            >
-              {{ t('mapEditor.marker.close') }}
-            </Button>
+            <HintTooltip :label="t('mapEditor.marker.close')">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                :aria-label="t('mapEditor.marker.close')"
+                data-testid="marker-panel-close"
+                @click="selectedMarkerId = null"
+              >
+                <X />
+              </Button>
+            </HintTooltip>
           </div>
 
           <template v-if="selectedMarker.kind !== 'location'">

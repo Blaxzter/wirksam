@@ -8,11 +8,12 @@
  * the shift is a number.
  *
  * A shift whose task gives vouchers says how many: signing up here earns them
- * as well.
+ * as well. One the guest has taken in this visit says "You're in" where its
+ * button was, rather than offer it again.
  */
 import { useId } from 'vue'
 
-import { Ticket } from '@lucide/vue'
+import { CheckIcon, Ticket } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormatters } from '@/composables/useFormatters'
@@ -27,12 +28,14 @@ withDefaults(
   defineProps<{
     days: PublicDay[]
     showNames: boolean
+    /** Shifts the guest is signed up for, by id. */
+    taken?: ReadonlySet<string>
     /** The organisers' preview: no buttons, nothing to pick. */
     readonly?: boolean
     /** `p` inside the preview, which is a picture of the page and not part of the outline. */
     dayHeadingTag?: 'h2' | 'p'
   }>(),
-  { readonly: false, dayHeadingTag: 'h2' },
+  { taken: () => new Set(), readonly: false, dayHeadingTag: 'h2' },
 )
 
 const emit = defineEmits<{ pick: [shift: PublicShift, date: string] }>()
@@ -89,7 +92,10 @@ function pickLabel(shift: PublicShift, date: string): string {
           v-for="shift in day.shifts"
           :key="shift.id"
           class="flex items-center justify-between gap-3 rounded-xl border p-3"
-          :class="shift.full ? 'bg-muted/40' : 'bg-card'"
+          :class="[
+            shift.full && !taken.has(shift.id) ? 'bg-muted/40' : 'bg-card',
+            taken.has(shift.id) && 'border-primary/50',
+          ]"
           data-testid="public-shift"
           :data-shift-id="shift.id"
           :data-full="shift.full"
@@ -128,8 +134,16 @@ function pickLabel(shift: PublicShift, date: string): string {
                   : t('guestSignup.list.free', { count: shift.free })
               }}
             </span>
+            <span
+              v-if="taken.has(shift.id)"
+              class="inline-flex h-10 items-center gap-1.5 text-sm font-semibold text-primary"
+              data-testid="public-shift-taken"
+            >
+              <CheckIcon class="size-4 shrink-0" aria-hidden="true" />
+              {{ t('guestSignup.list.taken') }}
+            </span>
             <Button
-              v-if="!readonly"
+              v-else-if="!readonly"
               class="h-10 px-4"
               :disabled="shift.full"
               :aria-label="pickLabel(shift, day.date)"

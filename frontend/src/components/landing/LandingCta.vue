@@ -14,7 +14,7 @@ defineProps<{
   /** A content page's own heading; the landing page's otherwise. */
   title?: string
 }>()
-const emit = defineEmits<{ signIn: []; dashboard: []; demo: [] }>()
+const emit = defineEmits<{ start: []; dashboard: []; demo: [] }>()
 
 const { t } = useI18n()
 </script>
@@ -36,7 +36,7 @@ const { t } = useI18n()
         data-testid="btn-cta-footer"
         size="lg"
         class="w-full gap-2 bg-hero-foreground text-hero hover:bg-hero-foreground/90 sm:w-auto"
-        @click="isAuthenticated ? emit('dashboard') : emit('signIn')"
+        @click="isAuthenticated ? emit('dashboard') : emit('start')"
       >
         {{
           isAuthenticated

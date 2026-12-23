@@ -9,10 +9,10 @@
  * Saving also signs every *other* device out. That is the server's doing, not
  * ours, but it is the part people need told — so the confirmation stays on
  * screen as a panel rather than passing by as a toast. Failures go the other
- * way and use the house `toastApiError`, which turns `auth.invalid_credentials`
- * and friends into translated sentences.
+ * way and use the house `toastApiError`; only a wrong current password is told
+ * at its own field, because the general sentence for it is about signing in.
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 
 import { CircleCheckIcon, EyeIcon, EyeOffIcon, KeyRoundIcon, LoaderIcon } from '@lucide/vue'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -22,7 +22,6 @@ import { z } from 'zod'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 
-import PasswordRequirement from '@/components/auth/PasswordRequirement.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -35,8 +34,11 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
+import PasswordRequirement from '@/components/auth/PasswordRequirement.vue'
+
 import { zChangePasswordRequest } from '@/client/zod.gen'
-import { toastApiError } from '@/lib/api-errors'
+import { normalizeApiError, toastApiError } from '@/lib/api-errors'
+import { focusHeading } from '@/lib/utils'
 
 /** Mirrors `settings.PASSWORD_MIN_LENGTH`; see the note in `RegisterView.vue`. */
 const PASSWORD_MIN_LENGTH = 8
@@ -49,6 +51,15 @@ const showCurrent = ref(false)
 const showNew = ref(false)
 /** True from a successful save until the next attempt starts. */
 const saved = ref(false)
+const success = useTemplateRef<HTMLElement>('success')
+const currentInput = useTemplateRef<InstanceType<typeof Input>>('currentInput')
+const submitButton = useTemplateRef<InstanceType<typeof Button>>('submitButton')
+
+/**
+ * The current password the server refused last. A rule of the form rather than
+ * an error set on the field, which the check of the next field would clear.
+ */
+const refused = ref<string | null>(null)
 
 // Rebuilt against `t` so the messages follow a language switch instead of
 // freezing in whatever locale the settings page happened to open in.
@@ -58,7 +69,10 @@ const changePasswordSchema = computed(() =>
       .extend({
         current_password: z
           .string()
-          .min(1, t('user.settings.password.fields.currentPassword.required')),
+          .min(1, t('user.settings.password.fields.currentPassword.required'))
+          .refine((value) => value !== refused.value, {
+            message: t('user.settings.password.fields.currentPassword.wrong'),
+          }),
         // Message comes from the global map in `lib/zod-i18n.ts`. Supplying one
         // here is what used to make the error and the hint below the field the
         // very same sentence, printed twice.
@@ -92,6 +106,7 @@ const passwordLongEnough = computed(
 const onSubmit = form.handleSubmit(async (values) => {
   busy.value = true
   saved.value = false
+  let wrongPassword = false
   try {
     await post<void>({
       url: '/auth/change-password',
@@ -102,9 +117,25 @@ const onSubmit = form.handleSubmit(async (values) => {
     // left behind on a settings page is an invitation.
     form.resetForm()
   } catch (error) {
-    toastApiError(error)
+    wrongPassword = normalizeApiError(error).code === 'auth.invalid_credentials'
+    if (!wrongPassword) toastApiError(error)
   } finally {
     busy.value = false
+  }
+  await nextTick()
+  // The button was disabled while saving, which dropped the focus it had.
+  if (saved.value) {
+    focusHeading(success.value)
+    success.value?.scrollIntoView?.({ block: 'nearest' })
+  } else if (wrongPassword) {
+    refused.value = values.current_password
+    await form.validateField('current_password')
+    const field: HTMLElement | undefined = currentInput.value?.$el
+    field?.focus?.({ preventScroll: true })
+    // To the middle: at the top it would sit under the settings' own chip row.
+    field?.scrollIntoView?.({ block: 'center' })
+  } else {
+    submitButton.value?.$el?.focus?.({ preventScroll: true })
   }
 })
 </script>
@@ -112,7 +143,7 @@ const onSubmit = form.handleSubmit(async (values) => {
 <template>
   <Card data-testid="change-password-card">
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <KeyRoundIcon class="h-5 w-5" />
         {{ t('user.settings.password.title') }}
       </CardTitle>
@@ -121,12 +152,13 @@ const onSubmit = form.handleSubmit(async (values) => {
     <CardContent class="space-y-4">
       <div
         v-if="saved"
-        class="flex items-start gap-3 rounded-lg border bg-muted p-4"
+        ref="success"
+        class="flex items-start gap-3 rounded-lg border bg-muted p-4 outline-none"
         data-testid="change-password-success"
       >
         <CircleCheckIcon class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div class="space-y-1">
-          <h4 class="text-sm font-medium">{{ t('user.settings.password.success.title') }}</h4>
+          <h3 class="text-sm font-medium">{{ t('user.settings.password.success.title') }}</h3>
           <p class="text-sm text-muted-foreground">
             {{ t('user.settings.password.success.description') }}
           </p>
@@ -140,6 +172,7 @@ const onSubmit = form.handleSubmit(async (values) => {
             <div class="relative">
               <FormControl>
                 <Input
+                  ref="currentInput"
                   :type="showCurrent ? 'text' : 'password'"
                   autocomplete="current-password"
                   class="pr-10"
@@ -225,6 +258,7 @@ const onSubmit = form.handleSubmit(async (values) => {
         </FormField>
 
         <Button
+          ref="submitButton"
           type="submit"
           :disabled="busy"
           class="w-full sm:w-auto"

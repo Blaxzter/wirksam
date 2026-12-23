@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OnSiteToggle from '@/components/dashboard/OnSiteToggle.vue'
 
@@ -36,12 +36,15 @@ function event(over: Partial<EventRead> = {}): EventRead {
 
 async function mountToggle(e: EventRead = event()) {
   const wrapper = mount(OnSiteToggle, {
+    attachTo: document.body,
     props: { event: e, now: NOW },
     global: { plugins: [i18n] },
   })
   await flushPromises()
   return wrapper
 }
+
+enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -87,5 +90,19 @@ describe('OnSiteToggle', () => {
     await flushPromises()
     expect(api.delete).toHaveBeenCalledWith({ url: '/events/e1/on-site/me' })
     expect(wrapper.find('[data-testid="btn-on-site-60"]').exists()).toBe(true)
+  })
+
+  it('keeps keyboard focus on the card when its buttons change', async () => {
+    api.put.mockResolvedValue({ data: { on_site_until: '2026-06-11T12:00:00' } })
+    const wrapper = await mountToggle()
+    const press = async (id: string) => {
+      const button = wrapper.get<HTMLElement>(`[data-testid="${id}"]`)
+      button.element.focus()
+      await button.trigger('click')
+      await flushPromises()
+      return document.activeElement?.getAttribute('data-testid')
+    }
+    expect(await press('btn-on-site-120')).toBe('btn-on-site-clear')
+    expect(await press('btn-on-site-clear')).toBe('btn-on-site-60')
   })
 })

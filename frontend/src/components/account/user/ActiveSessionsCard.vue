@@ -11,7 +11,7 @@
  * The server sorts newest first and flags the current row, so neither is
  * recomputed here.
  */
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 
 import { LoaderIcon, LogOutIcon, MonitorSmartphoneIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -26,8 +26,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
+import LoadError from '@/components/utils/LoadError.vue'
+
 import type { AuthSessionRead } from '@/client/types.gen'
 import { normalizeApiError, toastApiError } from '@/lib/api-errors'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * Enough of a user-agent reading to name a device, and no more.
@@ -59,6 +62,9 @@ const { formatDateTime } = useFormatters()
 
 const sessions = ref<AuthSessionRead[]>([])
 const loading = ref(true)
+/** The list is unknown, which on a security page must never read as empty. */
+const loadFailed = ref(false)
+const title = useTemplateRef<HTMLElement>('title')
 /** Id of the row whose sign-out is in flight, so only that button spins. */
 const revokingId = ref<string | null>(null)
 
@@ -90,11 +96,12 @@ function describeDevice(userAgent: string | null | undefined): string {
 
 async function load(): Promise<void> {
   loading.value = true
+  loadFailed.value = false
   try {
     const response = await get<{ data: AuthSessionRead[] }>({ url: '/auth/sessions' })
     sessions.value = response.data
-  } catch (error) {
-    toastApiError(error)
+  } catch {
+    loadFailed.value = true
   } finally {
     loading.value = false
   }
@@ -102,8 +109,10 @@ async function load(): Promise<void> {
 
 async function revoke(session: AuthSessionRead): Promise<void> {
   const confirmed = await confirmDestructive({
-    title: t('user.settings.sessions.confirm.title'),
-    text: t('user.settings.sessions.confirm.text', { device: describeDevice(session.user_agent) }),
+    title: t('user.settings.sessions.confirm.title', {
+      device: describeDevice(session.user_agent),
+    }),
+    text: t('user.settings.sessions.confirm.text'),
     confirmText: t('user.settings.sessions.actions.revoke'),
   })
   if (!confirmed) return
@@ -120,7 +129,17 @@ async function revoke(session: AuthSessionRead): Promise<void> {
   } finally {
     revokingId.value = null
     await load()
+    // The row and its button are gone.
+    await nextTick()
+    focusHeading(title.value)
   }
+}
+
+/** The retry button goes with the message, so focus moves to the heading. */
+async function retry(): Promise<void> {
+  await load()
+  await nextTick()
+  if (!loadFailed.value) focusHeading(title.value)
 }
 
 onMounted(load)
@@ -129,9 +148,9 @@ onMounted(load)
 <template>
   <Card data-testid="active-sessions-card">
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <MonitorSmartphoneIcon class="h-5 w-5" />
-        {{ t('user.settings.sessions.title') }}
+        <span ref="title" class="outline-none">{{ t('user.settings.sessions.title') }}</span>
       </CardTitle>
       <CardDescription>{{ t('user.settings.sessions.subtitle') }}</CardDescription>
     </CardHeader>
@@ -139,6 +158,12 @@ onMounted(load)
       <div v-if="loading" class="space-y-3" data-testid="sessions-loading">
         <Skeleton v-for="row in 2" :key="row" class="h-16 w-full" />
       </div>
+
+      <LoadError
+        v-else-if="loadFailed"
+        :message="t('user.settings.sessions.loadError')"
+        @retry="retry"
+      />
 
       <p
         v-else-if="sessions.length === 0"
@@ -186,6 +211,7 @@ onMounted(load)
             variant="outline"
             size="sm"
             :disabled="revokingId === session.id"
+            :aria-label="`${t('user.settings.sessions.actions.revoke')}: ${describeDevice(session.user_agent)}`"
             :data-testid="`btn-revoke-session-${session.id}`"
             @click="revoke(session)"
           >

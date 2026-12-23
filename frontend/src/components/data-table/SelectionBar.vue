@@ -14,8 +14,8 @@
  * An action picked from the menu is reported once the menu has closed and its
  * button has focus again (`useMenuAction`), so a dialog it opens hands focus
  * back there. `confirming` swaps the bar's content for the `confirm` slot,
- * which is announced and focused; when it closes, focus goes back to the
- * control that started it.
+ * which is announced and focused; Escape in it asks to call it off (`cancel`),
+ * and when it closes, focus goes back to the control that started it.
  *
  * Its buttons stay focusable while they cannot be used (`aria-disabled`): a
  * disabled button drops focus to <body>, and so would the bar itself when it
@@ -74,6 +74,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   action: [id: string]
+  /** Escape while `confirming`: the same as the confirmation's own Cancel. */
+  cancel: []
   clear: []
 }>()
 
@@ -157,6 +159,7 @@ const PLACEMENT_CLASS = {
       tabindex="-1"
       class="flex w-full flex-wrap items-center gap-x-3 gap-y-2 outline-none"
       data-testid="selection-confirm"
+      @keydown.esc="emit('cancel')"
     >
       <slot name="confirm" />
     </div>

@@ -14,7 +14,7 @@ Members of the event keep booking with their account, as before. A list is an ex
 Organisers, and people in charge of a task, find "Shared lists" in the sidebar, under "More" on a phone. "Share a list" leads through three steps:
 
 1. **Tasks:** pick one or more tasks, then the days. "Leave out single shifts" drops single shifts too. Shifts that are added to these tasks later show up on the list as well.
-2. **Settings:** the heading and a few words for whoever opens the link, what helpers have to give, what others see, how many shifts one person may take and how long the list stays open. "Where are you sharing the link?" is a note only you see. "Open the list" makes it live.
+2. **Settings:** the heading and a few words for whoever opens the link, what helpers have to give, what others see, how many shifts one person may take and how long the list stays open. "Where are you sharing the link?" is a note only you see. "Create link" makes it live.
 3. **Share:** the link [[link]], a QR code for a notice board [[qr]] with "Print notice" [[print]], and a text for your group [[text]] with the shifts that are free right now, which you can change before copying.
 
 ![The last step of "Share a list", with the link, the text for a group chat and the QR code](shot:shared-list-share)

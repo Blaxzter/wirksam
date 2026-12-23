@@ -1,7 +1,7 @@
 {
     "breadcrumbs": {
         "home": "Home",
-        "settings": "Settings",
+        "settings": "Account",
         "sharedListCreate": "Share a list",
         "sharedListDetail": "List",
         "sharedListEdit": "Edit list"
@@ -65,11 +65,13 @@
                 "label": "Vouchers"
             }
         },
+        "label": "Main menu",
         "platform": "Platform",
         "sections": {},
         "toggle": "Show or hide the menu",
         "toggleSubmenu": "Toggle {title} submenu"
     },
+    "skipToContent": "Skip to content",
     "user": {
         "actions": {
             "account": "Account",

@@ -43,7 +43,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-/** Reject, the reason and delete open a dialog in the parent. */
+/** Whatever may open a dialog in the parent waits for the menu to close. */
 const menu = useMenuAction()
 
 /** Name the row's action menu after its user, so the menus aren't 20 identical "button"s. */
@@ -83,7 +83,7 @@ const status = computed(() => userStatus(props.user))
       </template>
       <!-- Moderation of an account that was let in. -->
       <template v-else>
-        <DropdownMenuItem @click="emit('toggleActive', props.user)">
+        <DropdownMenuItem @select="menu.after(() => emit('toggleActive', props.user))">
           <UserX v-if="props.user.is_active" class="mr-2 h-4 w-4 text-destructive" />
           <UserCheck v-else class="mr-2 h-4 w-4" />
           {{ props.user.is_active ? t('admin.users.deactivate') : t('admin.users.activate') }}
@@ -98,7 +98,7 @@ const status = computed(() => userStatus(props.user))
         </DropdownMenuItem>
       </template>
       <DropdownMenuSeparator />
-      <DropdownMenuItem @click="emit('toggleAdmin', props.user)">
+      <DropdownMenuItem @select="menu.after(() => emit('toggleAdmin', props.user))">
         <ShieldOff
           v-if="props.user.roles.includes('admin')"
           class="mr-2 h-4 w-4 text-destructive"

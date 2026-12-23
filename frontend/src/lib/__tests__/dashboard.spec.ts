@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   attentionItems,
+  attentionShiftsRoute,
   calendarDaysBetween,
   capitalizeFirst,
   dayOffset,
@@ -463,5 +464,17 @@ describe('foreignEventName', () => {
     expect(foreignEventName({ event_id: 'e2', event_name: 'Markt' }, 'e1')).toBe('Markt')
     expect(foreignEventName({ event_id: 'e2', event_name: null }, 'e1')).toBeNull()
     expect(foreignEventName({ event_id: null, event_name: 'Fest' }, 'e1')).toBeNull()
+  })
+})
+
+describe('attentionShiftsRoute', () => {
+  it('opens the list view on the shifts the line counted', () => {
+    expect(attentionShiftsRoute('empty', 7)).toEqual({
+      name: 'tasks',
+      query: { view: 'list', staffing: 'nobody', days: '7' },
+    })
+    expect(attentionShiftsRoute('short', 3)).toMatchObject({
+      query: { staffing: 'short', days: '3' },
+    })
   })
 })

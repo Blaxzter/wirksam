@@ -1,5 +1,6 @@
 {
     "events": {
+        "clearSearch": "Clear search",
         "deleteEvent": "Delete event {name}",
         "editEvent": "Edit event {name}",
         "expiredSection": "Expired events",
@@ -7,8 +8,11 @@
             "allDates": "All dates",
             "showAll": "Show all"
         },
+        "menuFor": "Actions for {name}",
         "noExpired": "No expired events.",
+        "noMatch": "Nothing matches “{q}”.",
         "subtitle": "Create, edit, and manage every event on the platform.",
+        "subtitleOwn": "The events you run.",
         "title": "Manage Events"
     },
     "reporting": {
@@ -36,6 +40,7 @@
             "uncategorized": "Uncategorized"
         },
         "dateRange": "Date Range",
+        "defaultRange": "Default period",
         "eventFillRates": {
             "booked": "Booked",
             "capacity": "Capacity",
@@ -48,22 +53,24 @@
         "from": "From",
         "granularity": {
             "day": "Day",
+            "label": "Show by",
             "month": "Month"
         },
         "noData": "No data available for the selected period.",
         "overview": {
             "activeVolunteers": "Active Volunteers",
-            "cancellationRate": "Cancellation Rate",
+            "cancellationShare": "{rate} cancelled",
             "cancelledBookings": "Cancelled",
+            "cancelledCount": "{n} cancelled",
+            "capacityOf": "{booked} of {capacity} places booked",
             "confirmedBookings": "Confirmed",
+            "confirmedCount": "{n} confirmed",
             "fillRate": "Fill Rate",
-            "filledShifts": "Filled Shifts",
-            "title": "Overview",
+            "filledCount": "{n} with bookings",
+            "shiftCount": "{n} shift | {n} shifts",
             "totalBookings": "Total Bookings",
-            "totalCapacity": "Total Capacity",
-            "totalShifts": "Shifts",
             "totalTasks": "Tasks",
-            "totalVolunteers": "Total Volunteers"
+            "volunteersOf": "of {n} in total"
         },
         "reset": "Reset",
         "subtitle": "Statistics and usage reports for your organisation.",
@@ -95,6 +102,8 @@
             "status": "Status"
         },
         "deactivate": "Deactivate",
+        "deactivateConfirm": "Deactivate {name}'s account?",
+        "deactivateHint": "{name} can't use WirkSam any more until you activate the account again. They only get a message if you give a reason afterwards.",
         "deactivated": "Deactivated account for {name}.",
         "delete": "Delete User",
         "deleteDialogDescription": "Are you sure you want to permanently delete {name}'s account? This action cannot be undone.",
@@ -112,6 +121,8 @@
         "grantedAdmin": "Granted admin role to {name}.",
         "inactive": "Inactive",
         "makeAdmin": "Make Admin",
+        "makeAdminConfirm": "Give {name} the admin role?",
+        "makeAdminHint": "{name} can then see, change and delete every event and account on the platform, private ones included. You can remove the role again later.",
         "ownedEvents": "Events: {count}",
         "ownedTasks": "Tasks: {count}",
         "pending": "Pending",

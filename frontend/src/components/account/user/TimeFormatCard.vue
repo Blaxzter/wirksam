@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 
 import { Clock } from '@lucide/vue'
-import { toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -48,7 +48,7 @@ async function setTimeFormat(value: TimeFormat | undefined) {
 <template>
   <Card>
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <Clock class="h-5 w-5" />
         {{ t('user.settings.timeFormat.title') }}
       </CardTitle>
@@ -57,9 +57,11 @@ async function setTimeFormat(value: TimeFormat | undefined) {
       </CardDescription>
     </CardHeader>
     <CardContent>
-      <div class="flex items-start justify-between gap-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div class="space-y-1">
-          <p class="text-sm font-medium">{{ t('user.settings.timeFormat.label') }}</p>
+          <p id="time-format-label" class="text-sm font-medium">
+            {{ t('user.settings.timeFormat.label') }}
+          </p>
           <p class="text-sm text-muted-foreground">
             {{ t('user.settings.timeFormat.preview', { time: formatTime(sampleTime) }) }}
           </p>
@@ -67,6 +69,8 @@ async function setTimeFormat(value: TimeFormat | undefined) {
         <ToggleGroup
           type="single"
           variant="outline"
+          class="w-full sm:w-fit"
+          aria-labelledby="time-format-label"
           :model-value="timeFormat"
           @update:model-value="(v) => setTimeFormat(v as TimeFormat | undefined)"
         >
@@ -74,6 +78,7 @@ async function setTimeFormat(value: TimeFormat | undefined) {
             v-for="opt in options"
             :key="opt.value"
             :value="opt.value"
+            class="flex-auto px-2 sm:px-3"
             :data-testid="`time-format-${opt.value}`"
           >
             {{ t(opt.labelKey) }}

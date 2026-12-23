@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
-import { Check, ChevronRight, Lock } from '@lucide/vue'
+import { Check, ChevronRight, Lock, MapPinOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
@@ -17,6 +17,7 @@ import ShiftDetailDialog from '@/components/tasks/ShiftDetailDialog.vue'
 
 import type { LocationRead, LocationShiftRead, VenueLocationStat } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { focusIsLost } from '@/lib/focus'
 import { shiftHasEnded, shiftHasStarted } from '@/lib/shift-time'
 import { STAFFING_CLASSES, staffingLabelKey, staffingStatus } from '@/lib/venue-map'
 
@@ -41,8 +42,10 @@ const props = withDefaults(
     active?: boolean
     /** Show the place's name as a heading (the sheet has its own title). */
     showHeading?: boolean
+    /** It has a pin on some plan; without one the details say so. */
+    pinned?: boolean
   }>(),
-  { stat: null, active: true, showHeading: true },
+  { stat: null, active: true, showHeading: true, pinned: true },
 )
 
 const emit = defineEmits<{
@@ -67,9 +70,25 @@ const dayLabel = computed(() =>
 
 const status = computed(() => staffingStatus(props.stat))
 const statusClasses = computed(() => STAFFING_CLASSES[status.value])
-const openSlots = computed(() =>
-  props.stat ? Math.max(0, props.stat.capacity - props.stat.booked) : 0,
-)
+/**
+ * What is said about free places. Only those in shifts that can still be
+ * booked count, so it waits for the shifts; should they not load, the day's
+ * totals have to do.
+ */
+const slotsText = computed(() => {
+  const stat = props.stat
+  if (!stat || (loading.value && shifts.value.length === 0)) return ''
+  const left = Math.max(0, stat.capacity - stat.booked)
+  if (left === 0) return t('venueMap.panel.allTaken')
+  const open = loadError.value
+    ? left
+    : shifts.value
+        .filter((shift) => !isOver(shift) && !startedForVouchers(shift))
+        .reduce((sum, s) => sum + Math.max(0, s.max_bookings - (s.current_bookings ?? 0)), 0)
+  return open > 0
+    ? t('venueMap.panel.openSlots', { count: open }, open)
+    : t('venueMap.panel.noneLeft')
+})
 const fillPercent = computed(() => {
   const stat = props.stat
   if (!stat || stat.capacity <= 0) return 0
@@ -139,6 +158,16 @@ const canBook = (shift: LocationShiftRead) =>
   !isOver(shift) &&
   !startedForVouchers(shift)
 
+/**
+ * A shift's own title, or nothing for the one the generator gives it, "Bar
+ * 14:00-16:00": the row already says both.
+ */
+function ownTitle(shift: LocationShiftRead): string {
+  const title = shift.title?.trim() ?? ''
+  if (!title.startsWith(shift.task_name)) return title
+  return /^[\s\d:–-]*$/.test(title.slice(shift.task_name.length)) ? '' : title
+}
+
 /** The shift the dialog shows, for the booking rules it applies too. */
 const detailShift = computed(() => shifts.value.find((s) => s.id === detailShiftId.value) ?? null)
 
@@ -146,6 +175,8 @@ function shiftChipClass(shift: LocationShiftRead) {
   const s = staffingStatus({ booked: shift.current_bookings ?? 0, capacity: shift.max_bookings })
   return STAFFING_CLASSES[s].chip
 }
+
+const list = useTemplateRef<HTMLElement>('list')
 
 async function book(shift: LocationShiftRead) {
   if (bookingId.value) return
@@ -160,6 +191,10 @@ async function book(shift: LocationShiftRead) {
   } finally {
     bookingId.value = null
   }
+  // "Book" was off meanwhile and is gone if it worked: the row itself stays.
+  await nextTick()
+  if (!focusIsLost()) return
+  list.value?.querySelector<HTMLElement>(`[data-testid="sheet-shift-${shift.id}"] button`)?.focus()
 }
 
 function openShift(shift: LocationShiftRead) {
@@ -192,6 +227,14 @@ function onBookingUpdated() {
       >
         {{ location.name }}
       </h2>
+      <p
+        v-if="!pinned"
+        class="text-foreground/75 flex items-center gap-1.5 text-[13px]"
+        data-testid="location-not-on-map"
+      >
+        <MapPinOff class="size-3.5 shrink-0" aria-hidden="true" />
+        {{ t('venueMap.panel.notOnMap') }}
+      </p>
     </div>
 
     <LocationDescription :location="location" />
@@ -224,12 +267,8 @@ function onBookingUpdated() {
           :style="{ width: `${fillPercent}%` }"
         />
       </div>
-      <p class="text-foreground/75 text-[13px]">
-        {{
-          openSlots > 0
-            ? t('venueMap.panel.openSlots', { count: openSlots }, openSlots)
-            : t('venueMap.panel.allTaken')
-        }}
+      <p class="text-foreground/75 min-h-5 text-[13px]" data-testid="location-open-slots">
+        {{ slotsText }}
       </p>
     </div>
 
@@ -253,7 +292,7 @@ function onBookingUpdated() {
         {{ t('venueMap.sheet.noShifts') }}
       </p>
 
-      <ul v-else class="space-y-1.5" data-testid="location-sheet-shifts">
+      <ul v-else ref="list" class="space-y-1.5" data-testid="location-sheet-shifts">
         <li
           v-for="shift in shifts"
           :key="shift.id"
@@ -276,9 +315,7 @@ function onBookingUpdated() {
               </span>
               <span class="text-foreground/75 block truncate text-[13px]">
                 {{ shift.task_name
-                }}<template v-if="shift.title && shift.title !== shift.task_name">
-                  · {{ shift.title }}</template
-                >
+                }}<template v-if="ownTitle(shift)"> · {{ ownTitle(shift) }}</template>
               </span>
             </span>
             <span

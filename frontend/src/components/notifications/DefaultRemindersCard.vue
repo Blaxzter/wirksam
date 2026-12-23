@@ -9,7 +9,7 @@ import type { ReminderOffsetEntry } from '@/stores/bookingReminder'
 import { ALLOWED_OFFSETS, useBookingReminderStore } from '@/stores/bookingReminder'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,11 +89,9 @@ function toggleChannel(offset: number, channel: string) {
 <template>
   <Card>
     <CardHeader>
-      <div class="flex items-center gap-2">
-        <Bell :size="20" class="text-amber-600 dark:text-amber-400" />
-        <CardTitle>{{ t('notifications.reminders.title') }}</CardTitle>
-      </div>
-      <CardDescription>
+      <!-- No title: the section heading right above the card says it. -->
+      <CardDescription class="flex items-start gap-2">
+        <Bell :size="20" class="shrink-0 text-amber-600 dark:text-amber-400" />
         {{ t('notifications.reminders.description') }}
       </CardDescription>
     </CardHeader>

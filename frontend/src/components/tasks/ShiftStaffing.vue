@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { CircleCheck, Clock, Send, UserCheck, UserPlus, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
@@ -18,6 +18,7 @@ import type { ShiftCandidate, ShiftRequestRead } from '@/client/types.gen'
 import { normalizeApiError, toastApiError } from '@/lib/api-errors'
 import { initials } from '@/lib/format'
 import { candidateReason, freeCandidates } from '@/lib/staffing'
+import { focusHeading } from '@/lib/utils'
 
 /**
  * "Who's free?" in the shift dialog, for the task's organisers.
@@ -120,7 +121,8 @@ const unavailable = computed<Record<string, string>>(() => {
   return out
 })
 
-function coverageLine(c: ShiftCandidate): string {
+/** Whether they have time, and what they have done so far: the reason to pick one over another. */
+function coverageParts(c: ShiftCandidate): string[] {
   const parts = [t(`staffing.candidates.coverage.${c.coverage}`)]
   if (c.booked_minutes > 0) {
     const hours = Math.round((c.booked_minutes / 60) * 10) / 10
@@ -130,7 +132,7 @@ function coverageLine(c: ShiftCandidate): string {
       }),
     )
   }
-  return parts.join(' · ')
+  return parts
 }
 
 const avatarOf = (c: ShiftCandidate) =>
@@ -179,7 +181,25 @@ async function withdraw(r: ShiftRequestRead) {
   }
 }
 
-defineExpose({ reload: load })
+// On a phone the search replaces the button that opened it only while its sheet
+// is up. Back on close, so focus has somewhere to return to.
+watch(sheetOpen, async (isOpen) => {
+  if (isOpen || !props.compact || !pickerOpen.value) return
+  pickerOpen.value = false
+  await nextTick()
+  askButton.value?.$el?.focus()
+})
+
+const title = useTemplateRef<HTMLElement>('title')
+const askButton = useTemplateRef<{ $el?: HTMLElement }>('askButton')
+
+/** Bring "Who has time?" into view, from the roster's row of free places. */
+function show() {
+  title.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  focusHeading(title.value)
+}
+
+defineExpose({ reload: load, show })
 </script>
 
 <template>
@@ -190,7 +210,7 @@ defineExpose({ reload: load })
   >
     <template v-if="openPlaces > 0">
       <div class="flex flex-col gap-0.5">
-        <h3 id="shift-staffing-title" class="text-[17px] font-bold">
+        <h3 id="shift-staffing-title" ref="title" class="text-[17px] font-bold">
           {{ t('staffing.candidates.title') }}
         </h3>
         <p class="text-[13px] text-muted-foreground">{{ t('staffing.candidates.subtitle') }}</p>
@@ -239,7 +259,13 @@ defineExpose({ reload: load })
                 </span>
               </span>
             </p>
-            <p class="truncate text-[13px] text-muted-foreground">{{ coverageLine(c) }}</p>
+            <!-- Too long for a phone's row: a line each there, so the hours stay readable -->
+            <p class="text-[13px] text-muted-foreground">
+              <template v-if="compact">
+                <span v-for="part in coverageParts(c)" :key="part" class="block">{{ part }}</span>
+              </template>
+              <template v-else>{{ coverageParts(c).join(' · ') }}</template>
+            </p>
           </div>
           <span
             v-if="c.has_pending_request"
@@ -281,6 +307,7 @@ defineExpose({ reload: load })
 
       <Button
         v-if="!pickerOpen"
+        ref="askButton"
         variant="ghost"
         size="sm"
         class="self-start"

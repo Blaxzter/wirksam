@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The display options of a printed sheet, in the floating toolbar: columns,
+ * The display options of a printed sheet, in the toolbar: columns,
  * the repeated header, the map, names, lines for paper and which days.
  */
 import { computed } from 'vue'
@@ -47,29 +47,29 @@ function toggleDate(date: string, checked: boolean | 'indeterminate') {
 </script>
 
 <template>
-  <label class="flex items-center gap-2 cursor-pointer">
+  <label class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
     <Checkbox v-model="showTitle" />
     <span class="text-sm">{{ t('print.toolbar.showTitle') }}</span>
   </label>
-  <label class="flex items-center gap-2 cursor-pointer">
+  <label class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
     <Checkbox v-model="showLocation" />
     <span class="text-sm">{{ t('print.toolbar.showLocation') }}</span>
   </label>
-  <label class="flex items-center gap-2 cursor-pointer">
+  <label class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
     <Checkbox v-model="repeatHeader" />
     <span class="text-sm">{{ t('print.toolbar.repeatHeader') }}</span>
   </label>
-  <label v-if="hasMap" class="flex items-center gap-2 cursor-pointer">
+  <label v-if="hasMap" class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
     <Checkbox v-model="showMap" data-testid="print-toggle-map" />
     <span class="text-sm">{{ t('print.toolbar.showMap') }}</span>
   </label>
 
-  <div class="border-t pt-2 mt-1 space-y-2">
-    <label v-if="listed" class="flex items-center gap-2 cursor-pointer">
+  <div class="mt-1 border-t pt-1">
+    <label v-if="listed" class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
       <Checkbox v-model="paperLines" data-testid="print-toggle-paper-lines" />
       <span class="text-sm">{{ t('print.toolbar.paperLines') }}</span>
     </label>
-    <label class="flex items-center gap-2 cursor-pointer">
+    <label class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
       <Checkbox
         :model-value="includeNames"
         data-testid="print-toggle-names"
@@ -84,23 +84,27 @@ function toggleDate(date: string, checked: boolean | 'indeterminate') {
     </p>
   </div>
 
-  <div v-if="dates.length > 1" class="border-t pt-2 mt-1 space-y-1">
+  <div v-if="dates.length > 1" class="mt-1 border-t pt-2">
     <span class="text-xs font-medium text-muted-foreground">
       {{ t('print.toolbar.filterDates') }}
     </span>
-    <label class="flex items-center gap-2 cursor-pointer">
+    <label class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7">
       <Checkbox
         :model-value="allSelected ? true : selectedDates.size === 0 ? false : 'indeterminate'"
         @update:model-value="toggleAll"
       />
-      <span class="text-xs">{{ t('print.optionsDialog.selectAll') }}</span>
+      <span class="text-sm">{{ t('print.optionsDialog.selectAll') }}</span>
     </label>
-    <label v-for="date in dates" :key="date" class="flex items-center gap-2 cursor-pointer">
+    <label
+      v-for="date in dates"
+      :key="date"
+      class="flex min-h-9 cursor-pointer items-center gap-2 lg:min-h-7"
+    >
       <Checkbox
         :model-value="selectedDates.has(date)"
         @update:model-value="(value: boolean | 'indeterminate') => toggleDate(date, value)"
       />
-      <span class="text-xs">
+      <span class="text-sm">
         {{ formatDateLabel(date, { weekday: 'short', month: 'short', day: 'numeric' }) }}
       </span>
     </label>

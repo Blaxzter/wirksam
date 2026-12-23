@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { RouterLinkStub, mount } from '@vue/test-utils'
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import i18n from '@/locales/i18n'
 import PrivacyView from '@/views/preauth/PrivacyView.vue'
@@ -13,10 +13,8 @@ import PrivacyView from '@/views/preauth/PrivacyView.vue'
  * config, the hosted 30 unless the deployed `config.js` says otherwise.
  */
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-
 const retention = () =>
-  mount(PrivacyView, { global: { plugins: [i18n] } })
+  mount(PrivacyView, { global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } } })
     .find('[data-testid="privacy-guests-retention"]')
     .text()
 

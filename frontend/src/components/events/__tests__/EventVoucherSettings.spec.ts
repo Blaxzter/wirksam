@@ -95,7 +95,7 @@ describe('EventVoucherSettings', () => {
 
     expect(switchEl(w).attributes('aria-checked')).toBe('false')
     expect(w.find('[data-testid="voucher-managers-edit-shifts-hint"]').text()).toMatch(/^Off:/)
-    expect(saveButton(w).element.disabled).toBe(true)
+    expect(saveButton(w).attributes('aria-disabled')).toBe('true')
   })
 
   it('shows what the event has saved', () => {
@@ -109,7 +109,10 @@ describe('EventVoucherSettings', () => {
   })
 
   it('saves just the two rules, says so and refreshes the selected event', async () => {
-    const updated = event({ voucher_manual_redeem: 'in_charge', managers_edit_voucher_shifts: true })
+    const updated = event({
+      voucher_manual_redeem: 'in_charge',
+      managers_edit_voucher_shifts: true,
+    })
     api.patch.mockResolvedValue({ data: updated })
     const w = mountCard()
 
@@ -117,7 +120,7 @@ describe('EventVoucherSettings', () => {
     await switchEl(w).trigger('click')
     expect(w.find('[data-testid="voucher-manual-on-shift-warning"]').exists()).toBe(false)
     expect(w.find('[data-testid="voucher-managers-edit-shifts-hint"]').text()).toMatch(/^On:/)
-    expect(saveButton(w).element.disabled).toBe(false)
+    expect(saveButton(w).attributes('aria-disabled')).toBeUndefined()
 
     await saveButton(w).trigger('click')
     await flush()
@@ -134,9 +137,9 @@ describe('EventVoucherSettings', () => {
   it('goes idle again once a change is taken back', async () => {
     const w = mountCard()
     await switchEl(w).trigger('click')
-    expect(saveButton(w).element.disabled).toBe(false)
+    expect(saveButton(w).attributes('aria-disabled')).toBeUndefined()
     await switchEl(w).trigger('click')
-    expect(saveButton(w).element.disabled).toBe(true)
+    expect(saveButton(w).attributes('aria-disabled')).toBe('true')
   })
 
   it('hands a refusal to the error toast and keeps the choice', async () => {

@@ -31,7 +31,7 @@
         "rebook_required": "This booking was cancelled. Book the shift again to take it back.",
         "shift_over": "This shift is already over, so it can't be booked or cancelled any more.",
         "shift_started": "This shift has already started. Shifts that earn vouchers can only be booked before they start; ask the people in charge if you're helping anyway.",
-        "slot_full": "This duty shift is fully booked",
+        "slot_full": "This shift is fully booked",
         "team_required": "Only members of the team for this task can book its shifts. Ask to join the team on the Teams page.",
         "time_conflict": "This shift overlaps one of your booked shifts",
         "time_conflict_with": "This shift overlaps your shift “{name}” ({when})"

@@ -1,4 +1,5 @@
 import type { AxiosError } from 'axios'
+import { getActivePinia } from 'pinia'
 import { toast } from 'vue-sonner'
 
 import type { ProblemDetails, ValidationErrorItem } from '@/client/types.gen'
@@ -32,18 +33,6 @@ const isAxiosError = (error: unknown): error is AxiosError =>
 const isProblemDetails = (data: unknown): data is ProblemDetailsWithCode => {
   if (!isRecord(data)) return false
   return 'title' in data || 'status' in data || 'type' in data
-}
-
-const formatValidationErrors = (errors: ValidationErrorItem[]): string => {
-  return errors
-    .map((item) => {
-      const loc = item.loc
-        .map((part) => String(part))
-        .filter((part, index) => !(index === 0 && ['body', 'query', 'path'].includes(part)))
-        .join('.')
-      return loc ? `${loc}: ${item.msg}` : item.msg
-    })
-    .join(', ')
 }
 
 const statusMessage = (status?: number): string | null => {
@@ -83,7 +72,22 @@ const messageFromCode = (code?: string | null): string | null => {
  */
 const codeFromValidationErrors = (errors?: ValidationErrorItem[]): string | undefined =>
   errors?.find((item) => item.type?.includes('.') && messageFromCode(item.type))?.type
-const clockTime = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 5) : '')
+
+/**
+ * "14:30" or "02:30 PM", as `useFormatters` writes the times on the page around
+ * the message: by language, unless the person chose a clock. Read from the store's
+ * state because the store itself imports this module.
+ */
+const clockTime = (value: unknown): string => {
+  const [h, m] = typeof value === 'string' ? value.split(':').map(Number) : []
+  if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return ''
+  const clock = getActivePinia()?.state.value.auth?.profile?.time_format
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(i18n.global.locale.value, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: clock === 'h12' ? true : clock === 'h24' ? false : undefined,
+  })
+}
 
 /**
  * `booking.time_conflict` carries the shift it clashes with, so the message can
@@ -131,9 +135,13 @@ const messageFromProblemDetails = (problem: ProblemDetailsWithCode): string => {
   const validationCodeMessage = messageFromCode(codeFromValidationErrors(problem.errors))
   if (validationCodeMessage) return validationCodeMessage
   if (Array.isArray(problem.errors) && problem.errors.length > 0) {
-    return t('common.errors.api.validation', {
-      message: formatValidationErrors(problem.errors),
-    })
+    // Only the address was wrong (a mistyped link): nobody has entered anything.
+    if (problem.errors.every((item) => item.loc?.[0] === 'path')) {
+      return t('common.errors.api.notFoundResource')
+    }
+    // Field names and the server's own English say nothing to the person at the
+    // form; whoever needs them finds them in `NormalizedApiError.errors`.
+    return t('common.errors.api.validation')
   }
   const code = problem.code ?? codeFromType(problem.type)
   if (code === 'booking.time_conflict') {
@@ -155,16 +163,8 @@ const messageFromProblemDetails = (problem: ProblemDetailsWithCode): string => {
 
 const messageFromLegacyDetail = (detail: unknown): string | null => {
   if (Array.isArray(detail)) {
-    const messages = detail
-      .map((item) => {
-        if (!isRecord(item)) return null
-        const loc = Array.isArray(item.loc) ? item.loc.join('.') : undefined
-        const msg = typeof item.msg === 'string' ? item.msg : undefined
-        return loc && msg ? `${loc}: ${msg}` : msg
-      })
-      .filter(Boolean)
-      .join(', ')
-    return messages ? t('common.errors.api.validation', { message: messages }) : null
+    const listsErrors = detail.some((item) => isRecord(item) && typeof item.msg === 'string')
+    return listsErrors ? t('common.errors.api.validation') : null
   }
   if (typeof detail === 'string') return detail
   return null

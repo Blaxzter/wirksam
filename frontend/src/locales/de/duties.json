@@ -4,10 +4,11 @@
         "adminTitle": "Verfügbarkeiten der Mitglieder",
         "clearAll": "Zurücksetzen",
         "collapseToEventHours": "Auf Veranstaltungszeit reduzieren",
+        "dailyDaysHint": "Tipp einen Tag an, um ihn auszulassen.",
         "dailyHint": "Gleiche Stunden täglich",
-        "dailyTotalHours": "{count} Stunden gesamt",
-        "days": "Tage",
-        "daysSummary": "{count} Tage",
+        "dailyTotalHours": "{count} Stunde gesamt | {count} Stunden gesamt",
+        "days": "Tag | Tage",
+        "daysSummary": "{count} Tag | {count} Tage",
         "fields": {
             "afterTime": "ab {time}",
             "beforeTime": "vor {time}",
@@ -22,12 +23,14 @@
             "timeRangeHint": "Tägliches Zeitfenster festlegen. Ein leeres Feld bleibt offen: Ist nur 'Von' ausgefüllt, gilt die Verfügbarkeit ab dieser Uhrzeit.",
             "type": "Verfügbarkeitstyp"
         },
-        "fullyAvailableDays": "Voll verfügbar an allen {count} Tagen",
+        "fullyAvailableDays": "Voll verfügbar am ganzen Tag | Voll verfügbar an allen {count} Tagen",
         "fullyAvailableHint": "Die Organisator:innen sehen, dass du an all diesen Tagen Zeit hast, und können dich für Schichten anfragen.",
         "fullyAvailableShort": "Alle Programmtage",
+        "gridKeys": "Mit den Pfeiltasten wechselst du die Stunde, mit der Leertaste markierst du sie.",
+        "gridLabel": "Stunden, in denen du Zeit hast",
         "heatLegendFull": "voll",
         "heatLegendLow": "wenig",
-        "hours": "Stunden",
+        "hours": "Stunde | Stunden",
         "hoursSummary": "{count} Std.",
         "meTab": "Ich",
         "modeFull": "Voll verfügbar",
@@ -52,14 +55,17 @@
         "openForAssignment": "Organisator:innen dürfen mich direkt für Schichten einteilen",
         "openForAssignmentOff": "Sonst fragen sie dich zuerst, und du entscheidest.",
         "openForAssignmentOn": "Sie können dich in eine Schicht eintragen, die zu deinen Zeiten passt, und du bekommst dann Bescheid.",
-        "paintHint": "Zum Markieren klicken und ziehen. Auf den Tageskopf tippen, um den ganzen Tag zu wählen.",
+        "paintHint": "Zum Markieren klicken und ziehen. Auf den Tageskopf klicken, um den ganzen Tag zu wählen.",
+        "paintHintTouch": "Tipp eine Stunde an, um sie zu markieren, oder halte sie gedrückt und zieh über mehrere. Ein Tipp auf den Tageskopf wählt den ganzen Tag.",
         "people": "Personen",
         "presetWeekday": "Vorlage: 9–17",
         "presetWeekend": "Wochenenden",
         "register": "Verfügbarkeit registrieren",
         "remove": "Verfügbarkeit entfernen",
         "removeConfirm": "Möchtest du deine Verfügbarkeit wirklich entfernen?",
+        "removed": "Deine Verfügbarkeit ist entfernt.",
         "saveChanges": "Speichern",
+        "saved": "Deine Verfügbarkeit ist gespeichert.",
         "showOutsideEventHours": "Stunden außerhalb des Veranstaltungsfensters anzeigen",
         "subtitle": "Verfügbarkeit für dieses Programm eintragen",
         "summary": "Zusammenfassung",
@@ -76,27 +82,30 @@
             "time_range": "Täglicher Zeitraum"
         },
         "unsavedHint": "Ungespeicherte Änderungen",
-        "update": "Verfügbarkeit aktualisieren",
+        "wholeDay": "ganzer Tag",
         "youSuffix": "(du)",
         "yourSummary": "Deine Zusammenfassung"
     },
     "bookings": {
+        "addToCalendar": "In meinen Kalender übernehmen",
         "arrange": "Anordnen",
-        "bookConfirm": "Möchtest du diese Schicht buchen?",
+        "bookLater": "Nicht jetzt",
         "bookSuccess": "Schicht gebucht.",
+        "bookTitle": "Für „{task}“ eintragen?",
         "cancel": "Buchung stornieren",
-        "cancelConfirm": "Möchtest du diese Buchung wirklich stornieren?",
+        "cancelKeep": "Buchung behalten",
         "cancelSuccess": "Buchung storniert.",
+        "cancelTitle": "Buchung für „{task}“ stornieren?",
         "cancellationReason": "Grund der Stornierung",
+        "clearFilters": "Suche und Datum zurücksetzen",
         "detail": {
             "loadFailed": "Buchungsdetails konnten nicht geladen werden.",
-            "pastTask": "Diese Aufgabe hat bereits stattgefunden.",
             "title": "Buchungsdetails",
             "viewBooking": "Buchung anzeigen"
         },
         "dismiss": "Entfernen",
         "dismissSuccess": "Buchung aus deiner Liste entfernt.",
-        "empty": "Du hast noch keine Buchungen.",
+        "empty": "Du hast keine anstehenden Buchungen.",
         "filters": {
             "all": "Alle",
             "allDates": "Alle Termine",
@@ -118,6 +127,7 @@
             "task": "Aufgabe"
         },
         "noLocation": "Kein Ort",
+        "noMatch": "Zu deiner Suche gibt es keine Buchung.",
         "noTask": "Keine Aufgabe",
         "over": "vorbei",
         "slotDeleted": "Diese Schicht wurde von einem Administrator entfernt.",
@@ -130,7 +140,7 @@
         "unknownShift": "Unbekannte Schicht"
     },
     "deleteDialog": {
-        "activeBookings": "Dadurch werden {count} aktive Buchung(en) storniert. Die Betroffenen sehen die Stornierung in ihren Buchungen.",
+        "activeBookings": "Dadurch wird {count} Buchung storniert. Die betroffene Person sieht die Stornierung in ihren Buchungen. | Dadurch werden {count} Buchungen storniert. Die Betroffenen sehen die Stornierung in ihren Buchungen.",
         "activeBookingsWarning": "Aktive Buchungen werden dabei storniert. Die Betroffenen sehen die Stornierung in ihren Buchungen.",
         "reasonHint": "Diesen Grund sehen alle, deren Buchungen storniert werden.",
         "reasonLabel": "Stornierungsgrund (optional)",
@@ -208,6 +218,7 @@
         "clone": {
             "action": "Veranstaltung kopieren",
             "adjust": {
+                "allStatusLabel": "Alle Aufgaben starten als",
                 "copyKeepsOldLabels": "Kopierte Schichten behalten Namen und Ort von damals. Nur die Aufgabe selbst bekommt die neuen.",
                 "errors": {
                     "batchOutside": "Ein Schichtblock dieser Aufgabe reicht bis {date} und liegt damit außerhalb der neuen Veranstaltung. Verschiebe die Aufgabe oder erweitere den Zeitraum.",
@@ -320,9 +331,10 @@
                 "tasks": "Aufgaben",
                 "when": "Wann"
             },
+            "stepsLabel": "Schritte zum Kopieren der Veranstaltung",
             "submit": "Kopie anlegen",
             "subtitle": "Alles aus einer früheren Veranstaltung, an neuen Terminen. Das Original bleibt genau so, wie es ist; Eintragungen bleiben zurück.",
-            "success": "Neue Veranstaltung mit {tasks} Aufgaben und {shifts} Schichten angelegt",
+            "success": "„{name}“ mit {tasks} Aufgaben und {shifts} Schichten angelegt.",
             "successMembers": "Es wurde niemand übernommen. | 1 Person wurde übernommen. | {count} Personen wurden übernommen.",
             "successNotNotified": "Es wurde niemand benachrichtigt, weil niemand mehr übrig war.",
             "successNotified": "Sie wurden benachrichtigt.",
@@ -341,7 +353,6 @@
                     "reminders": "Erinnerungen, die schon verschickt wurden"
                 },
                 "selectAll": "Alle Aufgaben auswählen",
-                "shiftCount": "heute keine Schichten | heute 1 Schicht | heute {count} Schichten",
                 "shiftCountUnknown": "Die Schichten dieser Aufgabe konnten nicht geladen werden",
                 "tooMany": "Wähle höchstens {max} Aufgaben auf einmal. Den Rest kopierst du danach in einem weiteren Durchgang."
             },
@@ -367,13 +378,16 @@
             "timesSummaryOvernight": "{start} bis {end} am nächsten Morgen",
             "title": "Veranstaltung erstellen"
         },
-        "created": "Veranstaltung erstellt",
+        "created": "„{name}“ erstellt.",
         "delete": "Veranstaltung löschen",
-        "deleteConfirm": "Möchtest du diese Veranstaltung wirklich löschen? Alle zugehörigen Verfügbarkeiten gehen verloren.",
+        "deleteConfirm": "Die Veranstaltung ({from} – {to}) verschwindet endgültig, und mit ihr Personen, Teams, Lageplan, geteilte Listen und Marken. Das lässt sich nicht rückgängig machen.",
+        "deleteTitle": "„{name}“ löschen?",
+        "deleted": "„{name}“ wurde gelöscht.",
         "detail": {
             "aboutHint": "Ändern können das nur die Organisator:innen der Veranstaltung.",
             "aboutTitle": "Über diese Veranstaltung",
-            "dateConstraintHint": "Vorhandene Aufgaben schränken den Zeitraum ein. Um alles auf einmal zu verschieben, nutze unten „Termine verschieben“.",
+            "dateConstraintHint": "Vorhandene Aufgaben schränken den Zeitraum ein. Um alles auf einmal zu verschieben, nutze unten „Ganze Veranstaltung verschieben“.",
+            "discard": "Änderungen verwerfen",
             "earliestTask": "Früheste Aufgabe: {date}",
             "editDescription": "Name, Beschreibung und Zeitraum dieser Veranstaltung bearbeiten.",
             "latestTask": "Späteste Aufgabe: {date}",
@@ -386,19 +400,29 @@
             "nav": {
                 "availability": "Verfügbarkeit",
                 "details": "Details",
+                "label": "Bereiche der Veranstaltungseinstellungen",
                 "people": "Personen",
                 "print": "Drucken",
                 "tasks": "Aufgaben"
             },
+            "notFound": {
+                "action": "Veranstaltung auswählen",
+                "hint": "Vielleicht wurde sie gelöscht, oder sie ist privat und du machst nicht mit.",
+                "title": "Diese Veranstaltung wurde nicht gefunden"
+            },
             "printDescription": "Drucke eine Übersicht der Veranstaltung oder alle Aufgaben mit ihren Schichten.",
             "publicNotPublished": "Von außen findet sie erst jemand, wenn du den Status auf „Veröffentlicht“ setzt.",
             "shiftApply": "Alle Termine verschieben",
-            "shiftBackward": "zurück",
-            "shiftDates": "Termine verschieben",
-            "shiftDescription": "Das gesamte Programm auf ein neues Startdatum verschieben. Alle Aufgaben, Schichten und Verfügbarkeiten rücken um gleich viele Tage mit.",
-            "shiftForward": "vorwärts",
+            "shiftConfirm": {
+                "text": "Es gibt noch keine Aufgaben, also zieht nur die Veranstaltung um. Sie beginnt dann {move}. | 1 Aufgabe mit ihren Schichten und Buchungen zieht mit um und findet dann {move} statt. | {count} Aufgaben mit ihren Schichten und Buchungen ziehen mit um und finden dann {move} statt.",
+                "title": "„{name}“ auf {from} – {to} verschieben?"
+            },
+            "shiftDates": "Ganze Veranstaltung verschieben",
+            "shiftDescription": "Wähle ein neues Startdatum. Alle Aufgaben, Schichten und Verfügbarkeiten rücken um gleich viele Tage mit.",
+            "shiftEarlier": "{days} Tag früher | {days} Tage früher",
+            "shiftLater": "{days} Tag später | {days} Tage später",
             "shiftNewStart": "Neues Startdatum",
-            "shiftPreview": "{days} Tage {direction}",
+            "shiftPreview": "Neuer Zeitraum: {from} – {to}, {move}",
             "shiftSuccess": "Alle Termine verschoben.",
             "tasks": "Aufgaben in dieser Veranstaltung",
             "tasksEmpty": "Diese Veranstaltung hat noch keine Aufgaben.",
@@ -409,22 +433,28 @@
         "empty": "Keine Veranstaltungen gefunden.",
         "expired": "Abgelaufen",
         "featured": {
+            "add": "Auf der Startseite zeigen",
             "badge": "Empfohlen",
             "feature": "{name} auf der Startseite zeigen",
             "featured": "Zur Startseite hinzugefügt",
+            "remove": "Von der Startseite nehmen",
             "requiresPublic": "Nur öffentliche Veranstaltungen können auf die Startseite",
             "unfeature": "{name} von der Startseite nehmen",
             "unfeatured": "Von der Startseite entfernt"
         },
         "fields": {
+            "dateRequired": "Bitte wähle ein Datum.",
             "defaultTimes": "Standard-Zeitfenster",
             "defaultTimesHint": "Optional. Das Verfügbarkeitsraster zeigt standardmäßig nur diese Stunden. Aufgaben lassen sich trotzdem auch außerhalb planen. Liegt die Endzeit vor der Startzeit, geht das Fenster bis in den nächsten Morgen: 18:00 bis 02:00 ist ein Abend. Schichten über Mitternacht legst du einzeln mit „Einzelne Schicht hinzufügen“ an.",
             "defaultTimesInvalid": "Start- und Endzeit dürfen nicht gleich sein.",
+            "defaultTimesPartial": "Bitte gib beide Zeiten an oder lass beide leer.",
             "description": "Beschreibung",
             "descriptionFormatting": "Du kannst **fett**, Listen und Links verwenden.",
+            "endBeforeStart": "Die Veranstaltung würde enden, bevor sie beginnt.",
             "endDate": "Enddatum",
             "endTime": "Endzeit",
             "name": "Name",
+            "nameRequired": "Bitte gib der Veranstaltung einen Namen.",
             "startDate": "Startdatum",
             "startTime": "Startzeit",
             "status": "Status",
@@ -441,10 +471,15 @@
             "expiredEmailHint": "Diese Einladung gilt nicht mehr. Lade die Adresse oben noch einmal ein und ziehe diese zurück, um sie aus der Liste zu nehmen.",
             "expiredLinkHint": "Dieser Link gilt nicht mehr. Erstelle oben einen neuen und ziehe diesen zurück, um ihn aus der Liste zu nehmen.",
             "forTasks": "Verantwortlich für: {tasks}",
+            "invalidEmails": "Das sieht nicht nach einer E-Mail-Adresse aus: {emails} | Diese sehen nicht nach E-Mail-Adressen aus: {emails}",
             "linkCopied": "Link kopiert",
+            "linkWorksUntil": "Der neue Link gilt bis {date}.",
             "linksTitle": "Geteilte Links",
             "pendingTitle": "Warten auf Antwort",
             "revoke": "Einladung zurückziehen",
+            "revokeLinkAction": "Link zurückziehen",
+            "revokeLinkText": "Wer den Link noch hat, kann damit nicht mehr beitreten. Wer schon beigetreten ist, bleibt dabei.",
+            "revokeLinkTitle": "Diesen Link zurückziehen?",
             "revoked": "Einladung zurückgezogen",
             "roleLabel": "Beitreten als",
             "send": "Einladung senden",
@@ -454,9 +489,11 @@
             "skippedRateLimited": "Nicht gesendet, heute schon zu viele Einladungen: {emails}",
             "subtitle": "Lade Personen per E-Mail ein oder teile einen Link.",
             "title": "Einladungen",
-            "uses": "noch nicht genutzt | einmal genutzt | {count}-mal genutzt"
+            "uses": "noch nicht genutzt | einmal genutzt | {count}-mal genutzt",
+            "validUntil": "gilt bis {date}"
         },
         "invite": {
+            "aboutApp": "WirkSam ist der gemeinsame Schichtplan für Veranstaltungen: Du siehst, wo noch Hilfe gebraucht wird, und trägst dich selbst dafür ein.",
             "accept": "Annehmen und mitmachen",
             "acceptTasks": "Annehmen",
             "alreadyMember": "Du machst bei dieser Veranstaltung schon mit.",
@@ -467,20 +504,22 @@
             "fromNamed": "{name} hat dich eingeladen mitzumachen.",
             "goHome": "Zur Startseite",
             "invalid": {
-                "already_used": "Diese Einladung wurde schon genutzt.",
+                "already_used": "Diese Einladung wurde schon genutzt. Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
                 "email_mismatch": "Diese Einladung ging an eine andere E-Mail-Adresse.",
                 "expired": "Diese Einladung ist abgelaufen. Frage die Organisation nach einer neuen.",
-                "revoked": "Diese Einladung wurde zurückgezogen."
+                "revoked": "Diese Einladung wurde zurückgezogen. Bitte die Person, die dich eingeladen hat, um einen neuen Link."
             },
             "joined": "Willkommen bei {name}",
             "joinedInCharge": "Willkommen bei {name}. Du bist jetzt verantwortlich für {task}.",
-            "notFoundBody": "Die Einladung wurde vielleicht zurückgezogen oder der Link ist falsch.",
+            "notFoundBody": "Die Einladung wurde vielleicht zurückgezogen oder der Link ist falsch. Bitte die Person, die dich eingeladen hat, um einen neuen Link.",
             "notFoundTitle": "Dieser Link funktioniert nicht",
             "nowInCharge": "Du bist jetzt verantwortlich für {task}.",
             "openEvent": "Veranstaltung öffnen",
             "signIn": "Ich habe schon ein Konto",
+            "signedInAs": "Du bist gerade als {email} angemeldet.",
             "signedOutBody": "Melde dich an oder lege ein Konto an, um die Einladung zu sehen und anzunehmen.",
             "signedOutTitle": "Du wurdest eingeladen",
+            "switchAccount": "Mit anderem Konto anmelden",
             "tasksHint": "Als Verantwortliche:r kannst du die Angaben der Aufgabe ändern und sehen, wer gebucht hat. Meist kannst du auch ihre Schichten ändern. Bei Aufgaben mit Marken entscheiden das die Organisator:innen.",
             "tasksTitle": "Du sollst verantwortlich sein für"
         },
@@ -493,8 +532,12 @@
             "approve": "Aufnehmen",
             "approved": "{name} macht jetzt mit",
             "decline": "Ablehnen",
+            "declineConfirmText": "Die Person erfährt, dass sie nicht mitmachen kann. Sie kann später noch einmal anfragen.",
+            "declineConfirmTitle": "Anfrage von {name} ablehnen?",
             "declined": "Anfrage abgelehnt",
             "empty": "Keine offenen Anfragen.",
+            "showLess": "Weniger anzeigen",
+            "showMore": "Mehr anzeigen",
             "subtitle": "Personen, die gerne mitmachen möchten.",
             "title": "Anfragen zum Mitmachen"
         },
@@ -525,7 +568,8 @@
             "transferTitle": "Veranstaltung übergeben",
             "you": "(du)"
         },
-        "pickDate": "Datum auswählen",
+        "nowShown": "Die App zeigt jetzt diese Veranstaltung.",
+        "pickDate": "Datum wählen",
         "roles": {
             "admin": "Organisator:in",
             "member": "Mitglied",
@@ -569,7 +613,8 @@
         "detail": {
             "addedBy": "eingetragen von {name}",
             "delete": "Eintrag löschen",
-            "deleteConfirm": "Diesen Eintrag löschen? Die Stunden werden von der Summe abgezogen.",
+            "deleteConfirm": "Die Stunden werden von der Summe abgezogen.",
+            "deleteTitle": "Diesen Eintrag löschen?",
             "deleted": "Eintrag gelöscht",
             "description": "Insgesamt {total} — {shifts} aus Schichten, {manual} von Hand eingetragen.",
             "edit": "Eintrag bearbeiten",
@@ -604,12 +649,13 @@
             "editTitle": "Eintrag bearbeiten",
             "hours": "Stunden",
             "hoursHint": "Dezimalstunden, z. B. 1,5 für anderthalb Stunden. Höchstens 24.",
-            "invalid": "Bitte Helfer:in, Datum, zwischen 0 und 24 Stunden und eine kurze Beschreibung angeben.",
+            "hoursInvalid": "Bitte gib mehr als 0 und höchstens {max} Stunden an.",
             "member": "Helfer:in",
             "memberPlaceholder": "Helfer:in auswählen",
+            "memberRequired": "Bitte wähle eine Person.",
             "note": "Was wurde gemacht",
             "notePlaceholder": "z. B. Stühle am Vortag aufgebaut",
-            "save": "Speichern",
+            "noteRequired": "Bitte sag kurz, was gemacht wurde.",
             "updated": "Eintrag aktualisiert"
         },
         "memberBadge": "Geleistete Stunden",
@@ -631,6 +677,7 @@
         "unit": "{value} Std."
     },
     "selectEvent": {
+        "allSet": "Alles bereit. Du bist jetzt bei {name}.",
         "changeEvent": "Veranstaltung wechseln",
         "discover": {
             "emptyBody": "Gerade sind keine öffentlichen Veranstaltungen offen. Du kannst aber deine eigene starten.",
@@ -645,18 +692,22 @@
             "title": "Du bist noch bei keiner Veranstaltung dabei"
         },
         "expired": {
-            "body": "Die Veranstaltung, mit der du zuletzt gearbeitet hast, ist beendet. Wähle eine andere, um weiterzumachen.",
-            "title": "Deine Veranstaltung ist beendet"
+            "body": "Danke fürs Mithelfen! Wähle eine andere Veranstaltung, um weiterzumachen.",
+            "title": "Deine Veranstaltung ist vorbei",
+            "titleNamed": "{name} ist vorbei"
         },
+        "invitedHint": "Du wurdest eingeladen? Öffne den Link aus der Nachricht, dann erscheint die Veranstaltung unter „Meine Veranstaltungen“.",
         "notifications": {
             "finish": "Einrichtung abschließen",
             "phoneHint": "Damit kann die Organisation dich wegen deiner Schichten erreichen.",
+            "phoneInvalid": "Gib eine Telefonnummer mit mindestens 6 Ziffern ein, zum Beispiel +49 151 23456789.",
             "phoneLabel": "Telefonnummer",
             "phonePlaceholder": "z.B. +49 151 23456789",
             "phoneTitle": "Telefonnummer",
             "subtitle": "Wähle, wie du von uns hören möchtest.",
             "title": "Benachrichtigungseinstellungen"
         },
+        "nowAt": "Du bist jetzt bei {name}.",
         "pick": {
             "back": "Zurück",
             "cancel": "Abbrechen",
@@ -664,12 +715,11 @@
             "createNew": "Neue Veranstaltung erstellen",
             "current": "Aktuell",
             "selectAction": "Diese Veranstaltung auswählen",
-            "stats": "{tasks} Aufgabe und {shifts} Schicht brauchen dich | {tasks} Aufgaben und {shifts} Schichten brauchen dich",
+            "stats": "{count} Schicht braucht noch Leute | {count} Schichten brauchen noch Leute",
             "subtitle": "Wähle die Veranstaltung, mit der du arbeiten möchtest.",
             "title": "Veranstaltung auswählen",
             "upcomingTasks": "Anstehende Aufgaben"
         },
-        "success": "Ausgewählte Veranstaltung aktualisiert.",
         "tabs": {
             "discover": "Entdecken",
             "mine": "Meine Veranstaltungen"
@@ -703,18 +753,14 @@
         }
     },
     "shifts": {
-        "availability": "{current} / {max} gebucht",
-        "available": "Verfügbar",
-        "create": "Dienstschicht erstellen",
         "created": "Schicht hinzugefügt.",
-        "delete": "Dienstschicht löschen",
-        "deleteConfirm": "Möchtest du diese Schicht wirklich löschen?",
+        "delete": "Schicht löschen",
+        "deleteConfirm": "Das lässt sich nicht rückgängig machen.",
+        "deleteNamed": "Schicht am {when} löschen",
+        "deleteTitle": "Schicht am {when} löschen?",
         "deleted": "Schicht gelöscht.",
         "detail": {
             "bookedAt": "Gebucht am",
-            "bookedUsers": "Gebuchte Benutzer",
-            "capacity": "Kapazität",
-            "capacityValue": "{current} / {max} gebucht",
             "category": "Kategorie",
             "clashesWithMine": "Überschneidet sich mit einer deiner Schichten",
             "date": "Datum",
@@ -728,6 +774,7 @@
             "notesSaved": "Anmerkungen gespeichert.",
             "openBookingDetails": "Buchungsdetails öffnen",
             "openDetails": "Details anzeigen",
+            "openDetailsNamed": "Details zur Schicht am {when} anzeigen",
             "over": "Diese Schicht ist vorbei.",
             "placeAndPlan": "Ort und Lageplan",
             "signMeUp": "Mich eintragen",
@@ -739,20 +786,19 @@
             "viewTask": "Aufgabe anzeigen",
             "youInList": "du"
         },
-        "edit": "Dienstschicht bearbeiten",
-        "empty": "Noch keine Dienstschichten für diese Aufgabe.",
+        "empty": "Noch keine Schichten für diese Aufgabe.",
+        "endsNextDay": "Geht über Mitternacht und endet am nächsten Tag.",
         "fields": {
             "category": "Kategorie",
             "date": "Datum",
             "description": "Beschreibung",
             "endTime": "Endzeit",
             "location": "Ort",
-            "maxBookings": "Max. Buchungen",
             "startTime": "Startzeit",
             "title": "Titel"
         },
-        "full": "Ausgebucht",
-        "pickDate": "Datum auswählen",
+        "loadFailed": "Die Schichten konnten nicht geladen werden.",
+        "pickDate": "Datum wählen",
         "roster": {
             "call": "{name} anrufen",
             "colContact": "Kontakt",
@@ -761,6 +807,7 @@
             "count": "{taken} von {max}",
             "countFree": "{taken} von {max}, 1 Platz frei | {taken} von {max}, {n} Plätze frei",
             "email": "{name} eine E-Mail schreiben",
+            "findSomeone": "Jemanden finden",
             "free": "1 Platz frei | {n} Plätze frei",
             "noNumber": "keine Nummer",
             "nobody": "Niemand hat sich eingetragen.",
@@ -768,25 +815,29 @@
             "tableLabel": "Wer dabei ist",
             "title": "Dabei",
             "you": "Du"
-        },
-        "title": "Dienstschicht"
+        }
     },
     "tasks": {
         "addShiftsView": {
+            "alreadyThere": "gibt es schon",
+            "duplicates": "{count} dieser Schichten gibt es in der Aufgabe schon zur gleichen Zeit. Sie käme ein zweites Mal dazu. | {count} dieser Schichten gibt es in der Aufgabe schon zur gleichen Zeit. Sie kämen ein zweites Mal dazu.",
             "sections": {
                 "batch": "Details der Serie",
                 "batchDesc": "Optionaler Ort und Kategorie für diese Schichten"
             },
             "submit": "Schichten hinzufügen",
             "subtitle": "Weitere Schichten zu dieser Aufgabe hinzufügen",
-            "success": "{count} Dienstschichten hinzugefügt!",
+            "success": "{count} Schicht hinzugefügt! | {count} Schichten hinzugefügt!",
             "title": "Schichten hinzufügen"
         },
         "calendar": {
-            "allDay": "Ganztägig",
+            "legendOpen": "Plätze frei",
+            "mine": "Du bist eingetragen",
             "more": "weitere",
             "next": "Nächster Zeitraum",
             "noItems": "Keine Termine für diesen Tag.",
+            "noShifts": "Keine Schichten",
+            "nothingFree": "Nichts frei",
             "openEvent": "Veranstaltung {name} öffnen",
             "openTask": "Aufgabe {name} öffnen",
             "previous": "Vorheriger Zeitraum",
@@ -797,6 +848,7 @@
                 "week": "Woche"
             }
         },
+        "clearSearch": "Suche leeren",
         "create": "Aufgabe erstellen",
         "createView": {
             "addDate": "Datum hinzufügen",
@@ -808,23 +860,29 @@
             "eventOption": {
                 "existing": "Bestehende auswählen",
                 "new": "Neue erstellen",
-                "none": "Keine Veranstaltung"
+                "none": "Keine Veranstaltung",
+                "pick": "Veranstaltung auswählen"
             },
             "groupDateHint": "Termine sind auf den Zeitraum der Veranstaltung beschränkt ({start} – {end})",
             "noDatesSelected": "Noch keine Termine ausgewählt",
             "preview": {
-                "clickToExclude": "Klicke auf eine Schicht, um sie auszulassen.",
+                "clickToExclude": "Tipp eine Schicht an, um sie auszulassen, zum Beispiel für eine Pause. Noch einmal antippen holt sie zurück.",
+                "days": "{count} Tag | {count} Tagen",
+                "leaveOut": "{shift} auslassen",
                 "noShifts": "Mit diesen Einstellungen würden keine Schichten entstehen. Fülle den Zeitplan aus.",
-                "shiftsOnDate": "{count} Schichten",
-                "summary": "{shifts} Schichten über {days} Tage"
+                "summary": "{shifts} an {days}"
             },
             "removeDate": "{date} entfernen",
             "schedule": {
                 "addException": "Ausnahme hinzufügen",
+                "breaksHint": "Pausen legst du in der Vorschau fest: Tipp dort die Schichten an, die ausfallen sollen.",
                 "defaultEndTime": "Standard-Endzeit",
                 "defaultStartTime": "Standard-Startzeit",
                 "endBeforeStart": "Das tägliche Fenster einer Aufgabe muss nach dem Start enden. Schichten über Mitternacht legst du einzeln mit „Einzelne Schicht hinzufügen“ an.",
+                "exception": "Datumsausnahme {n}",
+                "exceptionEndBeforeStart": "Das Ende muss nach dem Start liegen.",
                 "minutes": "{n} Minuten",
+                "noShiftFits": "Eine Schicht dieser Länge passt nicht zwischen Start und Ende.",
                 "outsideEventWindow": "Außerhalb der Standardzeit der Veranstaltung ({range}). Die Aufgabe wird trotzdem erstellt.",
                 "overrides": "Datumsausnahmen",
                 "overridesDesc": "Zeiten für bestimmte Tage anpassen",
@@ -846,7 +904,7 @@
                 "details": "Aufgabendetails",
                 "detailsDesc": "Grundlegende Informationen zur Aufgabe",
                 "event": "Veranstaltung",
-                "eventDesc": "Diese Aufgabe optional einer Veranstaltung zuordnen",
+                "eventDesc": "Zu welcher Veranstaltung gehört die Aufgabe?",
                 "preview": "Vorschau",
                 "previewDesc": "Prüfe die Schichten, die angelegt werden",
                 "schedule": "Zeitplan & Schichten",
@@ -854,7 +912,7 @@
             },
             "submit": "Aufgabe erstellen",
             "subtitle": "Neue Aufgabe anlegen, die Schichten werden automatisch erstellt",
-            "success": "Aufgabe mit {count} Dienstschichten erstellt!",
+            "success": "Aufgabe mit {count} Schicht erstellt! | Aufgabe mit {count} Schichten erstellt!",
             "title": "Aufgabe erstellen",
             "tourExample": {
                 "description": "Autos aufs Feld einweisen und die Einfahrt frei halten. Warnwesten liegen im Häuschen am Tor.",
@@ -864,8 +922,10 @@
         },
         "delete": "Aufgabe löschen",
         "deleteConfirm": "Möchtest du diese Aufgabe wirklich löschen? Alle Schichten und Buchungen gehen verloren.",
+        "deleteNamed": "Aufgabe {name} löschen",
+        "deleteTitle": "Aufgabe „{name}“ löschen?",
+        "deleted": "Aufgabe gelöscht.",
         "detail": {
-            "addShift": "Dienstschicht hinzufügen",
             "addShiftBatch": "Schichtserie erzeugen",
             "addShifts": "Schichten hinzufügen",
             "addSingleShift": "Einzelne Schicht hinzufügen",
@@ -874,17 +934,20 @@
             "audienceAll": "Alle in der Veranstaltung",
             "booked": "Gebucht",
             "deleteBatch": "Schichtserie löschen",
-            "deleteBatchConfirm": "Möchtest du diese Schichtserie wirklich löschen? Alle zugehörigen Schichten und Buchungen werden entfernt.",
+            "deleteBatchConfirm": "{count} Schicht und die Buchungen dafür werden entfernt. Das lässt sich nicht rückgängig machen. | {count} Schichten und die Buchungen dafür werden entfernt. Das lässt sich nicht rückgängig machen.",
             "deleteBatchSuccess": "Schichtserie gelöscht.",
+            "deleteBatchTitle": "„{series}“ löschen?",
             "draftLine": "Helfende sehen diese Aufgabe erst, wenn du sie veröffentlichst.",
             "draftLineManager": "Noch nicht sichtbar für Helfende. Veröffentlichen können die Organisator:innen.",
+            "editSeries": "Serie bearbeiten",
             "hiddenShifts": "{count} Schichten durch Filter ausgeblendet",
             "myBookings": "Meine Buchungen",
             "myBookingsCount": "{count} gebucht",
             "noBookingsYet": "Tipp eine Schicht an, um sie zu buchen.",
-            "noShiftsMatch": "Keine Schichten entsprechen den aktuellen Filtern.",
+            "pastDays": "Vergangene Tage ({count})",
             "print": "Drucken",
             "publishNow": "Jetzt veröffentlichen",
+            "seriesName": "Serie {when}",
             "shifts": "Schichten",
             "shiftsCount": "{count} Schicht | {count} Schichten",
             "tapToSeeWho": "Tipp eine Schicht an, um zu sehen, wer dabei ist.",
@@ -910,7 +973,7 @@
                 "title": "Betroffene Buchungen",
                 "user": "Benutzer"
             },
-            "batchesNote": "Die Schichten dieser Aufgabe sind in {count} Serien aufgeteilt. Tage, Zeiten, Ort und Kategorie änderst du auf der Aufgabenseite, jeweils mit „Bearbeiten“ bei der Serie.",
+            "batchesNote": "Die Schichten dieser Aufgabe sind in {count} Serien aufgeteilt. Tage, Zeiten, Ort und Kategorie änderst du auf der Aufgabenseite, jeweils mit „Serie bearbeiten“.",
             "editBatch": "Schichtserie bearbeiten",
             "editBatchSubtitle": "Zeitplan der Serie ändern und ihre Schichten neu erstellen",
             "placeInListNote": "Dieser Ort und diese Kategorie stehen in der Aufgabenliste und auf dem Ausdruck. Die Schichten jeder Serie behalten ihre eigenen.",
@@ -927,7 +990,17 @@
             "subtitleDetails": "Aufgabendetails ändern",
             "title": "Aufgabe bearbeiten"
         },
-        "empty": "Keine Aufgaben gefunden.",
+        "emptyState": {
+            "clear": "Suche und Filter löschen",
+            "create": "Erste Aufgabe anlegen",
+            "filteredTitle": "Zu deinen Filtern passt keine Aufgabe.",
+            "narrowedText": "Lösche Suche und Filter, um wieder alle Aufgaben zu sehen.",
+            "organiserText": "Eine Aufgabe ist etwas, bei dem Leute helfen, zum Beispiel der Einlass oder die Theke. Sie hat Schichten, für die sie sich eintragen.",
+            "organiserTitle": "Noch keine Aufgaben",
+            "searchTitle": "Nichts gefunden für „{search}“",
+            "volunteerText": "Aufgaben erscheinen hier, sobald es Schichten gibt, für die du dich eintragen kannst.",
+            "volunteerTitle": "Gerade gibt es nichts zum Eintragen"
+        },
         "fields": {
             "category": "Kategorie",
             "description": "Beschreibung",
@@ -938,15 +1011,21 @@
             "status": "Status"
         },
         "filters": {
+            "daysShown": "Gezeigte Tage je Aufgabe",
             "fromDate": "Ab {date}",
             "fromToday": "Ab heute",
+            "remove": "Filter entfernen",
             "reset": "Zurücksetzen",
             "resetToToday": "Auf heute zurücksetzen",
+            "staffing": {
+                "nobody": "Noch niemand eingetragen, nächste {days} Tage",
+                "short": "Es fehlen noch Leute, nächste {days} Tage"
+            },
             "title": "Filter"
         },
         "focusMode": {
-            "firstAvailable": "Zur ersten Verfügbarkeit springen",
-            "today": "Auf heute zentrieren"
+            "firstAvailable": "Mit der nächsten Schicht beginnen",
+            "today": "Mit heute beginnen"
         },
         "hideFullShifts": "Ausgebuchte ausblenden",
         "managers": {
@@ -1017,7 +1096,7 @@
             "you": "Du"
         },
         "myBookingsFilter": "Nur meine Buchungen",
-        "pickDate": "Datum auswählen",
+        "pickDate": "Datum wählen",
         "quickView": {
             "allTaken": "Alle Schichten belegt",
             "jumpTo": "Anzeigen",
@@ -1026,9 +1105,17 @@
             "noMore": "Keine weiteren Aufgaben",
             "noUpcoming": "Keine kommenden Schichten",
             "openShifts": "Keine freie Schicht | 1 freie Schicht | {count} freie Schichten",
+            "over": "Vorbei",
+            "placesTaken": "{count} von {max} Plätzen belegt",
             "previousDays": "Vorherige Tage",
             "showLess": "Weniger anzeigen",
             "showMore": "{count} weitere anzeigen"
+        },
+        "search": "Aufgaben suchen",
+        "statusChanged": {
+            "archived": "Aufgabe archiviert.",
+            "draft": "Die Aufgabe ist wieder ein Entwurf.",
+            "published": "Aufgabe veröffentlicht."
         },
         "statuses": {
             "archived": "Archiviert",
@@ -1040,6 +1127,7 @@
         "views": {
             "box": "Karten",
             "calendar": "Kalender",
+            "label": "Ansicht",
             "list": "Liste"
         }
     }

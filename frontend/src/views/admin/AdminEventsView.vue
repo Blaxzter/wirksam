@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { ChevronDown, ChevronRight, Copy, Plus, Search } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -17,6 +18,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 import Input from '@/components/ui/input/Input.vue'
 
+import AdminEventCardList from '@/components/admin/AdminEventCardList.vue'
 import AdminEventRow from '@/components/admin/AdminEventRow.vue'
 import AdminEventRowSkeleton from '@/components/admin/AdminEventRowSkeleton.vue'
 import ListPagination from '@/components/data-table/ListPagination.vue'
@@ -24,6 +26,8 @@ import StickyPageBar from '@/components/layout/StickyPageBar.vue'
 
 import type { EventListResponse, EventRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { formatDate } from '@/lib/format'
+import { rememberPlace } from '@/lib/keep-focus'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
@@ -35,6 +39,9 @@ const { get, patch, delete: del } = useAuthenticatedClient()
 const { confirmDestructive } = useDialog()
 
 const selectedEventId = computed(() => authStore.selectedEventId)
+
+/** The table needs 53rem beside the menu; below that the events are cards. */
+const wide = useMediaQuery('(min-width: 1280px)')
 
 // === Filters ===
 const searchInput = ref('')
@@ -157,6 +164,14 @@ watch(searchInput, (value) => {
   }, SEARCH_DEBOUNCE_MS)
 })
 
+const searchField = ref<InstanceType<typeof Input> | null>(null)
+/** The button that clears it goes with the empty result, so focus moves to the field. */
+function clearSearch() {
+  searchInput.value = ''
+  searchQuery.value = ''
+  ;(searchField.value?.$el as HTMLElement | undefined)?.focus()
+}
+
 // On filter change, reset paging and reload (expired only when section is open)
 watch([searchQuery, dateFrom, dateTo], () => {
   activePage.value = 1
@@ -181,11 +196,22 @@ watch(expiredPage, () => {
 })
 
 const handleDelete = async (event: EventRead) => {
-  const confirmed = await confirmDestructive(t('duties.events.deleteConfirm'))
+  const keepFocus = rememberPlace(document.activeElement)
+  const confirmed = await confirmDestructive({
+    title: t('duties.events.deleteTitle', { name: event.name }),
+    text: t('duties.events.deleteConfirm', {
+      from: formatDate(event.start_date),
+      to: formatDate(event.end_date),
+    }),
+    confirmText: t('duties.events.delete'),
+  })
   if (!confirmed) return
   try {
     await del({ url: `/events/${event.id}` })
-    toast.success(t('duties.events.delete'))
+    toast.success(t('duties.events.deleted', { name: event.name }))
+    keepFocus()
+    // The app was showing it: without this the menu keeps linking into it.
+    if (event.id === selectedEventId.value) await authStore.loadProfile()
     // Reload whichever section the deleted item belonged to
     if (event.is_expired) {
       if (expiredOpen.value) await loadExpired()
@@ -230,13 +256,16 @@ onMounted(loadActive)
 </script>
 
 <template>
-  <div class="mx-auto max-w-7xl space-y-6">
+  <!-- Room below for the round button, which would cover the last card's menu. -->
+  <div class="mx-auto max-w-7xl space-y-6 max-xl:pb-20">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="space-y-2">
         <h1 data-testid="page-heading" class="text-2xl sm:text-3xl font-bold">
           {{ t('admin.events.title') }}
         </h1>
-        <p class="text-muted-foreground">{{ t('admin.events.subtitle') }}</p>
+        <p class="text-muted-foreground">
+          {{ canFeature ? t('admin.events.subtitle') : t('admin.events.subtitleOwn') }}
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <!-- Visible at every width on purpose: "Create event" has a phone-sized
@@ -249,11 +278,11 @@ onMounted(loadActive)
           variant="outline"
           @click="goToCloneSelected"
         >
-          <Copy class="mr-2 h-4 w-4" />
+          <Copy />
           {{ t('duties.events.clone.action') }}
         </Button>
         <Button data-testid="btn-create-event" class="max-xl:hidden" @click="goToCreate">
-          <Plus class="mr-2 h-4 w-4" />
+          <Plus />
           {{ t('duties.events.create') }}
         </Button>
       </div>
@@ -263,9 +292,11 @@ onMounted(loadActive)
       <div class="relative flex-1">
         <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
+          ref="searchField"
           v-model="searchInput"
           data-testid="input-search"
           :placeholder="t('common.actions.search')"
+          :aria-label="t('common.actions.search')"
           class="pl-10"
         />
       </div>
@@ -284,10 +315,29 @@ onMounted(loadActive)
     <!-- Active / upcoming events -->
     <div
       v-if="!loadingActive && activeItems.length === 0"
-      class="py-12 text-center text-muted-foreground"
+      class="space-y-3 py-12 text-center text-muted-foreground"
     >
-      {{ t('duties.events.empty') }}
+      <template v-if="searchQuery">
+        <p class="break-words">{{ t('admin.events.noMatch', { q: searchQuery }) }}</p>
+        <Button variant="outline" size="sm" data-testid="btn-clear-search" @click="clearSearch">
+          {{ t('admin.events.clearSearch') }}
+        </Button>
+      </template>
+      <p v-else>{{ t('duties.events.empty') }}</p>
     </div>
+    <AdminEventCardList
+      v-else-if="!wide"
+      :events="activeItems"
+      :label="t('admin.events.title')"
+      :loading="loadingActive"
+      :selected-event-id="selectedEventId"
+      :can-feature="canFeature"
+      :featuring-id="featuringId"
+      @edit="handleEdit"
+      @clone="handleClone"
+      @delete="handleDelete"
+      @toggle-featured="handleToggleFeatured"
+    />
     <div v-else class="overflow-x-auto rounded-lg border bg-card">
       <table class="w-full min-w-[53rem] table-fixed text-sm">
         <colgroup>
@@ -309,7 +359,9 @@ onMounted(loadActive)
             <th class="px-4 py-2 text-left font-medium">
               {{ t('duties.events.members.columnHeader') }}
             </th>
-            <th class="px-4 py-2 text-right font-medium"></th>
+            <th class="px-4 py-2 text-right font-medium">
+              <span class="sr-only">{{ t('common.selection.actions') }}</span>
+            </th>
           </tr>
         </thead>
         <tbody class="divide-y">
@@ -352,10 +404,28 @@ onMounted(loadActive)
           v-if="expiredLoaded && expiredItems.length === 0 && !loadingExpired"
           class="py-8 text-center text-muted-foreground text-sm"
         >
-          {{ t('admin.events.noExpired') }}
+          {{
+            searchQuery
+              ? t('admin.events.noMatch', { q: searchQuery })
+              : t('admin.events.noExpired')
+          }}
         </div>
         <template v-else>
-          <div class="mt-2 overflow-x-auto rounded-lg border bg-card">
+          <AdminEventCardList
+            v-if="!wide"
+            class="mt-2"
+            :events="expiredItems"
+            :label="t('admin.events.expiredSection')"
+            :loading="loadingExpired"
+            :selected-event-id="selectedEventId"
+            :can-feature="canFeature"
+            :featuring-id="featuringId"
+            @edit="handleEdit"
+            @clone="handleClone"
+            @delete="handleDelete"
+            @toggle-featured="handleToggleFeatured"
+          />
+          <div v-else class="mt-2 overflow-x-auto rounded-lg border bg-card">
             <table class="w-full min-w-[53rem] table-fixed text-sm">
               <colgroup>
                 <col />
@@ -382,7 +452,9 @@ onMounted(loadActive)
                   <th class="px-4 py-2 text-left font-medium">
                     {{ t('duties.events.members.columnHeader') }}
                   </th>
-                  <th class="px-4 py-2 text-right font-medium"></th>
+                  <th class="px-4 py-2 text-right font-medium">
+                    <span class="sr-only">{{ t('common.selection.actions') }}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y">

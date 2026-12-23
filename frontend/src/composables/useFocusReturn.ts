@@ -20,11 +20,13 @@ export interface FocusReturn {
  * gone, reka's own handling stays, which still finds a `DrawerTrigger`.
  */
 export function useFocusReturn(): FocusReturn {
-  let opener: HTMLElement | null = null
+  // SVG too: the pins on the map are drawn, and they take focus like a button.
+  let opener: HTMLElement | SVGElement | null = null
 
   function remember() {
     const active = document.activeElement
-    opener = active instanceof HTMLElement && active !== document.body ? active : null
+    const focusable = active instanceof HTMLElement || active instanceof SVGElement
+    opener = focusable && active !== document.body ? active : null
   }
 
   function restore(event: Event) {

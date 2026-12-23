@@ -357,6 +357,7 @@ test.describe('Event members – join requests', () => {
       .filter({ hasText: memberUser.email })
       .getByTestId('btn-decline-request')
       .click()
+    await adminPage.getByTestId('btn-dialog-confirm').click()
 
     await expect(adminPage.getByTestId('join-requests-empty')).toBeVisible()
     const members = await api<{ user_id: string }[]>(

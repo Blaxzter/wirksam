@@ -26,6 +26,19 @@ export interface HeadI18n {
   t: (key: string) => string
 }
 
+/** What every title ends in, as the public pages' own ones do. */
+const TITLE_SUFFIX = ' · WirkSam'
+
+/**
+ * The i18n key of a page's own title: `meta.titleKey`, or the last of its
+ * breadcrumbs, which already says where the visitor is. The route's last crumb
+ * rather than the live trail, so an event page reads "Task Details" and not the
+ * task's name; that arrives with the page's data, long after the navigation.
+ */
+function pageTitleKey(route: RouteLocationNormalized): string | undefined {
+  return route.meta.titleKey ?? route.meta.breadcrumbs?.at(-1)?.titleKey
+}
+
 /** What `meta.noindex` puts into `<head>`. */
 export const NOINDEX_CONTENT = 'noindex, nofollow'
 
@@ -62,10 +75,11 @@ function setNoindex(on: boolean) {
  *   browser speaks German still reads `/` in German. Opened from outside the
  *   app they rarely get that far: the prerendered `/` sends them to `/de` before
  *   its first paint (`localeRedirect` in scripts/prerender.mjs).
- * - A public page gets its own title and description from `preauth.seo`, a
- *   route with `meta.titleKey` its own title, and every other page gets back
- *   the ones `index.html` shipped with. The prerendered HTML already carries
- *   them; this is for client-side navigation and for the pages that are not
+ * - A public page gets its own title and description from `preauth.seo`. Every
+ *   other page is titled after `meta.titleKey` or its last breadcrumb, so tabs
+ *   and history entries can be told apart, and gets back the description
+ *   `index.html` shipped with. The prerendered HTML already carries the public
+ *   ones; this is for client-side navigation and for the pages that are not
  *   prerendered. A change of locale in place applies them again.
  * - A route with `meta.noindex` (the guest pages, whose URLs carry a list's
  *   code or lead to someone's sign-ups) asks search engines not to index it or
@@ -82,7 +96,8 @@ export function installPageHead(router: Router, i18n: HeadI18n, fallbackLocale: 
       document.title = i18n.t(`preauth.seo.${page.seoKey}.title`)
       setMeta('description', i18n.t(`preauth.seo.${page.seoKey}.description`))
     } else {
-      document.title = route.meta.titleKey ? i18n.t(route.meta.titleKey) : defaultTitle
+      const titleKey = pageTitleKey(route)
+      document.title = titleKey ? i18n.t(titleKey) + TITLE_SUFFIX : defaultTitle
       setMeta('description', defaultDescription)
     }
     setNoindex(route.meta.noindex === true)

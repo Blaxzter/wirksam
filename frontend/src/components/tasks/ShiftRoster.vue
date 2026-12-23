@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { Mail, Phone, Plus } from '@lucide/vue'
+import { Mail, Phone, Plus, UserRound } from '@lucide/vue'
+import { createReusableTemplate } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import { avatarUrlFor } from '@/composables/useAvatarUrl'
@@ -46,6 +47,13 @@ const props = defineProps<{
   compact?: boolean
   /** The viewer's own user id, to mark their row. */
   myId?: string | null
+  /** The viewer may fill free places: that row is a button (`fill`) then. */
+  canFill?: boolean
+}>()
+
+const emit = defineEmits<{
+  /** "Find someone" on the row of free places. */
+  fill: []
 }>()
 
 const { t, locale } = useI18n()
@@ -64,6 +72,12 @@ const fill = computed(() =>
  * screen behind eleven identical placeholders.
  */
 const freeCount = computed(() => (props.hideFree ? 0 : Math.max(0, props.capacity - taken.value)))
+
+const freeText = computed(() =>
+  t('duties.shifts.roster.free', { n: freeCount.value }, freeCount.value),
+)
+/** The last row of the list and of the table: how many places are still free. */
+const [DefineFreePlaces, FreePlaces] = createReusableTemplate()
 
 const countText = computed(() =>
   // The table has room to say what is left; the phone header says it in the list.
@@ -139,6 +153,42 @@ const entryAvatarUrl = (entry: ShiftBookingEntry): string | null =>
     class="flex flex-col"
     :class="compact ? 'gap-2' : 'gap-2.5'"
   >
+    <!--
+      Free places. The dashed plus is the usual sign for "add someone", so it is
+      there only for whoever can; everyone else sees an empty seat.
+    -->
+    <DefineFreePlaces>
+      <button
+        v-if="canFill"
+        type="button"
+        class="flex w-full items-center gap-3 rounded-2xl text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        data-testid="btn-roster-fill"
+        @click="emit('fill')"
+      >
+        <span
+          class="flex shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-primary/60 text-primary"
+          :class="compact ? 'size-10' : 'size-[38px]'"
+          aria-hidden="true"
+        >
+          <Plus class="size-[18px]" />
+        </span>
+        <span class="min-w-0 flex-1 text-[15px] text-muted-foreground">{{ freeText }}</span>
+        <span class="shrink-0 text-sm font-semibold text-primary">
+          {{ t('duties.shifts.roster.findSomeone') }}
+        </span>
+      </button>
+      <div v-else class="flex items-center gap-3">
+        <span
+          class="flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+          :class="compact ? 'size-10' : 'size-[38px]'"
+          aria-hidden="true"
+        >
+          <UserRound class="size-[18px]" />
+        </span>
+        <p class="text-[15px] text-muted-foreground">{{ freeText }}</p>
+      </div>
+    </DefineFreePlaces>
+
     <div class="flex items-center justify-between gap-2">
       <h3 id="shift-roster-title" class="text-[17px] font-bold">
         {{ t('duties.shifts.roster.title') }}
@@ -239,20 +289,8 @@ const entryAvatarUrl = (entry: ShiftBookingEntry): string | null =>
         </p>
       </li>
 
-      <li
-        v-if="freeCount > 0"
-        class="flex items-center gap-3 px-3.5 py-3"
-        data-testid="shift-roster-free"
-      >
-        <span
-          class="flex size-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground"
-          aria-hidden="true"
-        >
-          <Plus class="size-[18px]" />
-        </span>
-        <p class="text-[15px] text-muted-foreground">
-          {{ t('duties.shifts.roster.free', { n: freeCount }, freeCount) }}
-        </p>
+      <li v-if="freeCount > 0" data-testid="shift-roster-free">
+        <FreePlaces class="px-3.5 py-3" />
       </li>
     </ul>
 
@@ -361,26 +399,10 @@ const entryAvatarUrl = (entry: ShiftBookingEntry): string | null =>
         </span>
       </div>
 
-      <div
-        v-if="freeCount > 0"
-        role="row"
-        class="grid items-center gap-3 px-4 py-3"
-        :class="gridClass"
-        data-testid="shift-roster-free"
-      >
-        <div role="cell" class="flex items-center gap-3">
-          <span
-            class="flex size-[38px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground"
-            aria-hidden="true"
-          >
-            <Plus class="size-4" />
-          </span>
-          <p class="text-[15px] text-muted-foreground">
-            {{ t('duties.shifts.roster.free', { n: freeCount }, freeCount) }}
-          </p>
+      <div v-if="freeCount > 0" role="row" data-testid="shift-roster-free">
+        <div role="cell">
+          <FreePlaces class="px-4 py-3" />
         </div>
-        <span v-if="showContact" role="cell" />
-        <span role="cell" />
       </div>
     </div>
   </section>

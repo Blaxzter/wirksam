@@ -38,13 +38,26 @@ const router = createRouter({
   /**
    * The landing page is one long document with linkable sections, so a hash
    * has to actually scroll somewhere. `scroll-mt-*` on each section handles
-   * the sticky header offset, and `savedPosition` keeps the back button
-   * returning to where the visitor was. A guest page's hash is the guest's
-   * token, not a section.
+   * the sticky header offset; the router measures by itself and ignores it, so
+   * it is passed on as `top`. `savedPosition` keeps the back button returning
+   * to where the visitor was. A guest page's hash is the guest's token, not a
+   * section.
+   *
+   * A change of the query alone (a chosen team, a filter, a table's next page)
+   * is still the same page, so it stays where it is: on a phone, jumping to
+   * the top put what the tap had just opened out of sight. `?tab=` is the
+   * exception, because a tab is a page of its own that starts at its top.
    */
-  scrollBehavior(to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
-    if (to.hash && !isGuestRoute(to.name)) return { el: to.hash, behavior: 'smooth' }
+    if (to.hash && !isGuestRoute(to.name)) {
+      const target = document.getElementById(to.hash.slice(1))
+      const top = target ? parseFloat(getComputedStyle(target).scrollMarginTop) || 0 : 0
+      return { el: to.hash, top, behavior: 'smooth' }
+    }
+    const samePage =
+      to.path === from.path && to.hash === from.hash && to.query.tab === from.query.tab
+    if (samePage) return false
     return { top: 0 }
   },
 })
@@ -88,6 +101,9 @@ const SELECTED_EVENT_EXEMPT_ROUTES = new Set<string>([
   'account-pending',
   'changelog',
   'preauth-changelog',
+  // A wrong address is wrong with or without an event.
+  'not-found',
+  'unknown-address',
   // The auth screens, for the same reason: an account that was created a second
   // ago has no selected event, and bouncing a verification link into the event
   // picker would swallow the token it was carrying.

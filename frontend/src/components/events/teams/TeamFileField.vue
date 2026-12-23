@@ -43,7 +43,7 @@ function onChange(event: Event) {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-wrap items-center gap-2" :data-testid="testid">
+  <div class="flex max-w-full min-w-0 items-center gap-1" :data-testid="testid">
     <input
       ref="input"
       type="file"
@@ -54,13 +54,19 @@ function onChange(event: Event) {
       @change="onChange"
     />
     <template v-if="filename">
-      <span class="bg-muted inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs">
+      <!-- One row that never wraps: the name gives way, so the cross stays
+           beside the file it removes. -->
+      <span
+        class="bg-muted inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs"
+        :title="filename"
+      >
         <FileText class="size-3.5 shrink-0" />
         <span class="truncate">{{ filename }}</span>
       </span>
       <Button
         variant="ghost"
         size="sm"
+        class="shrink-0"
         :disabled="busy"
         :aria-label="t('teams.join.replaceFor', { label })"
         @click="input?.click()"
@@ -70,7 +76,7 @@ function onChange(event: Event) {
       <Button
         variant="ghost"
         size="icon"
-        class="text-muted-foreground hover:text-destructive size-8"
+        class="text-muted-foreground hover:text-destructive size-8 shrink-0"
         :disabled="busy"
         :aria-label="t('teams.join.removeFileFor', { label })"
         @click="emit('remove')"

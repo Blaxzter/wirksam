@@ -15,11 +15,12 @@ import {
   UsersIcon,
   UsersRoundIcon,
 } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import type { ScreenshotFocus, ScreenshotItem } from '@/composables/useScreenshotSource'
 
-import { type DocPage, docPageById, docRouteName } from '@/lib/content-pages'
+import { type DocPage, captureOf, docPageById, docRouteName } from '@/lib/content-pages'
 
 import LandingSection from './LandingSection.vue'
 import ScreenshotFrame from './ScreenshotFrame.vue'
@@ -94,10 +95,17 @@ function page(id: string | undefined): DocPage | undefined {
   return id ? docPageById(id) : undefined
 }
 
+// The phone's own capture on a phone: the computer's is too small to read there.
+const isPhone = useMediaQuery('(max-width: 767px)')
+const captures = computed(() =>
+  rows.map((row) => captureOf(row.screenshot, isPhone.value, row.focus)),
+)
+
 /** The rows double as a gallery, so the viewer can page between them. */
 const gallery = computed<ScreenshotItem[]>(() =>
-  rows.map((row) => ({
-    name: row.screenshot,
+  rows.map((row, index) => ({
+    name: captures.value[index]!.name,
+    phone: captures.value[index]!.phone,
     alt: t(`preauth.landing.features.rows.${row.key}.screenshotAlt`),
     caption: t(`preauth.landing.features.rows.${row.key}.title`),
   })),
@@ -146,10 +154,12 @@ const PILL =
         </div>
 
         <ScreenshotFrame
-          :name="row.screenshot"
-          :focus="row.focus"
+          v-bind="captures[index]!"
           :alt="t(`preauth.landing.features.rows.${row.key}.screenshotAlt`)"
-          :class="index % 2 === 1 ? 'lg:order-1' : ''"
+          :class="[
+            index % 2 === 1 ? 'lg:order-1' : '',
+            captures[index]!.phone ? 'mx-auto max-w-sm' : '',
+          ]"
           @zoom="zoomed = index"
         />
       </div>

@@ -27,7 +27,8 @@ withDefaults(
   },
 )
 
-const palettes: { id: Palette; label: string; description: string }[] = [
+// Computed, so the names follow when the language changes while this is mounted.
+const palettes = computed<{ id: Palette; label: string; description: string }[]>(() => [
   {
     id: 'default',
     label: t('user.settings.appearance.theme.default'),
@@ -38,13 +39,13 @@ const palettes: { id: Palette; label: string; description: string }[] = [
     label: t('user.settings.appearance.theme.classic'),
     description: t('user.settings.appearance.theme.classicDescription'),
   },
-]
+])
 
-const modes = [
+const modes = computed(() => [
   { id: 'light' as const, label: t('user.settings.appearance.mode.light'), icon: Sun },
   { id: 'dark' as const, label: t('user.settings.appearance.mode.dark'), icon: Moon },
   { id: 'auto' as const, label: t('user.settings.appearance.mode.system'), icon: Monitor },
-]
+])
 
 /** Resolve auto → actual mode for previewing the palette tile. */
 const previewMode = computed<'light' | 'dark'>(() => {
@@ -86,6 +87,7 @@ const previewMode = computed<'light' | 'dark'>(() => {
               type="button"
               class="group flex flex-col items-stretch gap-2 rounded-lg p-2 text-left transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               :class="palette === p.id ? 'bg-accent' : ''"
+              :aria-pressed="palette === p.id"
               @click="palette = p.id"
             >
               <ThemePreview
@@ -110,6 +112,7 @@ const previewMode = computed<'light' | 'dark'>(() => {
               v-for="m in modes"
               :key="m.id"
               type="button"
+              :aria-pressed="mode === m.id"
               class="flex items-center justify-center gap-1.5 rounded-sm py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               :class="
                 mode === m.id

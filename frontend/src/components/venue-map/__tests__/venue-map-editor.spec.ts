@@ -49,6 +49,9 @@ vi.mock('@/composables/useAuthenticatedClient', () => ({
   useAuthenticatedClient: () => api,
 }))
 
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+vi.mock('vue-sonner', () => ({ toast }))
+
 const confirmDestructive = vi.fn(async () => true)
 vi.mock('@/composables/useDialog', () => ({
   useDialog: () => ({ confirmDestructive }),
@@ -380,6 +383,40 @@ describe('VenueMapEditor', () => {
     expect(confirmDestructive).toHaveBeenCalled()
     expect(api.delete).toHaveBeenCalledWith({ url: '/venue-markers/m1' })
     expect(wrapper.find('[data-testid="map-marker-loc-foyer"]').exists()).toBe(false)
+  })
+
+  it('moves focus from a removed pin to the button that opens the pins', async () => {
+    api.delete.mockResolvedValue(undefined)
+    const wrapper = await mountEditor()
+    const pin = wrapper.find('[data-testid="map-marker-loc-foyer"]')
+    ;(pin.element as SVGElement).focus()
+    await pin.trigger('keydown', { key: 'Delete' })
+    await flushPromises()
+    // jsdom applies no `lg:hidden`, so this is the phone.
+    expect(document.activeElement).toBe(wrapper.find('[data-testid="editor-sheet-open"]').element)
+  })
+
+  it('puts a removed pin back from its message', async () => {
+    api.delete.mockResolvedValue(undefined)
+    const pin = { ...plans[0]!.markers![0]! }
+    api.post.mockResolvedValue({ data: { ...pin, id: 'm9' } })
+    const wrapper = await mountEditor()
+    await wrapper.find('[data-testid="map-marker-loc-foyer"]').trigger('keydown', { key: 'Delete' })
+    await flushPromises()
+
+    toast.success.mock.calls.at(-1)![1].action.onClick()
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith({
+      url: '/venue-plans/plan-1/markers',
+      body: {
+        kind: pin.kind,
+        location_id: pin.location_id,
+        label: pin.label,
+        x: pin.x,
+        y: pin.y,
+      },
+    })
+    expect(wrapper.find('[data-testid="map-marker-loc-foyer"]').exists()).toBe(true)
   })
 
   it('labels a generic pin', async () => {
@@ -1114,9 +1151,7 @@ describe('VenueMapEditor: decoration', () => {
       await flushPromises()
       const ops = batchCalls().map((c) => c.body.ops)
       expect(ops).toHaveLength(1)
-      expect(ops[0]).toEqual([
-        { op: 'update', id: 'tree-1', patch: { points: expect.any(Array) } },
-      ])
+      expect(ops[0]).toEqual([{ op: 'update', id: 'tree-1', patch: { points: expect.any(Array) } }])
     } finally {
       window.matchMedia = original
     }

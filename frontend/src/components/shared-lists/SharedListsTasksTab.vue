@@ -30,7 +30,7 @@ import SearchField from '@/components/data-table/SearchField.vue'
 import SelectionBar, { type SelectionAction } from '@/components/data-table/SelectionBar.vue'
 import SharedListTasksCardList from '@/components/shared-lists/SharedListTasksCardList.vue'
 import SharedListTasksTable from '@/components/shared-lists/SharedListTasksTable.vue'
-import SortSelect from '@/components/shared-lists/SortSelect.vue'
+import SortMenu from '@/components/shared-lists/SortMenu.vue'
 import { TASKS_PREFIX } from '@/components/shared-lists/pageQuery'
 import { WIDE_TABLE_QUERY } from '@/components/shared-lists/useSharedListActions'
 
@@ -168,21 +168,22 @@ function share(taskIds: string[]) {
           :chips="chips"
           :label="t('sharedLists.tasks.filters.label')"
         />
-        <div class="sm:w-64">
+        <div class="flex items-center gap-2">
           <SearchField
             v-model="q"
+            class="sm:max-w-64"
             :label="t('sharedLists.search.tasks')"
             :placeholder="t('sharedLists.search.tasksPlaceholder')"
           />
+          <SortMenu
+            v-if="!wide"
+            :options="sortOptions"
+            :sort="sort"
+            :dir="dir"
+            @sort="(key, direction) => setSort(key, direction)"
+          />
         </div>
       </div>
-      <SortSelect
-        v-if="!wide"
-        :options="sortOptions"
-        :sort="sort"
-        :dir="dir"
-        @sort="(key, direction) => setSort(key, direction)"
-      />
     </div>
 
     <div v-if="!store.tasks" class="grid gap-2.5" aria-busy="true">

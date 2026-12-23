@@ -197,7 +197,14 @@ const linkTabs: {
   },
 ]
 
-const TASK_ROUTES = new Set(['tasks', 'task-create', 'task-edit', 'task-detail', 'task-add-shifts'])
+const TASK_ROUTES = new Set([
+  'tasks',
+  'task-create',
+  'task-edit',
+  'task-detail',
+  'task-add-shifts',
+  'event-print',
+])
 const BOOKING_ROUTES = new Set(['my-bookings', 'booking-detail'])
 const INBOX_ROUTES = new Set(['notifications'])
 // The redeem page and the list wizard are not entries of their own in the
@@ -209,6 +216,14 @@ const SHARED_LIST_ROUTES = new Set([
   'shared-list-detail',
   'shared-list-edit',
 ])
+// Neither are these: they open from the event list, the picker and the account
+// menu, and belong with the rest of "everything else".
+const OTHER_MORE_ROUTES = new Set([
+  'event-create',
+  'event-clone',
+  'settings',
+  'notification-preferences',
+])
 
 const activeTab = computed<Tab | null>(() => {
   const name = typeof route.name === 'string' ? route.name : ''
@@ -218,6 +233,7 @@ const activeTab = computed<Tab | null>(() => {
   if (INBOX_ROUTES.has(name)) return 'inbox'
   if (VOUCHER_ROUTES.has(name)) return 'more'
   if (SHARED_LIST_ROUTES.has(name)) return 'more'
+  if (OTHER_MORE_ROUTES.has(name)) return 'more'
   if (moreRoutes.value.has(name)) return 'more'
   return null
 })

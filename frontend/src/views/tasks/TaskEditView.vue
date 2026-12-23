@@ -51,6 +51,7 @@ import type {
   TaskRead,
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { isScheduleComplete } from '@/lib/schedule'
 
 const { t } = useI18n()
 const { formatTime, formatDateLabel } = useFormatters()
@@ -189,6 +190,14 @@ const {
   isShiftExcluded,
 } = useShiftPreview(scheduleConfig)
 
+/** "4 shifts across 2 days", each number with its own singular. */
+const previewSummary = computed(() =>
+  t('duties.tasks.createView.preview.summary', {
+    shifts: t('duties.tasks.detail.shiftsCount', { count: totalShifts.value }, totalShifts.value),
+    days: t('duties.tasks.createView.preview.days', { count: totalDays.value }, totalDays.value),
+  }),
+)
+
 const excludedShiftsChanged = computed(() => {
   const orig = originalExcludedShifts.value
   const curr = excludedShifts.value
@@ -222,9 +231,13 @@ const isValid = computed(() => {
     hasName &&
     !!startDate.value &&
     !!endDate.value &&
-    !!defaultStartTime.value &&
-    !!defaultEndTime.value &&
-    shiftDurationMinutes.value >= 1 &&
+    isScheduleComplete({
+      startTime: defaultStartTime.value,
+      endTime: defaultEndTime.value,
+      shiftMinutes: shiftDurationMinutes.value,
+      people: peoplePerShift.value,
+      exceptions: overrides.value,
+    }) &&
     totalShifts.value > 0
   )
 })
@@ -574,7 +587,7 @@ onMounted(loadTask)
       <!-- Task Details (hidden in batch mode) -->
       <Card v-if="!isBatchMode">
         <CardHeader>
-          <CardTitle>{{ t('duties.tasks.createView.sections.details') }}</CardTitle>
+          <CardTitle as="h2">{{ t('duties.tasks.createView.sections.details') }}</CardTitle>
           <CardDescription>{{ t('duties.tasks.createView.sections.detailsDesc') }}</CardDescription>
         </CardHeader>
         <CardContent class="space-y-4">
@@ -619,7 +632,7 @@ onMounted(loadTask)
       <!-- Who can book (hidden in batch mode: a team is set on the task) -->
       <Card v-if="!isBatchMode && canAdminEvent" data-testid="section-who-can-book">
         <CardHeader>
-          <CardTitle>{{ t('teamLocks.picker.title') }}</CardTitle>
+          <CardTitle as="h2">{{ t('teamLocks.picker.title') }}</CardTitle>
           <CardDescription>{{ t('teamLocks.picker.subtitle') }}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -630,7 +643,7 @@ onMounted(loadTask)
       <!-- Batch Details (only in batch mode) -->
       <Card v-if="isBatchMode">
         <CardHeader>
-          <CardTitle>{{ t('duties.tasks.addShiftsView.sections.batch') }}</CardTitle>
+          <CardTitle as="h2">{{ t('duties.tasks.addShiftsView.sections.batch') }}</CardTitle>
           <CardDescription>{{
             t('duties.tasks.addShiftsView.sections.batchDesc')
           }}</CardDescription>
@@ -657,18 +670,23 @@ onMounted(loadTask)
       <!-- Task Dates: they bound the shifts, so they go with the schedule -->
       <Card v-if="editsShifts">
         <CardHeader>
-          <CardTitle>{{ t('duties.tasks.createView.sections.dates') }}</CardTitle>
+          <CardTitle as="h2">{{ t('duties.tasks.createView.sections.dates') }}</CardTitle>
           <CardDescription>{{ t('duties.tasks.createView.sections.datesDesc') }}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-2 gap-4 max-[379px]:grid-cols-1">
             <div class="space-y-2">
-              <Label>{{ t('duties.tasks.fields.startDate') }} *</Label>
-              <DatePicker v-model="startDate" :max-value="endDate" />
+              <Label for="task-start-date">{{ t('duties.tasks.fields.startDate') }} *</Label>
+              <DatePicker id="task-start-date" v-model="startDate" :max-value="endDate" />
             </div>
             <div class="space-y-2">
-              <Label>{{ t('duties.tasks.fields.endDate') }} *</Label>
-              <DatePicker v-model="endDate" :min-value="startDate" :highlight="startDate" />
+              <Label for="task-end-date">{{ t('duties.tasks.fields.endDate') }} *</Label>
+              <DatePicker
+                id="task-end-date"
+                v-model="endDate"
+                :min-value="startDate"
+                :highlight="startDate"
+              />
             </div>
           </div>
         </CardContent>
@@ -680,7 +698,7 @@ onMounted(loadTask)
           <div class="flex items-center gap-3">
             <Clock class="h-5 w-5 text-primary" />
             <div>
-              <CardTitle>{{ t('duties.tasks.createView.sections.schedule') }}</CardTitle>
+              <CardTitle as="h2">{{ t('duties.tasks.createView.sections.schedule') }}</CardTitle>
               <CardDescription>{{
                 t('duties.tasks.createView.sections.scheduleDesc')
               }}</CardDescription>
@@ -707,20 +725,15 @@ onMounted(loadTask)
       <!-- Preview: leaving a shift out here removes it -->
       <Card v-if="editsShifts">
         <CardHeader>
-          <div class="flex items-center justify-between">
-            <div>
-              <CardTitle>{{ t('duties.tasks.createView.sections.preview') }}</CardTitle>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <CardTitle as="h2">{{ t('duties.tasks.createView.sections.preview') }}</CardTitle>
               <CardDescription>{{
                 t('duties.tasks.createView.sections.previewDesc')
               }}</CardDescription>
             </div>
-            <Badge v-if="totalShifts > 0" variant="secondary">
-              {{
-                t('duties.tasks.createView.preview.summary', {
-                  shifts: totalShifts,
-                  days: totalDays,
-                })
-              }}
+            <Badge v-if="totalShifts > 0" variant="secondary" class="self-start sm:self-center">
+              {{ previewSummary }}
             </Badge>
           </div>
         </CardHeader>
@@ -728,7 +741,10 @@ onMounted(loadTask)
           <div v-if="totalShifts === 0" class="py-8 text-center text-muted-foreground">
             {{ t('duties.tasks.createView.preview.noShifts') }}
           </div>
-          <div v-else>
+          <div v-else class="space-y-4">
+            <p class="text-sm text-muted-foreground">
+              {{ t('duties.tasks.createView.preview.clickToExclude') }}
+            </p>
             <ShiftPreviewGrid
               :shifts-by-date="shiftsByDate"
               :is-shift-excluded="isShiftExcluded"
@@ -740,7 +756,7 @@ onMounted(loadTask)
       </Card>
 
       <!-- Actions -->
-      <div class="flex justify-end gap-3">
+      <div class="flex justify-end gap-3 max-[359px]:flex-col-reverse">
         <Button
           data-testid="btn-cancel"
           variant="outline"
@@ -748,7 +764,15 @@ onMounted(loadTask)
         >
           {{ t('common.actions.cancel') }}
         </Button>
-        <Button data-testid="btn-submit" :disabled="!isValid || submitting" @click="handleSubmit">
+        <!-- Not `disabled` while it works: that would drop focus, which the dialog
+             about affected bookings hands back to this button. -->
+        <Button
+          data-testid="btn-submit"
+          class="aria-disabled:opacity-50"
+          :disabled="!isValid"
+          :aria-disabled="submitting || undefined"
+          @click="handleSubmit"
+        >
           <RefreshCw v-if="scheduleChanged && editsShifts" class="mr-2 h-4 w-4" />
           {{
             submitting

@@ -59,6 +59,9 @@ const routes: RouteRecordRaw[] = [
   ['admin-users', '/app/admin/users'],
   ['shared-lists', '/app/shared-lists/:eventId?'],
   ['shared-list-create', '/app/shared-lists/:eventId/new'],
+  ['event-print', '/app/print/:eventId'],
+  ['event-create', '/app/events/new'],
+  ['settings', '/app/settings'],
 ].map(([name, path]) => ({ name, path, component: page }))
 
 async function mountAt(name: string, params: Record<string, string> = {}) {
@@ -111,6 +114,15 @@ describe('MobileBottomNav', () => {
     expect(more.classes()).toContain('text-primary')
     expect(more.attributes('aria-current')).toBeUndefined()
     expect(w.find('[data-testid="mobile-bottom-nav"] [aria-current]').exists()).toBe(false)
+  })
+
+  it('lights a tab on the pages that are in no menu too', async () => {
+    const print = await mountAt('event-print', { eventId: 'e1' })
+    expect(print.find('[data-testid="mobile-nav-tasks"]').classes()).toContain('text-primary')
+    for (const name of ['event-create', 'settings']) {
+      const w = await mountAt(name)
+      expect(w.find('[data-testid="mobile-nav-more"]').classes()).toContain('text-primary')
+    }
   })
 
   it('keeps the unread count on the inbox tab', async () => {

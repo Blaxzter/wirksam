@@ -30,8 +30,8 @@ import { type Rgb, type Tokens, colour, contrast, css, declarations, over } from
  *   palette's own muted grey (which sits just under 4.5:1 by itself).
  * - the default palette's neutrals, which take the base tone's hue (and in
  *   dark mode the primary's without one): the same pairs as the palette's own
- *   text on its own surfaces, and the primary and secondary pairs above on
- *   the tinted surfaces.
+ *   text on its own surfaces, the outline of a field on them (3:1), and the
+ *   primary and secondary pairs above on the tinted surfaces.
  *
  * An own colour (`#rrggbb`) is worked out at runtime (`custom-colour.ts`), so
  * the same pairs are checked for colours from all round the colour wheel, at
@@ -211,7 +211,18 @@ function neutralPairs(t: Tokens): Pair[] {
       bg: c(surface),
       min: TEXT,
     })),
+    ...controlPairs(t),
   ]
+}
+
+/** The outline is all that shows an empty field or checkbox (WCAG 1.4.11). */
+function controlPairs(t: Tokens): Pair[] {
+  return ['--background', '--card'].map((surface) => ({
+    label: `outline of a field on ${surface}`,
+    fg: colour(t, '--input'),
+    bg: colour(t, surface),
+    min: UI,
+  }))
 }
 
 /** How readable muted text is on the palette's own muted surface: the bar for the classic palette. */
@@ -238,6 +249,40 @@ function pairsFor(
 }
 
 const paletteNames = Object.keys(PALETTES) as PaletteName[]
+
+describe.each(paletteNames)('the %s palette by itself', (name) => {
+  const t = PALETTES[name]
+
+  it.each(controlPairs(t).map((p) => [p.label, p] as const))('%s', (_label, p) => {
+    expect(contrast(p.fg, p.bg)).toBeGreaterThanOrEqual(p.min)
+  })
+
+  it('has a red that reads as text on a card and in a menu', () => {
+    for (const surface of ['--card', '--popover']) {
+      expect(contrast(colour(t, '--destructive'), colour(t, surface))).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
+})
+
+// The task list tints today's column, and in dark mode an outlined button has a fill of its own.
+describe.each(['default light', 'default dark'] as const)(
+  "today's column on the %s palette",
+  (name) => {
+    it('keeps the red of a clashing shift readable, whatever the event colours', () => {
+      const failures: string[] = []
+      for (const primary of [null, ...EVENT_PRIMARY_COLORS]) {
+        for (const base of [null, ...EVENT_BASE_COLORS]) {
+          const t = dressed(name, primary, null, base)
+          const column = over(colour(t, '--primary'), 0.05, colour(t, '--card'))
+          const chip = name === 'default dark' ? over(colour(t, '--border'), 0.3, column) : column
+          const ratio = contrast(colour(t, '--destructive'), chip)
+          if (ratio < TEXT) failures.push(`${primary} on ${base}: ${ratio.toFixed(2)}`)
+        }
+      }
+      expect(failures).toEqual([])
+    })
+  },
+)
 
 describe.each(EVENT_PRIMARY_COLORS)('primary %s', (primary) => {
   describe.each(paletteNames)('on the %s palette', (name) => {

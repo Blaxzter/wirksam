@@ -18,6 +18,7 @@ import PrintSheetOptions from '@/components/print/PrintSheetOptions.vue'
 import PrintToolbar from '@/components/print/PrintToolbar.vue'
 
 import type { ShiftBatchRead, TaskRead } from '@/client/types.gen'
+import { normalizeApiError } from '@/lib/api-errors'
 import { formatDate } from '@/lib/format'
 import { type SheetShift, fromShift } from '@/lib/print-sheet'
 import { sharedLocationId } from '@/lib/venue-map'
@@ -33,6 +34,8 @@ const task = ref<TaskRead | null>(null)
 const shifts = ref<SheetShift[]>([])
 const batches = ref<ShiftBatchRead[]>([])
 const loading = ref(true)
+/** Nothing here by this id, or nothing this person may see. Any other error is the page's. */
+const missing = ref(false)
 const sheetEl = useTemplateRef<InstanceType<typeof PrintSheet>>('sheetEl')
 
 const map = computed(() => sheet.mapFor(task.value?.event_id))
@@ -75,6 +78,9 @@ onMounted(async () => {
     // The task page's rule: one location shared by every shift (or the task's
     // own when it has none yet) gets a map; several get none.
     await sheet.loadLocation(sharedLocationId(shifts.value, task.value.location_id))
+  } catch (error) {
+    if (![404, 422].includes(normalizeApiError(error).status ?? 0)) throw error
+    missing.value = true
   } finally {
     loading.value = false
   }
@@ -82,10 +88,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="print-page mx-auto max-w-5xl w-full space-y-4 p-4 print:p-0">
+  <div
+    class="print-page mx-auto w-full max-w-5xl max-lg:pb-24 lg:flex lg:max-w-[82rem] lg:flex-row-reverse lg:items-start lg:gap-6 print:block"
+  >
     <PrintToolbar
       data-testid="print-toolbar"
-      :disabled="loading || sheet.bookingsLoading.value"
+      :disabled="loading || missing || sheet.bookingsLoading.value"
+      :back-to="{ name: 'task-detail', params: { eventId: taskId } }"
+      :has-options="!missing"
       @print="print"
     >
       <PrintSheetOptions
@@ -104,11 +114,19 @@ onMounted(async () => {
       />
     </PrintToolbar>
 
-    <p v-if="loading" class="py-12 text-center text-muted-foreground">
+    <p v-if="loading" class="flex-1 py-12 text-center text-muted-foreground">
       {{ t('common.states.loading') }}
     </p>
 
-    <div v-else-if="task" data-testid="print-content">
+    <p
+      v-else-if="missing"
+      class="flex-1 py-12 text-center text-muted-foreground"
+      data-testid="print-task-missing"
+    >
+      {{ t('print.taskNotFound') }}
+    </p>
+
+    <div v-else-if="task" class="min-w-0 flex-1" data-testid="print-content">
       <PrintSheet
         ref="sheetEl"
         :heading="task.name"

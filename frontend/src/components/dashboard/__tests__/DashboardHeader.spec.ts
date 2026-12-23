@@ -62,6 +62,13 @@ describe('DashboardHeader', () => {
     expect(bare.find('[data-testid="event-logo-fallback"]').exists()).toBe(false)
   })
 
+  it('names the event, logo or not', () => {
+    const name = '[data-testid="dashboard-event-name"]'
+    const event = { id: 'e1', name: 'Summer fair', logo_etag: null }
+    expect(mountHeader({ event }).get(name).text()).toBe('Summer fair')
+    expect(mountHeader().find(name).exists()).toBe(false)
+  })
+
   it('shows the day of the event only during it', () => {
     expect(mountHeader().find('[data-testid="dashboard-event-day"]').text()).toBe('Day 2 of 3')
     expect(

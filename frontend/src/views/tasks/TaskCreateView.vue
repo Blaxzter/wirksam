@@ -45,6 +45,7 @@ import TeamPicker from '@/components/events/teams/TeamPicker.vue'
 import LocationPicker from '@/components/locations/LocationPicker.vue'
 import ScheduleConfigForm from '@/components/tasks/ScheduleConfigForm.vue'
 import ShiftPreviewGrid from '@/components/tasks/ShiftPreviewGrid.vue'
+import WizardSectionHeader from '@/components/tasks/WizardSectionHeader.vue'
 import TaskVoucherSettingsFields from '@/components/tasks/vouchers/TaskVoucherSettingsFields.vue'
 
 import type {
@@ -54,6 +55,7 @@ import type {
   TaskCreateWithShiftsResponse,
 } from '@/client/types.gen'
 import { normalizeApiError, toastApiError } from '@/lib/api-errors'
+import { isScheduleComplete } from '@/lib/schedule'
 
 const { t } = useI18n()
 const { formatDateLabel } = useFormatters()
@@ -327,9 +329,19 @@ const isDatesValid = computed(() => {
   return false
 })
 
-const isScheduleValid = computed(() => {
-  return !!defaultStartTime.value && !!defaultEndTime.value && shiftDurationMinutes.value >= 1
-})
+/** Complete, and the plan yields shifts: a preview without any is a dead end. */
+const isScheduleValid = computed(
+  () =>
+    isScheduleComplete({
+      startTime: defaultStartTime.value,
+      endTime: defaultEndTime.value,
+      shiftMinutes: shiftDurationMinutes.value,
+      people: peoplePerShift.value,
+      exceptions: overrides.value,
+    }) &&
+    // Before a day is chosen there is nothing to count, only the times to judge.
+    (!isDatesValid.value || previewShifts.value.length > 0),
+)
 
 const sectionValid: Record<string, () => boolean> = {
   details: () => isDetailsValid.value,
@@ -343,11 +355,16 @@ const isCurrentSectionValid = computed(() => {
   return check ? check() : true
 })
 
-const goToNext = () => {
+const goToNext = async () => {
   const idx = sections.indexOf(activeSection.value as (typeof sections)[number])
-  if (idx < sections.length - 1) {
-    activeSection.value = sections[idx + 1]
-  }
+  if (idx >= sections.length - 1) return
+  const next = sections[idx + 1]
+  activeSection.value = next
+  // "Next" folds away with its section: go on from the one that opened.
+  await nextTick()
+  document
+    .querySelector<HTMLElement>(`[data-wizard-section="${next}"] [data-slot="accordion-trigger"]`)
+    ?.focus()
 }
 
 // --- Shift preview ---
@@ -366,6 +383,7 @@ const scheduleConfig = computed<ScheduleConfig>(() => ({
 }))
 
 const {
+  previewShifts,
   totalShifts,
   totalDays,
   shiftsByDate,
@@ -374,6 +392,14 @@ const {
   toggleShiftExclusion,
   isShiftExcluded,
 } = useShiftPreview(scheduleConfig)
+
+/** "4 shifts across 2 days", each number with its own singular. */
+const previewSummary = computed(() =>
+  t('duties.tasks.createView.preview.summary', {
+    shifts: t('duties.tasks.detail.shiftsCount', { count: totalShifts.value }, totalShifts.value),
+    days: t('duties.tasks.createView.preview.days', { count: totalDays.value }, totalDays.value),
+  }),
+)
 
 // --- Date sync ---
 watch(rangeStartDate, (val) => {
@@ -399,10 +425,13 @@ const loadEvents = async () => {
 
     events.value = items
 
-    // Prefill task event selection if eventId query param is present
-    if (prefillGroupId && events.value.some((g) => g.id === prefillGroupId)) {
+    // The event named in the address, else the one open in the app.
+    const preset = [prefillGroupId, authStore.selectedEventId].find((id) =>
+      events.value.some((g) => g.id === id),
+    )
+    if (preset) {
       eventMode.value = 'existing'
-      selectedEventId.value = prefillGroupId
+      selectedEventId.value = preset
     }
   } catch {
     // Non-critical, just won't have events to select from
@@ -563,7 +592,13 @@ const handleSubmit = async () => {
       body,
     })
 
-    toast.success(t('duties.tasks.createView.success', { count: response.data.shifts_created }))
+    toast.success(
+      t(
+        'duties.tasks.createView.success',
+        { count: response.data.shifts_created },
+        response.data.shifts_created,
+      ),
+    )
     reportManagerInvites(response.data.manager_invites)
     router.push({ name: 'task-detail', params: { eventId: response.data.task.id } })
   } catch (error) {
@@ -610,19 +645,20 @@ const handleSubmit = async () => {
 
     <Accordion v-model="activeSection" type="single" collapsible class="space-y-4">
       <!-- Section 1: Task Details -->
-      <AccordionItem value="details" data-testid="section-task-details" class="rounded-lg border">
-        <AccordionTrigger class="px-6 hover:no-underline">
-          <div class="flex items-center gap-3">
-            <CalendarPlus class="h-5 w-5 text-primary" />
-            <div class="text-left">
-              <p class="font-semibold">{{ t('duties.tasks.createView.sections.details') }}</p>
-              <p class="text-sm text-muted-foreground">
-                {{ t('duties.tasks.createView.sections.detailsDesc') }}
-              </p>
-            </div>
-          </div>
+      <AccordionItem
+        value="details"
+        data-wizard-section="details"
+        data-testid="section-task-details"
+        class="rounded-lg border"
+      >
+        <AccordionTrigger class="px-4 hover:no-underline sm:px-6">
+          <WizardSectionHeader
+            :icon="CalendarPlus"
+            :title="t('duties.tasks.createView.sections.details')"
+            :description="t('duties.tasks.createView.sections.detailsDesc')"
+          />
         </AccordionTrigger>
-        <AccordionContent class="px-6 pb-6">
+        <AccordionContent class="px-4 pb-6 sm:px-6">
           <div class="space-y-4">
             <div class="space-y-2">
               <Label for="task-name">{{ t('duties.tasks.fields.name') }} *</Label>
@@ -658,21 +694,28 @@ const handleSubmit = async () => {
       </AccordionItem>
 
       <!-- Section 2: Event -->
-      <AccordionItem value="event" data-testid="section-event" class="rounded-lg border">
-        <AccordionTrigger class="px-6 hover:no-underline">
-          <div class="flex items-center gap-3">
-            <Users class="h-5 w-5 text-primary" />
-            <div class="text-left">
-              <p class="font-semibold">{{ t('duties.tasks.createView.sections.event') }}</p>
-              <p class="text-sm text-muted-foreground">
-                {{ t('duties.tasks.createView.sections.eventDesc') }}
-              </p>
-            </div>
-          </div>
+      <AccordionItem
+        value="event"
+        data-wizard-section="event"
+        data-testid="section-event"
+        class="rounded-lg border"
+      >
+        <AccordionTrigger class="px-4 hover:no-underline sm:px-6">
+          <WizardSectionHeader
+            :icon="Users"
+            :title="t('duties.tasks.createView.sections.event')"
+            :description="t('duties.tasks.createView.sections.eventDesc')"
+          />
         </AccordionTrigger>
-        <AccordionContent class="px-6 pb-6">
-          <RadioGroup v-model="eventMode" class="space-y-3">
-            <div v-if="!isScopedManagerOnly" class="flex items-center gap-2">
+        <AccordionContent class="px-4 pb-6 sm:px-6">
+          <!-- An organiser's task always goes into an event they run: nothing to choose -->
+          <RadioGroup
+            v-if="!isScopedManagerOnly"
+            v-model="eventMode"
+            class="space-y-3"
+            :aria-label="t('duties.tasks.createView.sections.event')"
+          >
+            <div class="flex items-center gap-2">
               <RadioGroupItem value="none" id="eg-none" />
               <Label for="eg-none">{{ t('duties.tasks.createView.eventOption.none') }}</Label>
             </div>
@@ -682,17 +725,22 @@ const handleSubmit = async () => {
                 t('duties.tasks.createView.eventOption.existing')
               }}</Label>
             </div>
-            <div v-if="!isScopedManagerOnly" class="flex items-center gap-2">
+            <div class="flex items-center gap-2">
               <RadioGroupItem value="new" id="eg-new" />
               <Label for="eg-new">{{ t('duties.tasks.createView.eventOption.new') }}</Label>
             </div>
           </RadioGroup>
 
           <!-- Select existing event -->
-          <div v-if="eventMode === 'existing'" class="mt-4">
+          <div
+            v-if="eventMode === 'existing'"
+            class="space-y-2"
+            :class="isScopedManagerOnly ? '' : 'mt-4'"
+          >
+            <Label for="task-event">{{ t('duties.tasks.createView.sections.event') }} *</Label>
             <Select v-model="selectedEventId">
-              <SelectTrigger :aria-label="t('duties.tasks.createView.sections.event')">
-                <SelectValue :placeholder="t('duties.tasks.createView.eventOption.existing')" />
+              <SelectTrigger id="task-event" class="w-full sm:w-auto sm:min-w-64">
+                <SelectValue :placeholder="t('duties.tasks.createView.eventOption.pick')" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="event in events" :key="event.id" :value="event.id">
@@ -712,14 +760,19 @@ const handleSubmit = async () => {
               <Label for="new-event-description">{{ t('duties.events.fields.description') }}</Label>
               <Input id="new-event-description" v-model="newEventDescription" />
             </div>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-2 gap-4 max-[379px]:grid-cols-1">
               <div class="space-y-2">
-                <Label>{{ t('duties.events.fields.startDate') }} *</Label>
-                <DatePicker v-model="newEventStartDate" :max-value="newEventEndDate" />
+                <Label for="new-event-start">{{ t('duties.events.fields.startDate') }} *</Label>
+                <DatePicker
+                  id="new-event-start"
+                  v-model="newEventStartDate"
+                  :max-value="newEventEndDate"
+                />
               </div>
               <div class="space-y-2">
-                <Label>{{ t('duties.events.fields.endDate') }} *</Label>
+                <Label for="new-event-end">{{ t('duties.events.fields.endDate') }} *</Label>
                 <DatePicker
+                  id="new-event-end"
                   v-model="newEventEndDate"
                   :min-value="newEventStartDate"
                   :highlight="newEventStartDate"
@@ -850,19 +903,20 @@ const handleSubmit = async () => {
       </AccordionItem>
 
       <!-- Section 3: Task Dates -->
-      <AccordionItem value="dates" data-testid="section-task-dates" class="rounded-lg border">
-        <AccordionTrigger class="px-6 hover:no-underline">
-          <div class="flex items-center gap-3">
-            <CalendarDays class="h-5 w-5 text-primary" />
-            <div class="text-left">
-              <p class="font-semibold">{{ t('duties.tasks.createView.sections.dates') }}</p>
-              <p class="text-sm text-muted-foreground">
-                {{ t('duties.tasks.createView.sections.datesDesc') }}
-              </p>
-            </div>
-          </div>
+      <AccordionItem
+        value="dates"
+        data-wizard-section="dates"
+        data-testid="section-task-dates"
+        class="rounded-lg border"
+      >
+        <AccordionTrigger class="px-4 hover:no-underline sm:px-6">
+          <WizardSectionHeader
+            :icon="CalendarDays"
+            :title="t('duties.tasks.createView.sections.dates')"
+            :description="t('duties.tasks.createView.sections.datesDesc')"
+          />
         </AccordionTrigger>
-        <AccordionContent class="px-6 pb-6">
+        <AccordionContent class="px-4 pb-6 sm:px-6">
           <div class="space-y-4">
             <!-- Event date constraint hint -->
             <p v-if="hasEventDateConstraint" class="text-sm text-muted-foreground">
@@ -875,7 +929,12 @@ const handleSubmit = async () => {
             </p>
 
             <!-- Date mode selection -->
-            <RadioGroup v-model="dateMode" data-testid="input-task-date-mode" class="flex gap-4">
+            <RadioGroup
+              v-model="dateMode"
+              data-testid="input-task-date-mode"
+              class="flex flex-wrap gap-x-4 gap-y-3"
+              :aria-label="t('duties.tasks.createView.sections.dates')"
+            >
               <div class="flex items-center gap-2">
                 <RadioGroupItem value="single" id="dm-single" />
                 <Label for="dm-single">{{ t('duties.tasks.createView.dateMode.single') }}</Label>
@@ -894,8 +953,9 @@ const handleSubmit = async () => {
 
             <!-- Single date -->
             <div v-if="dateMode === 'single'" class="space-y-2">
-              <Label>{{ t('duties.shifts.fields.date') }} *</Label>
+              <Label for="task-date">{{ t('duties.shifts.fields.date') }} *</Label>
               <DatePicker
+                id="task-date"
                 v-model="singleDate"
                 :min-value="eventMinDate"
                 :max-value="eventMaxDate"
@@ -903,18 +963,20 @@ const handleSubmit = async () => {
             </div>
 
             <!-- Date range -->
-            <div v-if="dateMode === 'range'" class="grid grid-cols-2 gap-4">
+            <div v-if="dateMode === 'range'" class="grid grid-cols-2 gap-4 max-[379px]:grid-cols-1">
               <div class="space-y-2">
-                <Label>{{ t('duties.tasks.fields.startDate') }} *</Label>
+                <Label for="task-start-date">{{ t('duties.tasks.fields.startDate') }} *</Label>
                 <DatePicker
+                  id="task-start-date"
                   v-model="rangeStartDate"
                   :min-value="eventMinDate"
                   :max-value="rangeEndDate ?? eventMaxDate"
                 />
               </div>
               <div class="space-y-2">
-                <Label>{{ t('duties.tasks.fields.endDate') }} *</Label>
+                <Label for="task-end-date">{{ t('duties.tasks.fields.endDate') }} *</Label>
                 <DatePicker
+                  id="task-end-date"
                   v-model="rangeEndDate"
                   :min-value="rangeStartDate ?? eventMinDate"
                   :max-value="eventMaxDate"
@@ -927,8 +989,9 @@ const handleSubmit = async () => {
             <div v-if="dateMode === 'specific'" class="space-y-3">
               <div class="flex items-end gap-3">
                 <div class="flex-1 space-y-2">
-                  <Label>{{ t('duties.tasks.createView.addDate') }}</Label>
+                  <Label for="task-add-date">{{ t('duties.shifts.fields.date') }}</Label>
                   <DatePicker
+                    id="task-add-date"
                     v-model="specificDatePicker"
                     :min-value="eventMinDate"
                     :max-value="eventMaxDate"
@@ -978,19 +1041,20 @@ const handleSubmit = async () => {
       </AccordionItem>
 
       <!-- Section 4: Schedule & Shifts -->
-      <AccordionItem value="schedule" data-testid="section-schedule" class="rounded-lg border">
-        <AccordionTrigger class="px-6 hover:no-underline">
-          <div class="flex items-center gap-3">
-            <Clock class="h-5 w-5 text-primary" />
-            <div class="text-left">
-              <p class="font-semibold">{{ t('duties.tasks.createView.sections.schedule') }}</p>
-              <p class="text-sm text-muted-foreground">
-                {{ t('duties.tasks.createView.sections.scheduleDesc') }}
-              </p>
-            </div>
-          </div>
+      <AccordionItem
+        value="schedule"
+        data-wizard-section="schedule"
+        data-testid="section-schedule"
+        class="rounded-lg border"
+      >
+        <AccordionTrigger class="px-4 hover:no-underline sm:px-6">
+          <WizardSectionHeader
+            :icon="Clock"
+            :title="t('duties.tasks.createView.sections.schedule')"
+            :description="t('duties.tasks.createView.sections.scheduleDesc')"
+          />
         </AccordionTrigger>
-        <AccordionContent class="px-6 pb-6">
+        <AccordionContent class="px-4 pb-6 sm:px-6">
           <div class="space-y-6">
             <ScheduleConfigForm
               v-model:default-start-time="defaultStartTime"
@@ -1016,27 +1080,28 @@ const handleSubmit = async () => {
       </AccordionItem>
 
       <!-- Section 5: Preview -->
-      <AccordionItem value="preview" data-testid="section-preview" class="rounded-lg border">
-        <AccordionTrigger class="px-6 hover:no-underline">
-          <div class="flex items-center gap-3">
-            <CalendarPlus class="h-5 w-5 text-primary" />
-            <div class="text-left">
-              <p class="font-semibold">{{ t('duties.tasks.createView.sections.preview') }}</p>
-              <p class="text-sm text-muted-foreground">
-                {{ t('duties.tasks.createView.sections.previewDesc') }}
-              </p>
-            </div>
-            <Badge v-if="totalShifts > 0" variant="secondary" class="ml-2">
-              {{
-                t('duties.tasks.createView.preview.summary', {
-                  shifts: totalShifts,
-                  days: totalDays,
-                })
-              }}
+      <AccordionItem
+        value="preview"
+        data-wizard-section="preview"
+        data-testid="section-preview"
+        class="rounded-lg border"
+      >
+        <AccordionTrigger class="px-4 hover:no-underline sm:px-6">
+          <WizardSectionHeader
+            :icon="CalendarPlus"
+            :title="t('duties.tasks.createView.sections.preview')"
+            :description="t('duties.tasks.createView.sections.previewDesc')"
+          >
+            <Badge
+              v-if="totalShifts > 0"
+              variant="secondary"
+              class="self-start sm:ml-auto sm:self-center"
+            >
+              {{ previewSummary }}
             </Badge>
-          </div>
+          </WizardSectionHeader>
         </AccordionTrigger>
-        <AccordionContent class="px-6 pb-6">
+        <AccordionContent class="px-4 pb-6 sm:px-6">
           <div
             v-if="totalShifts === 0"
             data-testid="preview-summary"
@@ -1046,12 +1111,7 @@ const handleSubmit = async () => {
           </div>
           <div v-else class="space-y-4">
             <p data-testid="preview-summary" class="text-sm font-medium text-muted-foreground">
-              {{
-                t('duties.tasks.createView.preview.summary', {
-                  shifts: totalShifts,
-                  days: totalDays,
-                })
-              }}
+              {{ previewSummary }}
             </p>
             <p class="text-sm text-muted-foreground">
               {{ t('duties.tasks.createView.preview.clickToExclude') }}
@@ -1062,7 +1122,7 @@ const handleSubmit = async () => {
               @toggle-exclusion="toggleShiftExclusion"
             />
           </div>
-          <div class="mt-4 flex justify-end gap-3">
+          <div class="mt-4 flex justify-end gap-3 max-[359px]:flex-col-reverse">
             <Button
               data-testid="btn-cancel"
               variant="outline"

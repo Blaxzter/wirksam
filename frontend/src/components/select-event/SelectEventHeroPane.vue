@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
-import { useColorMode } from '@vueuse/core'
 import { ArrowRight, Bell, CalendarRange, Megaphone, ShieldCheck, Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
-import wirksamDarkLogo from '@/assets/logo/wirksam-dark.svg'
 import wirksamLightLogo from '@/assets/logo/wirksam-light.svg'
 
 import Button from '@/components/ui/button/Button.vue'
+
+import { focusHeading } from '@/lib/utils'
 
 export type SelectEventMode = 'onboarding' | 'switch' | 'expired'
 
@@ -24,12 +24,6 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
-const colorMode = useColorMode()
-
-// Left pane sits on --hero (inverted vs page background) — flip the logo variant accordingly.
-const visualLogo = computed(() =>
-  colorMode.value === 'light' ? wirksamLightLogo : wirksamDarkLogo,
-)
 
 const headline = computed(() => {
   if (props.step === 2) return t('duties.selectEvent.visual.step2.headline')
@@ -49,6 +43,11 @@ const mobileContinueText = computed(() =>
     ? t('duties.selectEvent.visual.step2.mobileContinue')
     : t('duties.selectEvent.visual.mobileContinue'),
 )
+
+const headlineRef = ref<HTMLElement | null>(null)
+
+/** For the phone's strip, when this pane slides in and the button pressed is gone. */
+defineExpose({ focusHeadline: () => focusHeading(headlineRef.value) })
 </script>
 
 <template>
@@ -77,14 +76,17 @@ const mobileContinueText = computed(() =>
     />
 
     <div class="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden p-8 sm:p-12">
-      <img :src="visualLogo" alt="WirkSam" class="h-10 w-auto self-start" />
+      <!-- Always the light wordmark: `--hero` is dark green in both themes. -->
+      <img :src="wirksamLightLogo" alt="WirkSam" class="h-10 w-auto self-start" />
 
       <div class="mx-auto mt-12 w-full max-w-md space-y-6 lg:mt-24">
-        <h2 class="text-4xl xl:text-5xl font-bold leading-tight">{{ headline }}</h2>
+        <h2 ref="headlineRef" class="text-4xl xl:text-5xl font-bold leading-tight">
+          {{ headline }}
+        </h2>
         <p class="text-base text-hero-foreground/80">{{ subhead }}</p>
 
         <!-- Step 1: why scope to an event -->
-        <div v-if="step === 1" class="grid grid-cols-2 gap-4 pt-4">
+        <div v-if="step === 1" class="grid gap-4 pt-4 hyphens-auto sm:grid-cols-2">
           <div class="flex items-start gap-3 rounded-xl bg-hero-foreground/10 p-4">
             <CalendarRange class="h-5 w-5 shrink-0" />
             <div class="text-sm">

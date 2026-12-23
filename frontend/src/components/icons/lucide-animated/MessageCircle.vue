@@ -27,7 +27,12 @@ defineExpose({ startAnimation, stopAnimation })
 </script>
 
 <template>
+  <!-- Decoration beside a label. motion-v listens for focus on what it animates,
+       and a browser puts an svg element with such a listener into the tab order;
+       `tabindex="-1"` takes it out again. -->
   <motion.svg
+    aria-hidden="true"
+    tabindex="-1"
     xmlns="http://www.w3.org/2000/svg"
     :width="props.size"
     :height="props.size"

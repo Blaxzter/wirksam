@@ -22,6 +22,8 @@ export interface ScreenshotItem {
   phone?: boolean
   /** The numbers the text beside it points at. */
   marks?: DocMark[]
+  /** A picture with an address of its own (the changelog's), instead of `name`. */
+  src?: string
 }
 
 /**

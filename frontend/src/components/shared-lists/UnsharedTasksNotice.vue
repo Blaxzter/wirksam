@@ -45,7 +45,7 @@ const text = computed(() =>
     <Button
       variant="link"
       size="sm"
-      class="h-auto px-0 text-foreground underline underline-offset-3"
+      class="h-6 px-0 text-foreground underline underline-offset-3 max-md:h-10"
       data-testid="unshared-tasks-show"
       @click="emit('show')"
     >

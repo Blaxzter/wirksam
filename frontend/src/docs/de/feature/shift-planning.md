@@ -26,7 +26,7 @@ Unter „Termine der Aufgabe“ wählst du die Tage. „Ein Tag“ ist vorgewäh
 Unter „Zeitplan & Schichten“ legst du fest, wie jeder dieser Tage aufgeteilt wird:
 
 - „Standard-Startzeit“ und „Standard-Endzeit“, vorbelegt mit 10:00 und 18:00
-- „Schichtdauer“ mit 15, 30, 45, 60, 90 oder 120 Minuten, vorbelegt mit 30
+- „Schichtdauer“ mit 15, 30, 45, 60, 90, 120, 180 oder 240 Minuten, vorbelegt mit 30
 - „Personen pro Schicht“, vorbelegt mit 2
 
 Die „Vorschau“ zeigt jede Schicht, Tag für Tag, mit der Gesamtzahl darüber. Angelegt wird erst mit „Aufgabe erstellen“.

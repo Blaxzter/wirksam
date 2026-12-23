@@ -31,9 +31,8 @@ vi.mock('@/composables/useAuthenticatedClient', () => ({
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ profile: { id: 'u-pia', time_format: 'h24' }, user: null }),
 }))
-vi.mock('@/composables/useDialog', () => ({
-  useDialog: () => ({ confirmDestructive: vi.fn() }),
-}))
+const confirmDestructive = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ confirmDestructive }) }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/lib/api-errors', () => ({ toastApiError: vi.fn() }))
@@ -263,5 +262,29 @@ describe('ShiftDetailDialog', () => {
     const place = w.find('[data-testid="shift-location-details"]')
     expect(place.text()).toContain('About this place')
     expect(w.find('[data-testid="shift-mini-map"]').exists()).toBe(false)
+  })
+})
+
+describe('ShiftDetailDialog, what it is called', () => {
+  it('leads with the task name it read itself, not the generated title', async () => {
+    expect((await openDialog({ taskName: undefined })).text()).toContain('Cafétheke')
+    routes({ '/shifts/s1/bookings': [] })
+    const w = await openDialog({ taskName: undefined })
+    expect(w.text()).toContain('Cafétheke')
+    expect(w.text()).not.toContain('14:00-17:00')
+  })
+
+  it('asks about the booking by name and day, with buttons that say what happens', async () => {
+    confirmDestructive.mockResolvedValue(false)
+    const w = await openDialog({
+      myBooking: { id: 'b1', user_id: 'u-pia', shift_id: 's1', status: 'confirmed' },
+    })
+    await w.find('[data-testid="btn-cancel-shift-booking"]').trigger('click')
+    const asked = confirmDestructive.mock.calls[0][0]
+    expect(asked.title).toBe('Cancel your booking for “Cafétheke”?')
+    expect(asked.text).toContain('14:00')
+    expect(asked.confirmText).toBe('Cancel Booking')
+    expect(asked.cancelText).toBe('Keep booking')
+    expect(api.delete).not.toHaveBeenCalled()
   })
 })

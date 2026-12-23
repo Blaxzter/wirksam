@@ -11,6 +11,7 @@ const props = defineProps<{
 
 <template>
   <div
+    :data-active="props.isActive"
     :class="
       cn(
         'flex w-full items-stretch rounded-md text-sm text-sidebar-foreground transition-colors',

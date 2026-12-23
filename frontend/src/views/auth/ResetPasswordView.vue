@@ -11,7 +11,7 @@
  * that says so and offers the one thing that helps, a fresh link. Leaving the
  * form up would only collect a password that cannot be saved.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { EyeIcon, EyeOffIcon, LoaderIcon, LockKeyholeIcon, TriangleAlertIcon } from '@lucide/vue'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -22,6 +22,7 @@ import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
 import AuthShell from '@/components/auth/AuthShell.vue'
+import { refocusSubmit } from '@/components/auth/form-focus'
 import PasswordRequirement from '@/components/auth/PasswordRequirement.vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -59,6 +60,7 @@ const token = typeof route.query.token === 'string' ? route.query.token : ''
 const busy = ref(false)
 const showPassword = ref(false)
 const formRef = ref<HTMLFormElement | null>(null)
+const shellRef = ref<InstanceType<typeof AuthShell> | null>(null)
 /** The server's refusal of the last attempt, shown above the submit button. */
 const submitError = ref<string | null>(null)
 /** True once the link is known to be unusable — either on arrival or on submit. */
@@ -136,11 +138,15 @@ const onSubmit = handleSubmit(
       const normalized = normalizeApiError(error)
       if (normalized.code && DEAD_LINK_CODES.has(normalized.code)) {
         linkIsDead.value = true
+        // The form is gone, and the button that had focus with it.
+        await nextTick()
+        shellRef.value?.focusTitle()
         return
       }
       submitError.value = toastApiError(error).message
     } finally {
       busy.value = false
+      void refocusSubmit(formRef.value)
     }
   },
   ({ errors: invalid }) => {
@@ -151,6 +157,7 @@ const onSubmit = handleSubmit(
 
 <template>
   <AuthShell
+    ref="shellRef"
     hero="resetPassword"
     :hero-problem="linkIsDead"
     :icon="linkIsDead ? TriangleAlertIcon : LockKeyholeIcon"
@@ -179,7 +186,13 @@ const onSubmit = handleSubmit(
     </template>
 
     <template v-else>
-      <form ref="formRef" class="space-y-4" data-testid="reset-password-form" @submit="onSubmit">
+      <form
+        ref="formRef"
+        class="space-y-4"
+        novalidate
+        data-testid="reset-password-form"
+        @submit="onSubmit"
+      >
         <FormField
           v-slot="{ componentField, errorMessage }"
           name="password"

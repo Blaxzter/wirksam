@@ -22,10 +22,11 @@ export async function pickDate(trigger: Locator, dateStr: string) {
   await trigger.click()
   await expect(calendar).toHaveCount(1)
 
-  // Navigate to the correct month/year via the native <select> dropdowns
+  // Navigate via the native <select> dropdowns. The year first: months without
+  // a day that may be chosen cannot be picked, and which those are depends on it.
   const selects = calendar.locator('select')
-  await selects.first().selectOption(String(month))
   await selects.last().selectOption(yearStr)
+  await selects.first().selectOption(String(month))
 
   // Click the day cell (exclude outside-view days from adjacent months)
   await calendar

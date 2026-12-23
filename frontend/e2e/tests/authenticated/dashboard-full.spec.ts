@@ -179,10 +179,10 @@ test.describe('Dashboard – the organiser view', () => {
     await expect(page.getByTestId('attention-empty')).toBeVisible()
   })
 
-  test('the gap link leads to the task list', async ({ adminPage: page }) => {
+  test('the gap link leads to the shifts it counts', async ({ adminPage: page }) => {
     await page.goto('/app/home')
     await page.getByTestId('attention-empty').click()
-    await expect(page).toHaveURL(/\/app\/tasks/)
+    await expect(page).toHaveURL(/\/app\/tasks.*staffing=nobody/)
   })
 
   test('somebody who only helps out sees none of it', async ({ memberPage: page }) => {

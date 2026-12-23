@@ -61,7 +61,10 @@ const links = [...content, ...legal]
 
       <!-- Wrapping, not one row: "Nutzungsbedingungen" alone is half a phone
            wide, and the three of them used to overrun the gutter entirely. -->
-      <nav class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-end">
+      <nav
+        :aria-label="$t('preauth.layout.footer.label')"
+        class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-end"
+      >
         <RouterLink
           v-for="item in links"
           :key="item.name"

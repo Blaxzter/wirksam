@@ -76,7 +76,7 @@ const DOT: Record<EffectiveStatus, string> = {
       </span>
       <span
         v-if="props.row.stranded_free > 0"
-        class="flex basis-full flex-wrap items-baseline gap-x-2.5 gap-y-0.5"
+        class="flex basis-full flex-wrap items-center gap-x-2.5 gap-y-1.5"
       >
         <span class="text-[13px] font-semibold text-warning" data-testid="task-stranded">
           {{
@@ -91,7 +91,7 @@ const DOT: Record<EffectiveStatus, string> = {
           v-if="props.row.unlisted_free > 0 && props.row.can_share"
           variant="link"
           size="sm"
-          class="h-auto p-0 text-[13px]"
+          class="h-6 px-0 text-[13px] max-md:h-10 max-md:border max-md:bg-background max-md:px-4 max-md:text-foreground max-md:shadow-xs"
           :aria-label="`${t('sharedLists.actions.share')}: ${props.row.name}`"
           data-testid="task-share"
           @click="emit('share', props.row.id)"

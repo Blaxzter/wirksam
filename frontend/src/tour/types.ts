@@ -121,8 +121,9 @@ export interface TourStep {
    */
   before?: (ctx: TourStepContext) => Promise<void> | void
   /**
-   * The anchor lives inside a modal dialog with a focus trap. See
-   * `settleOverlayFocus` in the engine for what this changes.
+   * The anchor lives inside a modal dialog. The engine closes that dialog when
+   * the tour leaves the step, keeps the popover off it where there is room, and
+   * notices when the anchor goes away with it.
    */
   inOverlay?: boolean
   /** `tour.<track>.<id>.title` — filled in by `defineTrack`. */

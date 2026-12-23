@@ -44,7 +44,9 @@ const shown = computed(() => selected.value ?? props.teams[0] ?? null)
 </script>
 
 <template>
-  <div class="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+  <div
+    class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start"
+  >
     <nav
       :aria-label="t('teams.manage.teamsLabel')"
       class="space-y-2"
@@ -53,6 +55,7 @@ const shown = computed(() => selected.value ?? props.teams[0] ?? null)
     >
       <button
         v-for="team in teams"
+        :id="`team-row-${team.id}`"
         :key="team.id"
         type="button"
         class="flex w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -98,7 +101,12 @@ const shown = computed(() => selected.value ?? props.teams[0] ?? null)
       </button>
     </nav>
 
-    <div v-if="shown" class="space-y-2" :class="selected ? '' : 'max-lg:hidden'">
+    <div
+      v-if="shown"
+      :id="`team-${shown.id}`"
+      class="scroll-mt-24 space-y-2"
+      :class="selected ? '' : 'max-lg:hidden'"
+    >
       <Button
         variant="ghost"
         size="sm"

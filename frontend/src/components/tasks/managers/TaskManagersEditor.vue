@@ -87,10 +87,16 @@ function nameOf(m: TaskManagerBrief): string {
   return m.name || memberById.value.get(m.user_id)?.email || '?'
 }
 
-/** People already in charge stay in the list, greyed out with the reason. */
+/**
+ * People already in charge stay in the list, greyed out with the reason, and so
+ * does whoever is being added right now.
+ */
 const unavailable = computed(() =>
   Object.fromEntries(
-    props.managers.map((m) => [m.user_id, t('duties.tasks.managers.alreadyInCharge')]),
+    [...props.managers.map((m) => m.user_id), ...(busyId.value ? [busyId.value] : [])].map((id) => [
+      id,
+      t('duties.tasks.managers.alreadyInCharge'),
+    ]),
   ),
 )
 
@@ -119,11 +125,21 @@ async function loadInvitations() {
 watch(() => props.eventId, loadMembers, { immediate: true })
 watch(() => props.taskId, loadInvitations, { immediate: true })
 
+let lastChange: Promise<unknown> = Promise.resolve()
+
 /**
  * Run one change, then bring the task and the open invitations up to date.
  * `null` when it was refused (the refusal is toasted), else what it returned.
+ * One after the other: the search field stays usable meanwhile, because
+ * disabling it would take the keyboard focus away from whoever adds several.
  */
-async function act<T>(id: string, run: () => Promise<T>): Promise<{ value: T } | null> {
+function act<T>(id: string, run: () => Promise<T>): Promise<{ value: T } | null> {
+  const change = lastChange.then(() => runChange(id, run))
+  lastChange = change
+  return change
+}
+
+async function runChange<T>(id: string, run: () => Promise<T>): Promise<{ value: T } | null> {
   busyId.value = id
   try {
     const value = await run()
@@ -242,7 +258,6 @@ function pendingLine(invitation: TaskManagerInvitationRead): string {
       :label="t('duties.tasks.managers.add')"
       :placeholder="t('duties.tasks.managers.searchPlaceholder')"
       :input-id="`task-add-manager-${taskId}`"
-      :disabled="busyId !== null"
       :action-hint="t('teams.roster.enterToAdd')"
       testid="task-add-manager"
       allow-email

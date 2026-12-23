@@ -40,8 +40,14 @@ const sections = computed(() => [
   { id: 'faq', label: t('preauth.landing.nav.faq'), icon: CircleHelpIcon },
 ])
 
+/** "Start an event": whoever presses it has no account yet. */
+function start() {
+  router.push({ name: 'register' })
+}
+
+/** "I have an invitation": the sign-in page says how that works. */
 function signIn() {
-  router.push({ name: 'login' })
+  router.push({ name: 'login', query: { from: 'invite' } })
 }
 
 function goToDashboard() {
@@ -58,6 +64,7 @@ function openDemo() {
     <LandingHero
       :is-authenticated="authStore.isAuthenticated"
       :demo-enabled="sandboxStore.enabled"
+      @start="start"
       @sign-in="signIn"
       @dashboard="goToDashboard"
       @demo="openDemo"
@@ -93,7 +100,7 @@ function openDemo() {
     <LandingCta
       :is-authenticated="authStore.isAuthenticated"
       :demo-enabled="sandboxStore.enabled"
-      @sign-in="signIn"
+      @start="start"
       @dashboard="goToDashboard"
       @demo="openDemo"
     />

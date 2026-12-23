@@ -7,8 +7,6 @@ export interface DialogConfig {
   text: string
   confirmText?: string
   cancelText?: string
-  confirmIcon?: string
-  cancelIcon?: string
   type?: 'confirm' | 'alert' | 'info'
   variant?: 'default' | 'destructive' | 'secondary'
   /**
@@ -34,43 +32,44 @@ export const useDialogStore = defineStore('dialog', () => {
     variant: 'default',
   })
 
-  const confirm = (config: DialogConfig): Promise<boolean> => {
+  /** Answers the open question with "no": every way out that is not a button. */
+  let settleOpen: (() => void) | null = null
+
+  /**
+   * Shows `config` until a button, `close()` or the next question settles it.
+   * It always settles, so a caller waiting for the answer is never left hanging.
+   */
+  const show = <T>(config: DialogConfig, answers: { yes: T; no: T; asks: boolean }): Promise<T> => {
+    settleOpen?.()
     return new Promise((resolve) => {
+      const settle = (answer: T) => {
+        // A handler kept from an earlier dialog must not close the current one.
+        if (settleOpen !== cancel) return
+        settleOpen = null
+        dialog.value.isOpen = false
+        resolve(answer)
+      }
+      const cancel = () => settle(answers.no)
+      settleOpen = cancel
       dialog.value = {
         ...config,
         isOpen: true,
         type: config.type || 'confirm',
         variant: config.variant || 'default',
-        onConfirm: () => {
-          close()
-          resolve(true)
-        },
-        onCancel: () => {
-          close()
-          resolve(false)
-        },
+        onConfirm: () => settle(answers.yes),
+        ...(answers.asks ? { onCancel: cancel } : {}),
       }
     })
   }
 
-  const alert = (config: Omit<DialogConfig, 'type'>): Promise<void> => {
-    return new Promise((resolve) => {
-      dialog.value = {
-        ...config,
-        isOpen: true,
-        type: 'alert',
-        variant: config.variant || 'default',
-        onConfirm: () => {
-          close()
-          resolve()
-        },
-      }
-    })
-  }
+  const confirm = (config: DialogConfig): Promise<boolean> =>
+    show(config, { yes: true, no: false, asks: true })
 
-  const close = () => {
-    dialog.value.isOpen = false
-  }
+  const alert = (config: Omit<DialogConfig, 'type'>): Promise<void> =>
+    show({ ...config, type: 'alert' }, { yes: undefined, no: undefined, asks: false })
+
+  /** Closes without a yes: the X, Escape, a tap outside, or the page itself. */
+  const close = () => settleOpen?.()
 
   return {
     dialog,

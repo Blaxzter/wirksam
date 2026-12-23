@@ -80,6 +80,13 @@ const urlQuery = computed(() => {
 watch(urlQuery, (q) => {
   router.replace({ query: q })
 })
+// The page stays mounted when only the address changes (the menu entry, Back).
+watch(
+  () => route.query,
+  () => {
+    if (route.name === 'reporting') readUrlParams()
+  },
+)
 
 // ---------- Actions ----------
 function buildQueryParams(): string {
@@ -138,17 +145,18 @@ async function handleVisibleMonth(range: { from: string; to: string }) {
 
 function handleDateFromUpdate(value: string | null) {
   dateFrom.value = value ?? monthStartIso()
-  if ((value && dateTo.value) || (!value && !dateTo.value)) {
-    loadData()
-  }
 }
 
 function handleDateToUpdate(value: string | null) {
   dateTo.value = value ?? nextMonthEndIso()
-  if ((dateFrom.value && value) || (!value && !dateFrom.value)) {
-    loadData()
-  }
 }
+
+const isDefaultRange = computed(
+  () => dateFrom.value === monthStartIso() && dateTo.value === nextMonthEndIso(),
+)
+
+// The picker sends both ends in one go, a new range as well as a reset: one load for the pair.
+watch([dateFrom, dateTo], loadData)
 
 onMounted(() => {
   loadData()
@@ -158,9 +166,9 @@ onMounted(() => {
 <template>
   <div class="space-y-6">
     <!-- Header + actions -->
-    <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div>
-        <h1 data-testid="page-heading" class="text-2xl font-bold tracking-tight">
+        <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
           {{ t('admin.reporting.title') }}
         </h1>
         <p class="text-muted-foreground">{{ t('admin.reporting.subtitle') }}</p>
@@ -171,6 +179,8 @@ onMounted(() => {
           :date-to="dateTo"
           :marked-days="markedDays"
           :default-label="t('admin.reporting.dateRange')"
+          :is-default="isDefaultRange"
+          :reset-label="t('admin.reporting.defaultRange')"
           @update:date-from="handleDateFromUpdate"
           @update:date-to="handleDateToUpdate"
           @update:visible-month="handleVisibleMonth"
@@ -211,7 +221,7 @@ onMounted(() => {
     <!-- Loading -->
     <div v-if="loading" class="flex items-center justify-center py-12 text-muted-foreground">
       <BarChart3 class="mr-2 size-5 animate-pulse" />
-      {{ t('admin.reporting.overview.title') }}...
+      {{ t('common.states.loading') }}
     </div>
 
     <!-- Data -->

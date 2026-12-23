@@ -72,7 +72,7 @@ const track = ref<string>('organiser')
           v-for="item in tracks"
           :key="item.key"
           :value="item.key"
-          class="gap-2 rounded-full px-5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+          class="gap-2 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm sm:px-5 dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground"
         >
           <component :is="item.icon" class="size-4" aria-hidden="true" />
           {{ t(`preauth.landing.journey.${item.key}.tab`) }}

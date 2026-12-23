@@ -14,7 +14,7 @@ Mitglieder der Veranstaltung buchen weiter mit ihrem Konto. Eine Liste ist ein z
 Organisator:innen und Verantwortliche einer Aufgabe finden „Geteilte Listen“ in der Seitenleiste, auf dem Handy unter „Mehr“. „Liste teilen“ führt durch drei Schritte:
 
 1. **Aufgaben:** Wähle eine oder mehrere Aufgaben und dann die Tage. Über „Einzelne Schichten abwählen“ nimmst du auch einzelne Schichten heraus. Schichten, die später zu diesen Aufgaben dazukommen, stehen ebenfalls auf der Liste.
-2. **Einstellungen:** Überschrift und ein paar Sätze für alle, die den Link öffnen, was Helfende angeben müssen, was andere sehen, wie viele Schichten eine Person nehmen darf und wie lange die Liste offen bleibt. „Wo teilst du den Link?“ ist eine Notiz nur für euch. „Liste öffnen“ schaltet sie frei.
+2. **Einstellungen:** Überschrift und ein paar Sätze für alle, die den Link öffnen, was Helfende angeben müssen, was andere sehen, wie viele Schichten eine Person nehmen darf und wie lange die Liste offen bleibt. „Wo teilst du den Link?“ ist eine Notiz nur für euch. „Link erstellen“ schaltet sie frei.
 3. **Teilen:** der Link [[link]], ein QR-Code für einen Aushang [[qr]] mit „Aushang drucken“ [[print]] und ein Text für die Gruppe [[text]] mit den Schichten, die gerade frei sind. Den Text kannst du vor dem Kopieren ändern.
 
 ![Der letzte Schritt von „Liste teilen“ mit dem Link, dem Text für den Gruppenchat und dem QR-Code](shot:shared-list-share)

@@ -13,7 +13,7 @@ export interface FilterChip<T extends string = string> {
   label: string
   /** How many rows the chip holds; left out, no count is shown. */
   count?: number
-  /** `warning` marks a chip that holds things to act on ("Zu tun"). */
+  /** `warning` marks a chip that holds things to act on ("Zu tun"), unless it holds none. */
   variant?: 'default' | 'warning'
 }
 
@@ -29,7 +29,7 @@ const list = useTemplateRef<HTMLElement>('list')
 
 function chipClass(chip: FilterChip<V>): string {
   const on = chip.value === model.value
-  if (chip.variant === 'warning') {
+  if (chip.variant === 'warning' && chip.count !== 0) {
     return on
       ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-500 dark:text-amber-950'
       : 'border-amber-500/60 text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-950/50'

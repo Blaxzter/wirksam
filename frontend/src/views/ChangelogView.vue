@@ -7,12 +7,13 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useAdaptiveCarouselHeight } from '@/composables/useAdaptiveCarouselHeight'
 import { useChangelogStatus } from '@/composables/useChangelogStatus'
+import type { ScreenshotItem } from '@/composables/useScreenshotSource'
 
 import { Badge } from '@/components/ui/badge'
 import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel'
 import type { UnwrapRefCarouselApi } from '@/components/ui/carousel/interface'
-import { Dialog, DialogScrollContent, DialogTitle } from '@/components/ui/dialog'
 
+import ScreenshotLightbox from '@/components/landing/ScreenshotLightbox.vue'
 import StickyPageBar from '@/components/layout/StickyPageBar.vue'
 import ChipNav from '@/components/utils/ChipNav.vue'
 
@@ -29,16 +30,18 @@ const isDesktop = useMediaQuery('(min-width: 1280px)')
 onMounted(markAsSeen)
 
 // ── Lightbox ──
-const lightboxSrc = ref('')
-const lightboxAlt = ref('')
-const lightboxOpen = ref(false)
+const pictures = ref<ScreenshotItem[]>([])
+const zoomed = ref<number | null>(null)
 
+/** Opens the picture clicked, with the others of its version to step through. */
 function onContentClick(e: MouseEvent) {
-  const img = (e.target as HTMLElement).closest('img')
-  if (!img) return
-  lightboxSrc.value = img.src
-  lightboxAlt.value = img.alt || ''
-  lightboxOpen.value = true
+  const button = (e.target as HTMLElement).closest('.changelog-shot')
+  if (!button) return
+  const images = [
+    ...(e.currentTarget as HTMLElement).querySelectorAll<HTMLImageElement>('.changelog-shot img'),
+  ]
+  pictures.value = images.map(({ src, alt }) => ({ name: '', src, alt, caption: alt }))
+  zoomed.value = images.findIndex((img) => button.contains(img))
 }
 
 const generatedEntries: Record<
@@ -66,10 +69,13 @@ for (const [path, url] of Object.entries(rawImages)) {
 function resolveImagePaths(html: string, loc: string): string {
   const localeImages = imagesByLocale[loc] ?? {}
   const fallbackImages = imagesByLocale.de ?? {}
-  return html.replace(/<img\s+src="\.\/images\/([^"]+)"\s+alt="([^"]*)"/g, (_, filename, alt) => {
+  // Each picture sits in a button that opens it, so it can be reached by keyboard.
+  // `alt` is already escaped for an attribute.
+  return html.replace(/<img\s+src="\.\/images\/([^"]+)"\s+alt="([^"]*)"\s*\/?>/g, (_, filename, alt) => {
     const resolved = localeImages[filename] ?? fallbackImages[filename]
     const src = resolved ?? `./images/${filename}`
-    return `<img src="${src}" alt="${alt}" role="img" aria-label="${alt}" loading="lazy"`
+    const label = t('preauth.landing.lightbox.open', { title: alt })
+    return `<button type="button" class="changelog-shot" aria-label="${label}"><img src="${src}" alt="${alt}" loading="lazy"></button>`
   })
 }
 
@@ -144,6 +150,9 @@ useAdaptiveCarouselHeight(carouselApi)
 
 function onCarouselInit(api: UnwrapRefCarouselApi) {
   carouselApi.value = api
+  // The page can open on an older version (its address names one), while the
+  // carousel always starts on the first slide.
+  api?.scrollTo(mobileSlide.value, true)
   api?.on('select', () => {
     const index = api!.selectedScrollSnap()
     mobileSlide.value = index
@@ -212,7 +221,14 @@ watch(activeIndex, (index) => {
       <div class="mx-auto max-w-3xl">
         <Carousel class="w-full" @init-api="onCarouselInit" :opts="{ watchDrag: true }">
           <CarouselContent class="items-start">
-            <CarouselItem v-for="entry in entries" :key="entry.version" class="basis-full">
+            <!-- The other versions wait out of sight: their links and pictures are
+                 no tab stops until they are on. -->
+            <CarouselItem
+              v-for="(entry, index) in entries"
+              :key="entry.version"
+              :inert="index !== mobileSlide"
+              class="basis-full"
+            >
               <EntryContent :entry="entry" />
             </CarouselItem>
           </CarouselContent>
@@ -264,12 +280,7 @@ watch(activeIndex, (index) => {
     </template>
 
     <!-- Image lightbox -->
-    <Dialog v-model:open="lightboxOpen">
-      <DialogScrollContent class="max-w-4xl p-2">
-        <DialogTitle class="sr-only">{{ lightboxAlt }}</DialogTitle>
-        <img :src="lightboxSrc" :alt="lightboxAlt" class="w-full rounded-md" />
-      </DialogScrollContent>
-    </Dialog>
+    <ScreenshotLightbox v-model:index="zoomed" :items="pictures" />
   </div>
 </template>
 
@@ -306,23 +317,35 @@ watch(activeIndex, (index) => {
   line-height: 1.625;
 }
 
-.changelog-content :deep(img) {
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
+.changelog-content :deep(.changelog-shot) {
+  display: block;
   margin-top: 1rem;
   margin-bottom: 1rem;
   max-width: 22rem;
-  max-height: 20rem;
   width: 100%;
-  object-fit: cover;
-  object-position: top;
+  border-radius: var(--radius);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   cursor: zoom-in;
   transition: box-shadow 0.2s;
 }
 
-.changelog-content :deep(img:hover) {
+.changelog-content :deep(.changelog-shot:hover) {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
+.changelog-content :deep(.changelog-shot:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.changelog-content :deep(.changelog-shot img) {
+  display: block;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  max-height: 20rem;
+  width: 100%;
+  object-fit: cover;
+  object-position: top;
 }
 
 .changelog-content :deep(a) {

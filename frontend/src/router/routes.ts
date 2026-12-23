@@ -40,7 +40,11 @@ declare module 'vue-router' {
     routerViewKey?: string | ((route: RouteLocationNormalizedLoadedGeneric) => string)
     /** `lib/page-head.ts` asks search engines not to index the page or follow its links. */
     noindex?: boolean
-    /** The page's `<title>`, as an i18n key; `lib/page-head.ts` keeps it in the current locale. */
+    /**
+     * The page's `<title>`, as an i18n key; `lib/page-head.ts` puts " · WirkSam"
+     * behind it. Only for a page without breadcrumbs: the others are titled
+     * after their last one.
+     */
     titleKey?: string
   }
 }
@@ -337,6 +341,9 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'tasks',
           component: () => import('@/views/tasks/TasksView.vue'),
           meta: {
+            // Search, filters and calendar position live in the query: keyed by the
+            // full path, every letter typed would remount the page and drop focus.
+            routerViewKey: 'tasks',
             breadcrumbs: [{ title: 'Tasks', titleKey: 'duties.tasks.title' }],
           },
         },
@@ -494,6 +501,8 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'reporting',
           component: () => import('@/views/admin/ReportingView.vue'),
           meta: {
+            // The date range goes into the query; a new page for it would drop focus.
+            routerViewKey: 'reporting',
             requiresEventManager: true,
             breadcrumbs: [
               { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
@@ -525,17 +534,20 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           path: 'tasks/:taskId',
           name: 'print-task',
           component: () => import('@/views/print/PrintTaskView.vue'),
+          meta: { titleKey: 'duties.events.detail.nav.print' },
         },
         {
           path: 'events/:eventId',
           name: 'print-event',
           component: () => import('@/views/print/PrintEventView.vue'),
+          meta: { titleKey: 'duties.events.detail.nav.print' },
         },
         {
           // A shared list's notice; readable by whoever may read the list.
           path: 'lists/:listId',
           name: 'print-list',
           component: () => import('@/views/print/PrintListView.vue'),
+          meta: { titleKey: 'duties.events.detail.nav.print' },
         },
       ],
     },
@@ -545,16 +557,6 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
       redirect: { name: 'landing' },
       component: () => import('@/layout/NoLayout.vue'),
       children: [
-        {
-          path: '404',
-          name: 'not-found',
-          component: () => import('@/views/NotFoundView.vue'),
-        },
-        {
-          path: 'invite/:token',
-          name: 'invite-accept',
-          component: () => import('@/views/events/InviteAcceptView.vue'),
-        },
         // Both describe the signed-in account, so both need one: without it the
         // view has no status to read and fell back to "not approved", telling a
         // signed-out visitor their registration had been turned down.
@@ -563,6 +565,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'account-suspended',
           component: () => import('@/views/AccountSuspendedView.vue'),
           beforeEnter: authGuard,
+          meta: { titleKey: 'common.accountSuspended.title' },
         },
         // Same screen, other reason: the account is waiting in (or was turned
         // away from) the approval queue. The view reads which from the store.
@@ -571,6 +574,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'account-pending',
           component: () => import('@/views/AccountSuspendedView.vue'),
           beforeEnter: authGuard,
+          meta: { titleKey: 'navigation.user.actions.account' },
         },
       ],
     },
@@ -589,16 +593,19 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           path: 'login',
           name: 'login',
           component: () => import('@/views/auth/LoginView.vue'),
+          meta: { titleKey: 'auth.login.title' },
         },
         {
           path: 'register',
           name: 'register',
           component: () => import('@/views/auth/RegisterView.vue'),
+          meta: { titleKey: 'auth.register.title' },
         },
         {
           path: 'forgot-password',
           name: 'forgot-password',
           component: () => import('@/views/auth/ForgotPasswordView.vue'),
+          meta: { titleKey: 'auth.forgotPassword.title' },
         },
         // Both of these carry their secret in `?token=`, matching the links the
         // backend mails out. A route param would put the token in the URL a
@@ -607,11 +614,20 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           path: 'reset-password',
           name: 'reset-password',
           component: () => import('@/views/auth/ResetPasswordView.vue'),
+          meta: { titleKey: 'auth.resetPassword.title' },
         },
         {
           path: 'verify-email',
           name: 'verify-email',
           component: () => import('@/views/auth/VerifyEmailView.vue'),
+          meta: { titleKey: 'auth.verifyEmail.pending.title' },
+        },
+        // Signed out it is one of these split screens; signed in, a card of its own.
+        {
+          path: 'invite/:token',
+          name: 'invite-accept',
+          component: () => import('@/views/events/InviteAcceptView.vue'),
+          meta: { titleKey: 'duties.events.invite.signedOutTitle' },
         },
       ],
     },
@@ -620,6 +636,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
       name: 'select-event',
       component: () => import('@/views/events/SelectEventView.vue'),
       beforeEnter: authGuard,
+      meta: { titleKey: 'duties.selectEvent.pick.title' },
     },
 
     // The guest pages: a shared list's public link, and the page a guest
@@ -656,10 +673,27 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
       ],
     },
 
-    // Catch-all route - redirect to 404 in no layout
+    // Unknown addresses, in the guest pages' frame: it carries the name and the
+    // language switch, which someone with a mistyped link needs, and nothing
+    // that asks for an account. Rendered where they are instead of redirected,
+    // so the address stays in the bar and can be corrected.
     {
-      path: '/:pathMatch(.*)*',
-      redirect: { name: 'not-found' },
+      path: '/',
+      component: () => import('@/layout/GuestLayout.vue'),
+      children: [
+        {
+          path: '404',
+          name: 'not-found',
+          component: () => import('@/views/NotFoundView.vue'),
+          meta: { noindex: true, titleKey: 'common.errors.notFound.subtitle' },
+        },
+        {
+          path: ':pathMatch(.*)*',
+          name: 'unknown-address',
+          component: () => import('@/views/NotFoundView.vue'),
+          meta: { noindex: true, titleKey: 'common.errors.notFound.subtitle' },
+        },
+      ],
     },
   ]
 }

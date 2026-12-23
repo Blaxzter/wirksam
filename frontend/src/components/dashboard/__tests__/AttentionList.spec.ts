@@ -7,7 +7,7 @@ import { teamsPageLocation } from '@/composables/useTeams'
 
 import AttentionList from '@/components/dashboard/AttentionList.vue'
 
-import { type AttentionItem, attentionItems } from '@/lib/dashboard'
+import { type AttentionItem, attentionItems, attentionShiftsRoute } from '@/lib/dashboard'
 import i18n from '@/locales/i18n'
 
 /**
@@ -87,8 +87,8 @@ describe('AttentionList', () => {
         .findAllComponents(RouterLinkStub)
         .find((c) => c.attributes('data-testid') === id)!
         .props('to')
-    expect(to('attention-empty')).toEqual({ name: 'tasks', query: { hide_full: 'true' } })
-    expect(to('attention-short')).toEqual({ name: 'tasks', query: { hide_full: 'true' } })
+    expect(to('attention-empty')).toEqual(attentionShiftsRoute('empty', 7))
+    expect(to('attention-short')).toEqual(attentionShiftsRoute('short', 7))
     expect(to('attention-requests')).toEqual({
       name: 'event-settings',
       params: { eventId: 'e7' },

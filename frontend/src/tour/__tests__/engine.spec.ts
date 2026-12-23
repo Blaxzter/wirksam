@@ -252,6 +252,19 @@ describe('tour engine', () => {
     expect(document.querySelector('.driver-popover')).not.toBeNull()
   })
 
+  it('puts focus on Next, so that Enter goes on instead of ending the tour', async () => {
+    const router = makeRouter()
+    await router.push('/')
+    await router.isReady()
+    const controller = createTourController(router)
+    document.body.innerHTML = DASHBOARD_DOM
+
+    controller.start('helper')
+    await settle()
+    expect(document.activeElement).toBe(nextButton())
+    controller.stop()
+  })
+
   it('labels Next from the step when it has copy, and generically when it has none', async () => {
     // Asserted against `i18n` rather than against the English strings: the
     // wording is the copy agents' to change, and what this pins is the

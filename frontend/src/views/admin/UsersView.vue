@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { useMediaQuery } from '@vueuse/core'
 import { Search, X } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
+import { useDialog } from '@/composables/useDialog'
 import { useRegistrationPolicy } from '@/composables/useRegistrationPolicy'
+
+import Button from '@/components/ui/button/Button.vue'
+import Input from '@/components/ui/input/Input.vue'
 
 import DeleteUserDialog from '@/components/admin/users/DeleteUserDialog.vue'
 import RejectUserDialog from '@/components/admin/users/RejectUserDialog.vue'
-import UsersGroupedList from '@/components/admin/users/UsersGroupedList.vue'
 import UserStatsCards from '@/components/admin/users/UserStatsCards.vue'
+import UsersGroupedList from '@/components/admin/users/UsersGroupedList.vue'
 import UsersTable from '@/components/admin/users/UsersTable.vue'
 import ListPagination from '@/components/data-table/ListPagination.vue'
 import StickyPageBar from '@/components/layout/StickyPageBar.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
 
 import type { UserCounts, UserListResponse, UserRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
@@ -30,6 +32,7 @@ const SEARCH_DEBOUNCE_MS = 300
 const { t } = useI18n()
 const { get, patch, post, delete: del } = useAuthenticatedClient()
 const { policy } = useRegistrationPolicy()
+const { confirm, confirmDestructive } = useDialog()
 
 const isDesktop = useMediaQuery('(min-width: 768px)')
 
@@ -56,8 +59,7 @@ const reasonMode = ref<'registration' | 'suspension'>('registration')
  * the mode was on, in which case they must stay reachable.
  */
 const showQueue = computed(
-  () =>
-    policy.value?.mode === 'approval' || counts.value.pending > 0 || counts.value.rejected > 0,
+  () => policy.value?.mode === 'approval' || counts.value.pending > 0 || counts.value.rejected > 0,
 )
 
 const showDeleteDialog = ref(false)
@@ -77,39 +79,37 @@ const currentSectionLabel = computed(() => {
   return t(keys[statusFilter.value])
 })
 
-const statusOptions = computed<Array<{ value: StatusFilter; label: string; count: number }>>(
-  () => [
-    { value: 'all', label: t('admin.users.filters.all'), count: counts.value.all },
-    ...(showQueue.value
-      ? [
-          {
-            value: 'pending' as const,
-            label: t('admin.users.filters.pending'),
-            count: counts.value.pending,
-          },
-        ]
-      : []),
-    {
-      value: 'active',
-      label: t('admin.users.filters.active'),
-      count: counts.value.active,
-    },
-    ...(showQueue.value
-      ? [
-          {
-            value: 'rejected' as const,
-            label: t('admin.users.filters.rejected'),
-            count: counts.value.rejected,
-          },
-        ]
-      : []),
-    {
-      value: 'suspended',
-      label: t('admin.users.filters.suspended'),
-      count: counts.value.suspended,
-    },
-  ],
-)
+const statusOptions = computed<Array<{ value: StatusFilter; label: string; count: number }>>(() => [
+  { value: 'all', label: t('admin.users.filters.all'), count: counts.value.all },
+  ...(showQueue.value
+    ? [
+        {
+          value: 'pending' as const,
+          label: t('admin.users.filters.pending'),
+          count: counts.value.pending,
+        },
+      ]
+    : []),
+  {
+    value: 'active',
+    label: t('admin.users.filters.active'),
+    count: counts.value.active,
+  },
+  ...(showQueue.value
+    ? [
+        {
+          value: 'rejected' as const,
+          label: t('admin.users.filters.rejected'),
+          count: counts.value.rejected,
+        },
+      ]
+    : []),
+  {
+    value: 'suspended',
+    label: t('admin.users.filters.suspended'),
+    count: counts.value.suspended,
+  },
+])
 
 const replaceUser = (updated: UserRead) => {
   const idx = users.value.findIndex((u) => u.id === updated.id)
@@ -182,9 +182,31 @@ const patchUserRoles = async (user: UserRead, role: 'admin') => {
   }
 }
 
-const toggleAdmin = (user: UserRead) => patchUserRoles(user, 'admin')
+/** Handing somebody the whole platform asks first; taking the role back does not. */
+const toggleAdmin = async (user: UserRead) => {
+  if (!user.roles.includes('admin')) {
+    const name = user.name ?? user.email ?? ''
+    const ok = await confirm({
+      title: t('admin.users.makeAdminConfirm', { name }),
+      text: t('admin.users.makeAdminHint', { name }),
+      confirmText: t('admin.users.makeAdmin'),
+    })
+    if (!ok) return
+  }
+  await patchUserRoles(user, 'admin')
+}
 
+/** Locking somebody out asks first; letting them back in does not. */
 const toggleActive = async (user: UserRead) => {
+  if (user.is_active) {
+    const name = user.name ?? user.email ?? ''
+    const ok = await confirmDestructive({
+      title: t('admin.users.deactivateConfirm', { name }),
+      text: t('admin.users.deactivateHint', { name }),
+      confirmText: t('admin.users.deactivate'),
+    })
+    if (!ok) return
+  }
   updatingId.value = user.id
   try {
     const body: Record<string, unknown> = { is_active: !user.is_active }
@@ -311,7 +333,6 @@ onMounted(loadUsers)
       :show-queue="showQueue"
     />
 
-
     <div class="flex items-baseline justify-between pt-4">
       <h2 class="text-lg font-semibold">
         {{ currentSectionLabel }}
@@ -324,13 +345,12 @@ onMounted(loadUsers)
          element only sticks within its parent. -->
     <StickyPageBar class="-mt-5 space-y-3">
       <div class="relative">
-        <Search
-          class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        />
+        <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           v-model="searchInput"
           type="search"
           :placeholder="t('admin.users.searchPlaceholder')"
+          :aria-label="t('admin.users.searchPlaceholder')"
           class="pl-9 pr-9"
           data-testid="users-search"
         />
@@ -354,7 +374,7 @@ onMounted(loadUsers)
           @click="setStatus(option.value)"
         >
           {{ option.label }}
-          <span class="ml-1.5 text-xs opacity-70">{{ option.count }}</span>
+          <span class="ml-1.5 text-xs">{{ option.count }}</span>
         </Button>
       </div>
     </StickyPageBar>

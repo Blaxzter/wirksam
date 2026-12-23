@@ -13,6 +13,7 @@ import {
   UsersRound,
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -23,6 +24,7 @@ import Badge from '@/components/ui/badge/Badge.vue'
 import Button from '@/components/ui/button/Button.vue'
 
 import TeamJoinButton from '@/components/tasks/TeamJoinButton.vue'
+import { shiftsLabel } from '@/components/tasks/shifts-label'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
 import type { FeedShiftEntry, FeedTaskItem, ShiftWindowResponse } from '@/client/types.gen'
@@ -31,15 +33,17 @@ import { statusVariant } from '@/lib/status'
 
 import WeekDayColumns from './WeekDayColumns.vue'
 import type { DayColumn, DayShiftEntry } from './WeekDayColumns.vue'
+import type { ShiftFilter } from './staffing'
 
 const props = defineProps<{
   task: FeedTaskItem
   visibleDays?: number
   hideFullShifts?: boolean
+  /** Show only the shifts this lets through. */
+  shiftFilter?: ShiftFilter
 }>()
 
 const emit = defineEmits<{
-  navigate: [task: FeedTaskItem]
   delete: [task: FeedTaskItem]
   clickShift: [slotId: string, task: FeedTaskItem]
   teamJoined: []
@@ -145,18 +149,6 @@ const days = computed<DayColumn[]>(() => {
   return result
 })
 
-/**
- * What there is to book, over every shift still to come rather than the days
- * on screen: a task whose only shift is ten days out is listed, and saying
- * "0 available" next to it read as "nothing to book here".
- */
-const shiftsLabel = computed(() => {
-  const open = props.task.open_shifts ?? 0
-  if (open > 0) return t('duties.tasks.quickView.openShifts', { count: open }, open)
-  if (props.task.next_shift_date) return t('duties.tasks.quickView.allTaken')
-  return t('duties.tasks.quickView.noUpcoming')
-})
-
 /** Same rule as the chips' (`WeekDayColumns`): no limit means room. */
 function hasRoom(shift: DayShiftEntry): boolean {
   if (!shift.maxBookings) return true
@@ -170,6 +162,8 @@ function hasRoom(shift: DayShiftEntry): boolean {
  * one card move there on request.
  */
 const nextShiftBeyond = computed<string | null>(() => {
+  // A filtered card opens on its first match already.
+  if (props.shiftFilter) return null
   const next = props.hideFullShifts ? props.task.next_open_shift_date : props.task.next_shift_date
   if (!next) return null
   const onScreen = days.value.some((day) =>
@@ -277,20 +271,26 @@ watch(
     class="overflow-hidden rounded-lg border bg-card transition-colors hover:bg-muted/30"
   >
     <div class="flex flex-col md:flex-row md:min-h-[260px]">
-      <!-- Top/Left: Task Info -->
+      <!-- Top/Left: Task Info. The name's link covers all of it; what else can
+           be pressed here lies above the link (`z-10`). -->
       <div
         data-testid="task-row-info"
-        class="flex cursor-pointer flex-col justify-between border-b p-4 md:w-56 md:shrink-0 md:border-b-0 md:border-r"
-        @click="emit('navigate', task)"
+        class="relative flex flex-col justify-between border-b p-4 md:w-56 md:shrink-0 md:border-b-0 md:border-r"
       >
         <div class="space-y-2">
           <div class="flex items-start justify-between gap-2">
-            <h3 :id="nameId" class="text-sm font-semibold leading-tight line-clamp-2 break-words">
-              {{ task.name }}
-            </h3>
+            <h2 class="min-w-0 text-sm font-semibold leading-tight break-words">
+              <RouterLink
+                :id="nameId"
+                :to="{ name: 'task-detail', params: { eventId: task.id } }"
+                class="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset"
+              >
+                {{ task.name }}
+              </RouterLink>
+            </h2>
             <div v-if="canManage" class="flex shrink-0 items-center gap-1">
-              <ShieldCheck class="h-3.5 w-3.5 text-primary" />
-              <Badge :variant="statusVariant(task.status)" class="text-[10px]">
+              <ShieldCheck class="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <Badge :variant="statusVariant(task.status)" class="text-[11px]">
                 {{ t(`duties.tasks.statuses.${task.status ?? 'draft'}`) }}
               </Badge>
             </div>
@@ -365,11 +365,11 @@ watch(
 
           <div class="space-y-1">
             <div v-if="task.location" class="flex items-center gap-1 text-xs text-muted-foreground">
-              <MapPin class="h-3 w-3 shrink-0" />
+              <MapPin class="h-3 w-3 shrink-0" aria-hidden="true" />
               <span class="truncate">{{ task.location }}</span>
             </div>
             <div v-if="task.category" class="flex items-center gap-1 text-xs text-muted-foreground">
-              <Tag class="h-3 w-3 shrink-0" />
+              <Tag class="h-3 w-3 shrink-0" aria-hidden="true" />
               <span class="truncate">{{ task.category }}</span>
             </div>
           </div>
@@ -385,19 +385,22 @@ watch(
             :my-status="task.my_team_status"
             variant="link"
             size="sm"
-            class="h-auto min-w-0 justify-start px-0 text-xs font-semibold whitespace-normal text-left"
+            class="relative z-10 h-auto min-w-0 justify-start px-0 text-left text-xs font-semibold whitespace-normal max-md:min-h-11"
             @joined="emit('teamJoined')"
           />
           <span v-else class="text-xs text-muted-foreground" data-testid="task-row-shifts-label">
-            {{ shiftsLabel }}
+            {{ shiftsLabel(task, t) }}
           </span>
-          <HintTooltip v-if="canAdminEvent" :label="t('duties.tasks.delete')">
+          <HintTooltip
+            v-if="canAdminEvent"
+            :label="t('duties.tasks.deleteNamed', { name: task.name })"
+          >
             <Button
               variant="ghost"
               size="icon"
-              class="h-6 w-6"
-              :aria-label="t('duties.tasks.delete')"
-              @click.stop="emit('delete', task)"
+              class="relative z-10 size-7 max-md:-my-2 max-md:-mr-2 max-md:size-11"
+              :aria-label="t('duties.tasks.deleteNamed', { name: task.name })"
+              @click="emit('delete', task)"
             >
               <Trash2 class="h-3.5 w-3.5 text-destructive" />
             </Button>
@@ -413,6 +416,8 @@ watch(
           :visible-days="numDays"
           :expanded="expanded"
           :hide-full-shifts="hideFullShifts"
+          :shift-filter="shiftFilter"
+          :task-name="task.name"
           :team-name="task.team_name"
           :book-before-start="(task.vouchers_per_shift ?? 0) > 0 && !canManage"
           :event-timezone="task.event_timezone"

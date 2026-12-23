@@ -1,22 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { ArrowLeftIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 
 import { useAppConfig } from '@/composables/useAppConfig'
 
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 
-const router = useRouter()
+import LegalPage from '@/components/layout/preauth/LegalPage.vue'
+
 const { t } = useI18n()
 const config = useAppConfig()
-
-const goBackToHome = () => {
-  router.push({ name: 'landing' })
-}
 
 const responsibleBlock = computed(() => {
   return [
@@ -40,66 +34,52 @@ const contactBlock = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between">
-      <div class="space-y-2">
-        <h1 class="text-3xl font-bold">{{ $t('preauth.impressum.title') }}</h1>
-        <p class="text-muted-foreground">
-          {{ $t('preauth.impressum.subtitle') }}
-        </p>
-      </div>
-      <Button @click="goBackToHome" variant="ghost" size="sm" class="gap-2">
-        <ArrowLeftIcon class="h-4 w-4" />
-        {{ $t('preauth.impressum.backToHome') }}
-      </Button>
-    </div>
+  <LegalPage
+    :title="$t('preauth.impressum.title')"
+    :subtitle="$t('preauth.impressum.subtitle')"
+  >
+    <!-- Responsible person -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-semibold sm:text-2xl">{{ $t('preauth.impressum.responsible.title') }}</h2>
+      <Card>
+        <CardContent class="text-muted-foreground whitespace-pre-line">
+          {{ responsibleBlock }}
+        </CardContent>
+      </Card>
+    </section>
 
-    <div class="space-y-8 max-w-prose">
-      <!-- Responsible person -->
-      <section class="space-y-3">
-        <h2 class="text-2xl font-semibold">{{ $t('preauth.impressum.responsible.title') }}</h2>
-        <Card>
-          <CardContent class="text-muted-foreground whitespace-pre-line">
-            {{ responsibleBlock }}
-          </CardContent>
-        </Card>
-      </section>
+    <!-- Contact -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-semibold sm:text-2xl">{{ $t('preauth.impressum.contact.title') }}</h2>
+      <Card>
+        <CardContent class="text-muted-foreground whitespace-pre-line">
+          {{ contactBlock }}
+        </CardContent>
+      </Card>
+    </section>
 
-      <!-- Contact -->
-      <section class="space-y-3">
-        <h2 class="text-2xl font-semibold">{{ $t('preauth.impressum.contact.title') }}</h2>
-        <Card>
-          <CardContent class="text-muted-foreground whitespace-pre-line">
-            {{ contactBlock }}
-          </CardContent>
-        </Card>
-      </section>
+    <!-- Disclaimer -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-semibold sm:text-2xl">{{ $t('preauth.impressum.disclaimer.title') }}</h2>
+      <p class="text-muted-foreground">{{ $t('preauth.impressum.disclaimer.content') }}</p>
+    </section>
 
-      <!-- Disclaimer -->
-      <section class="space-y-3">
-        <h2 class="text-2xl font-semibold">{{ $t('preauth.impressum.disclaimer.title') }}</h2>
-        <p class="text-muted-foreground">{{ $t('preauth.impressum.disclaimer.content') }}</p>
-      </section>
+    <!-- Liability for content -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-semibold sm:text-2xl">{{ $t('preauth.impressum.liability.title') }}</h2>
+      <p class="text-muted-foreground">{{ $t('preauth.impressum.liability.content') }}</p>
+    </section>
 
-      <!-- Liability for content -->
-      <section class="space-y-3">
-        <h2 class="text-2xl font-semibold">{{ $t('preauth.impressum.liability.title') }}</h2>
-        <p class="text-muted-foreground">{{ $t('preauth.impressum.liability.content') }}</p>
-      </section>
+    <!-- Liability for links -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-semibold sm:text-2xl">{{ $t('preauth.impressum.links.title') }}</h2>
+      <p class="text-muted-foreground">{{ $t('preauth.impressum.links.content') }}</p>
+    </section>
 
-      <!-- Liability for links -->
-      <section class="space-y-3">
-        <h2 class="text-2xl font-semibold">{{ $t('preauth.impressum.links.title') }}</h2>
-        <p class="text-muted-foreground">{{ $t('preauth.impressum.links.content') }}</p>
-      </section>
-
-      <!-- Copyright -->
-      <section class="space-y-3">
-        <h2 class="text-2xl font-semibold">{{ $t('preauth.impressum.copyright.title') }}</h2>
-        <p class="text-muted-foreground">{{ $t('preauth.impressum.copyright.content') }}</p>
-      </section>
-    </div>
-  </div>
+    <!-- Copyright -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-semibold sm:text-2xl">{{ $t('preauth.impressum.copyright.title') }}</h2>
+      <p class="text-muted-foreground">{{ $t('preauth.impressum.copyright.content') }}</p>
+    </section>
+  </LegalPage>
 </template>
-
-<style scoped></style>

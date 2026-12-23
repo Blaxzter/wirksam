@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
 /**
  * A roster filling up — the idea behind the product, drawn rather than
  * screenshotted.
@@ -15,8 +17,10 @@
  * `opacity` and `transform` animate, so nothing here can reflow the pane.
  */
 
-/** Days across, shifts down — the same axes as the real board. */
-const DAYS = ['Fr', 'Sa', 'So'] as const
+const { t } = useI18n()
+
+/** Days across, shifts down — the same axes, and day names, as the real board. */
+const DAYS = [0, 1, 2] as const
 const TIMES = ['09:00', '11:30', '14:00', '16:30'] as const
 
 /**
@@ -55,7 +59,7 @@ function delayFor(cell: number, place: number): string {
         :key="day"
         class="text-[0.6875rem] font-semibold tracking-wide text-hero-foreground/70 uppercase"
       >
-        {{ day }}
+        {{ t(`preauth.landing.hero.board.days.${day}`) }}
       </p>
     </div>
 

@@ -66,6 +66,12 @@
         "info": {
             "okText": "OK",
             "title": "Information"
+        },
+        "unsaved": {
+            "cancel": "Weiter bearbeiten",
+            "confirm": "Verwerfen",
+            "text": "Was du hier geändert hast, ist noch nicht gespeichert.",
+            "title": "Änderungen verwerfen?"
         }
     },
     "errors": {
@@ -90,7 +96,7 @@
             "unauthorized": "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an.",
             "updateProject": "Projekt konnte nicht aktualisiert werden",
             "updateTask": "Aufgabe konnte nicht aktualisiert werden",
-            "validation": "Bitte prüfe deine Eingabe: {message}"
+            "validation": "Etwas an deiner Eingabe stimmt noch nicht. Bitte prüfe sie und versuche es noch einmal."
         },
         "boundary": {
             "description": "Diese Seite konnte wegen eines unerwarteten Fehlers nicht angezeigt werden.",
@@ -157,6 +163,7 @@
         "endDateBeforeStart": "Das Enddatum muss nach dem Startdatum liegen",
         "invalid": "Bitte sieh dir diese Eingabe noch einmal an.",
         "invalidDate": "Bitte ein gültiges Datum wählen.",
+        "invalidTime": "Bitte eine Uhrzeit wie 09:00 eingeben.",
         "listMax": "Wähle höchstens {max} aus.",
         "listMin": "Wähle mindestens {min} aus.",
         "numberMax": "Höchstens {max}, bitte.",

@@ -17,7 +17,7 @@ function goToPreferences() {
 <template>
   <Card>
     <CardHeader>
-      <CardTitle class="flex items-center gap-2">
+      <CardTitle as="h2" class="flex items-center gap-2">
         <Bell class="h-5 w-5" />
         {{ t('notifications.settings.title') }}
       </CardTitle>

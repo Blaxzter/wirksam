@@ -1,21 +1,15 @@
-import { computed, markRaw, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { defineStore } from 'pinia'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
 
 import { useAuth } from '@/composables/useAuth'
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 import { type Palette, usePalette } from '@/composables/usePalette'
 
-import ActionToast from '@/components/ui/sonner/ActionToast.vue'
-
 import type { EventRead, UserProfile } from '@/client/types.gen'
 import type { AuthUser } from '@/lib/auth-session'
 import type { EventRole } from '@/lib/event-roles'
 import i18n from '@/locales/i18n'
-import { whenTourIsOver } from '@/tour/quiet'
 
 // `User` is the name the components that render the signed-in identity already
 // import; it now points at our own shape instead of the identity provider's.
@@ -24,12 +18,8 @@ export type { AuthUser, AuthUser as User }
 export const useAuthStore = defineStore('auth', () => {
   const session = useAuth()
   const { get, put } = useAuthenticatedClient()
-  const { t } = useI18n()
-  const router = useRouter()
   const loading = ref(false)
   const profileLoading = ref(false)
-  const pendingJoinRequestCount = ref(0)
-  let joinRequestToastShown = false
 
   const isAuthenticated = computed(() => session.isAuthenticated.value)
   const user = computed(() => session.user.value)
@@ -154,7 +144,6 @@ export const useAuthStore = defineStore('auth', () => {
       // A plain read. Accounts are created by registering, not by turning up
       // with a token from somewhere else, so there is nothing to upsert here.
       const response = await get<{ data: UserProfile }>({ url: '/users/me' })
-      profile.value = response.data
 
       // The session carries an identity only when it was minted by a sign-in.
       // After a reload it is restored from a cookie, which says who you are to
@@ -173,8 +162,17 @@ export const useAuthStore = defineStore('auth', () => {
         usePalette().value = response.data.theme as Palette
       }
 
-      // Resolve the selected event (best-effort, non-blocking)
-      void loadSelectedEvent(response.data.selected_event_id ?? null)
+      // The event before the profile, and both awaited: the router guard asks
+      // whether the selected event is over, and without it the first page would
+      // open on an ended event and the next click bounce to the picker. A
+      // failure leaves no event, which the guard lets through.
+      await loadSelectedEvent(response.data.selected_event_id ?? null)
+      // Signed out while it was loading: nothing to put back.
+      if (!isAuthenticated.value) {
+        selectedEvent.value = null
+        return null
+      }
+      profile.value = response.data
 
       return response.data
     })()
@@ -211,37 +209,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /**
-   * Nudge the user about join requests waiting on them.
-   *
-   * Replaces the old platform-wide "users pending approval" prompt: with open
-   * signup there is nothing to approve at the account level, only at the event
-   * level — and that lands on whoever runs the event, not on the superadmin.
-   */
-  const notifyPendingJoinRequests = (count: number) => {
-    pendingJoinRequestCount.value = count
-    if (count <= 0 || joinRequestToastShown) return
-    joinRequestToastShown = true
-    // Held rather than dropped while a guided tour is on screen. `loadFeed()`
-    // fires this the moment the organiser's dashboard settles, which is exactly
-    // when the tour's first step lands: an `Infinity`-duration toast then sits
-    // over the popover *and* has both its buttons killed by driver's
-    // `.driver-active * { pointer-events: none }`, so the visitor's first act
-    // inside the product is a click that does nothing. Outside a tour —
-    // every visit but a demo's first — `whenTourIsOver` is a plain call.
-    whenTourIsOver(() => {
-      toast.custom(markRaw(ActionToast), {
-        duration: Infinity,
-        componentProps: {
-          message: t('dashboard.home.joinRequestToast.message', { count }, count),
-          actionLabel: t('dashboard.home.joinRequestToast.action'),
-          dismissLabel: t('dashboard.home.joinRequestToast.dismiss'),
-          onAction: () => router.push({ name: 'my-events', query: { tab: 'requests' } }),
-        },
-      })
-    })
-  }
-
   watch(isAuthenticated, (next) => {
     if (!next) {
       profile.value = null
@@ -268,8 +235,6 @@ export const useAuthStore = defineStore('auth', () => {
     canManageEvent,
     isEventOwner,
     isEventMember,
-    pendingJoinRequestCount,
-    notifyPendingJoinRequests,
     loading,
     profileLoading,
     selectedEventId,

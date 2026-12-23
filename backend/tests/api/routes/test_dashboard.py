@@ -20,6 +20,7 @@ from app.models.task import Task
 from app.models.task_manager import TaskManager
 from app.models.user import User
 from tests.fixtures.client import act_as
+from tests.fixtures.clock import set_instant
 
 TOMORROW = dt.date.today() + dt.timedelta(days=1)
 YESTERDAY = dt.date.today() - dt.timedelta(days=1)
@@ -435,6 +436,66 @@ class TestDashboardFeed:
         r = await async_client.get("/api/v1/dashboard/feed")
 
         assert r.json()["attention"]["empty_shifts_soon"] == 0
+
+    async def test_attention_leaves_out_shifts_that_are_over(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_task: Task,
+        test_admin_user: User,
+        as_event_admin: None,
+        wall_clock: Callable[[dt.datetime], None],
+    ):
+        """The task list behind the two counts shows nothing that has ended."""
+        wall_clock(dt.datetime.combine(TOMORROW, dt.time(12, 0)))
+        times = {
+            "over": (dt.time(9, 0), dt.time(12, 0)),
+            "on": (dt.time(11, 0), dt.time(13, 0)),
+            "all day": (None, None),
+            "past midnight": (dt.time(10, 0), dt.time(2, 0)),
+        }
+        for title, (start, end) in times.items():
+            await _add_shift(
+                db_session, test_task, title=f"empty {title}", start=start, end=end
+            )
+            short = await _add_shift(
+                db_session, test_task, title=f"short {title}", start=start, end=end
+            )
+            await _book(db_session, short, test_admin_user)
+
+        r = await async_client.get("/api/v1/dashboard/feed")
+
+        attention = r.json()["attention"]
+        assert attention["empty_shifts_soon"] == 3
+        assert attention["short_shifts_soon"] == 3
+
+    async def test_attention_judges_each_shift_on_its_own_clock(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_task: Task,
+        test_event: Event,
+        as_event_admin: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        """At 12:00 UTC a shift until 13:30 is over in Berlin, not in London."""
+        set_instant(monkeypatch, dt.datetime(2026, 7, 1, 12, 0))
+        await _add_shift(
+            db_session,
+            test_task,
+            date=dt.date(2026, 7, 1),
+            start=dt.time(9, 0),
+            end=dt.time(13, 30),
+        )
+
+        counts = {}
+        for zone in ("Europe/Berlin", "Europe/London"):
+            test_event.timezone = zone
+            await db_session.flush()
+            r = await async_client.get("/api/v1/dashboard/feed")
+            counts[zone] = r.json()["attention"]["empty_shifts_soon"]
+
+        assert counts == {"Europe/Berlin": 0, "Europe/London": 1}
 
     async def test_reports_pending_join_requests(
         self, async_client: AsyncClient, as_admin: None

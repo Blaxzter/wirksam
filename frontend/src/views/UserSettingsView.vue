@@ -3,7 +3,6 @@
   <DefineSectionContent v-slot="{ id }">
     <div class="space-y-6" :data-testid="`section-${id}`">
       <template v-if="id === 'profile'">
-        <CurrentProfileCard :user="user" />
         <EditProfileForm :user="user" @profile-updated="handleProfileUpdated" />
       </template>
 
@@ -56,7 +55,12 @@
       <!-- Pinned under the top bar: a section can run long, and the pills are
            the only way to the next one besides swiping. -->
       <StickyPageBar class="mb-4">
-        <ChipNav v-model="mobileSlide" :items="chipItems" />
+        <ChipNav
+          v-model="mobileSlide"
+          :items="chipItems"
+          role="navigation"
+          :aria-label="$t('user.settings.nav.label')"
+        />
       </StickyPageBar>
 
       <div class="mx-auto max-w-3xl">
@@ -75,11 +79,14 @@
       <!-- Nav in left gutter -->
       <div class="row-start-2 flex justify-end pr-8">
         <nav
+          :aria-label="$t('user.settings.nav.label')"
           class="w-44 sticky top-[calc(var(--demo-banner-height,0px)+var(--app-header-height,4rem)+2rem)] self-start space-y-1"
         >
           <button
             v-for="item in visibleNavItems"
             :key="item.id"
+            type="button"
+            :aria-current="activeSection === item.id ? 'true' : undefined"
             @click="activeSection = item.id"
             class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors text-left"
             :class="[
@@ -134,7 +141,6 @@ import ActiveSessionsCard from '@/components/account/user/ActiveSessionsCard.vue
 import AppearanceCard from '@/components/account/user/AppearanceCard.vue'
 import CalendarSyncCard from '@/components/account/user/CalendarSyncCard.vue'
 import ChangePasswordCard from '@/components/account/user/ChangePasswordCard.vue'
-import CurrentProfileCard from '@/components/account/user/CurrentProfileCard.vue'
 import DataExportCard from '@/components/account/user/DataExportCard.vue'
 import DeleteAccountCard from '@/components/account/user/DeleteAccountCard.vue'
 import EditProfileForm from '@/components/account/user/EditProfileForm.vue'

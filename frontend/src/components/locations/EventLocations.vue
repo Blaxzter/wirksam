@@ -18,6 +18,7 @@ import LocationFormDialog from '@/components/locations/LocationFormDialog.vue'
 
 import type { LocationRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { rememberPlace } from '@/lib/keep-focus'
 
 /**
  * The "Locations" tab of the event settings: every place of the event as a
@@ -49,6 +50,8 @@ function openEdit(location: LocationRead) {
 }
 
 async function remove(location: LocationRead) {
+  if (deletingId.value) return
+  const keepFocus = rememberPlace(document.activeElement)
   const confirmed = await confirmDestructive({
     title: t('locations.settings.deleteConfirm', { name: location.name }),
     text: t('locations.settings.deleteHint'),
@@ -59,6 +62,8 @@ async function remove(location: LocationRead) {
   try {
     await del({ url: `/locations/${location.id}` })
     invalidateLocations(props.eventId)
+    // The row goes with its button.
+    keepFocus()
     toast.success(t('locations.toast.deleted'))
   } catch (error) {
     toastApiError(error)
@@ -72,14 +77,14 @@ async function remove(location: LocationRead) {
   <Card data-testid="section-event-locations">
     <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-3">
       <div class="min-w-0 space-y-1">
-        <CardTitle class="flex items-center gap-2">
+        <CardTitle as="h2" class="flex items-center gap-2">
           <MapPin class="h-5 w-5 shrink-0" />
           {{ t('locations.settings.title') }}
         </CardTitle>
         <CardDescription>{{ t('locations.settings.description') }}</CardDescription>
       </div>
       <Button data-testid="btn-add-location" @click="openCreate">
-        <Plus class="mr-1.5 h-4 w-4" />
+        <Plus class="h-4 w-4" />
         {{ t('locations.settings.add') }}
       </Button>
     </CardHeader>
@@ -140,8 +145,8 @@ async function remove(location: LocationRead) {
             <Button
               variant="ghost"
               size="icon"
-              class="text-muted-foreground hover:text-destructive size-8"
-              :disabled="deletingId === location.id"
+              class="text-muted-foreground hover:text-destructive size-8 aria-disabled:opacity-50"
+              :aria-disabled="deletingId === location.id || undefined"
               :aria-label="`${t('locations.settings.delete')}: ${location.name}`"
               :data-testid="`btn-delete-location-${location.id}`"
               @click="remove(location)"

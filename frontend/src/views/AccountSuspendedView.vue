@@ -150,10 +150,10 @@ const handleDeleteAccount = async () => {
         class="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-left"
         data-testid="suspension-reason"
       >
-        <p class="mb-1 text-xs font-medium text-destructive-foreground">
+        <p class="mb-1 text-xs font-medium text-destructive">
           {{ t('common.accountSuspended.reasonLabel') }}
         </p>
-        <p class="text-sm text-destructive-foreground">{{ reason }}</p>
+        <p class="text-sm text-foreground">{{ reason }}</p>
       </div>
 
       <div
@@ -198,19 +198,22 @@ const handleDeleteAccount = async () => {
 
       <div
         v-if="errorMessage"
-        class="mt-4 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive-foreground"
+        class="mt-4 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+        role="alert"
       >
         {{ errorMessage }}
       </div>
 
       <ResponsiveDialog v-model:open="showDeleteDialog">
         <ResponsiveDialogTrigger as-child>
-          <button
+          <Button
             data-testid="btn-delete-account"
-            class="mt-6 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-destructive hover:underline"
+            variant="link"
+            size="sm"
+            class="mt-6 text-muted-foreground underline hover:text-destructive"
           >
             {{ t('common.accountSuspended.deleteAccount') }}
-          </button>
+          </Button>
         </ResponsiveDialogTrigger>
         <ResponsiveDialogContent>
           <ResponsiveDialogHeader>
