@@ -25,6 +25,9 @@ from app.logic.csv_export import plain_text, to_csv
         ("Kim\n=1+1", "Kim\n'=1+1"),
         ("Kim\r\n=1+1", "Kim\r\n'=1+1"),
         ("=1;=2", "'=1;'=2"),
+        # A name can be a signed number, and it is the first cell of its line.
+        ("+1", "'+1"),
+        ("-1.50", "'-1.50"),
     ],
 )
 def test_a_formula_becomes_text(value: str, expected: str):
@@ -42,8 +45,6 @@ def test_a_formula_becomes_text(value: str, expected: str):
         "2026-06-12",
         "a = b",
         "2.50",
-        "-1.50",
-        "+4915112345",
     ],
 )
 def test_ordinary_values_stay_as_they_are(value: str):

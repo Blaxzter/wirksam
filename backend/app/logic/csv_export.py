@@ -14,16 +14,14 @@ from collections.abc import Iterable, Sequence
 # semicolon, a tab or a line break can open a cell of its own.
 _FORMULA_START = re.compile(r'(^|[;\t\r\n])(?=[ "]*[=+\-@\uff1d\uff0b\uff0d\uff20])')
 
-_NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
-
 
 def plain_text(value: str) -> str:
     """The value with an apostrophe before anything a spreadsheet would run.
 
-    Numbers stay as they are, so a column can still be summed.
+    A signed number gets one too: split at semicolons, the whole line is one
+    cell, and a name like "+1" would open it. Hours carry no sign, so their
+    columns can still be summed.
     """
-    if _NUMBER.fullmatch(value):
-        return value
     return _FORMULA_START.sub(r"\1'", value)
 
 
