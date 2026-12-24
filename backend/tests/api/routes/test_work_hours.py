@@ -279,6 +279,24 @@ class TestEventHours:
         assert lines[0].startswith("Volunteer Name,Volunteer Email,Role")
         assert "Test User,test@example.com,member,1,2.00,0.50,2.50,0,0.00" in lines
 
+    async def test_csv_export_keeps_a_formula_in_a_name_as_text(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_user: User,
+        as_event_admin: None,
+    ):
+        test_user.name = "=1+1"
+        db_session.add(test_user)
+        await _log(db_session, test_event, test_user, 30)
+
+        r = await async_client.get(f"/api/v1/events/{test_event.id}/hours/export")
+
+        assert r.status_code == 200
+        lines = r.text.strip().splitlines()
+        assert "'=1+1,test@example.com,member,0,0.00,0.50,0.50,0,0.00" in lines
+
     async def test_csv_export_needs_admin(
         self,
         async_client: AsyncClient,

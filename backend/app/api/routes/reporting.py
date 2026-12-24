@@ -1,8 +1,6 @@
 # pyright: reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownParameterType=false, reportMissingParameterType=false, reportUnknownArgumentType=false
 # SQLAlchemy column-level selects produce types that basedpyright cannot resolve.
-import csv
 import datetime as dt
-import io
 import uuid
 from typing import Any
 
@@ -16,6 +14,7 @@ from app.api.deps import CurrentUser, DBDep
 from app.core.errors import raise_problem
 from app.crud.booking import person_name_sql
 from app.logic.admin import audit
+from app.logic.csv_export import to_csv
 from app.logic.event_scope import get_manageable_event_ids
 from app.logic.work_hours import shift_minutes
 from app.models.booking import Booking
@@ -163,9 +162,7 @@ async def reporting_export(
     result = await session.execute(query)
     rows = result.all()
 
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(
+    content = to_csv(
         [
             "Booking ID",
             "Status",
@@ -182,10 +179,8 @@ async def reporting_export(
             "Category",
             "Task Name",
             "Booked Via",
-        ]
-    )
-    for row in rows:
-        writer.writerow(
+        ],
+        (
             [
                 str(row.booking_id),
                 row.status,
@@ -203,11 +198,12 @@ async def reporting_export(
                 row.task_name or "",
                 row.booked_via or "",
             ]
-        )
+            for row in rows
+        ),
+    )
 
-    output.seek(0)
     return StreamingResponse(
-        iter([output.getvalue()]),
+        iter([content]),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=bookings-report.csv"},
     )
