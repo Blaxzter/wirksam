@@ -123,6 +123,27 @@ class TestReportingRoutes:
         lines = r.text.strip().split("\n")
         assert len(lines) >= 2  # header + at least one data row
 
+    async def test_reporting_export_keeps_formulas_as_text(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        as_admin: None,
+        test_booking: Booking,
+        test_user: User,
+    ):
+        """What people typed never opens as a formula in a spreadsheet."""
+        test_user.name = "=1+1"
+        test_booking.cancellation_reason = "Krank;@SUM(A1)"
+        db_session.add_all([test_user, test_booking])
+        await db_session.flush()
+
+        r = await async_client.get("/api/v1/reporting/export")
+
+        rows = {row["Booking ID"]: row for row in csv.DictReader(io.StringIO(r.text))}
+        row = rows[str(test_booking.id)]
+        assert row["Volunteer Name"] == "'=1+1"
+        assert row["Cancellation Reason"] == "Krank;'@SUM(A1)"
+
     async def test_reporting_export_with_date_filter(
         self, async_client: AsyncClient, as_admin: None
     ):

@@ -1,6 +1,4 @@
-import csv
 import datetime as dt
-import io
 import uuid
 
 from fastapi import APIRouter, Query
@@ -13,6 +11,7 @@ from app.crud.event import event as crud_event
 from app.crud.event_membership import event_membership as crud_membership
 from app.crud.user import user as crud_user
 from app.crud.work_log import work_log as crud_work_log
+from app.logic.csv_export import to_csv
 from app.logic.permissions import require_event_role, require_event_visible
 from app.logic.work_hours import event_hours, volunteer_hours
 from app.models.event import Event
@@ -60,9 +59,7 @@ async def export_event_hours(
     await require_event_role(current_user, session, event_id, minimum="admin")
     rows = await event_hours(session, event_id)
 
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(
+    content = to_csv(
         [
             "Volunteer Name",
             "Volunteer Email",
@@ -73,10 +70,8 @@ async def export_event_hours(
             "Total Hours",
             "Upcoming Shifts",
             "Upcoming Hours",
-        ]
-    )
-    for r in rows:
-        writer.writerow(
+        ],
+        (
             [
                 r.name or "",
                 r.email or "",
@@ -88,12 +83,13 @@ async def export_event_hours(
                 r.upcoming_shift_count,
                 _hours(r.upcoming_shift_minutes),
             ]
-        )
+            for r in rows
+        ),
+    )
 
     filename = f"hours-{event.start_date.isoformat()}.csv"
-    output.seek(0)
     return StreamingResponse(
-        iter([output.getvalue()]),
+        iter([content]),
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
