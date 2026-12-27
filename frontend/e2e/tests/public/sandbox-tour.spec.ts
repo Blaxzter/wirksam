@@ -223,6 +223,8 @@ test.describe('guided tour', () => {
 
     expect(routes.length).toBeGreaterThanOrEqual(8)
     expect(routes.some((r) => r.includes('/app/tasks'))).toBe(true)
+    expect(routes.some((r) => /^\/app\/manage\/[^/]+\/people$/.test(r))).toBe(true)
+    expect(routes.some((r) => /^\/app\/manage\/[^/]+\/hours$/.test(r))).toBe(true)
     expect(routes.some((r) => r.includes('/app/reporting'))).toBe(true)
 
     await expect(page.locator('.driver-popover')).toBeHidden()

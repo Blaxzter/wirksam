@@ -9,6 +9,7 @@
 import { expect, test } from '../../fixtures.js'
 import { expectNoA11yViolations } from '../../helpers/a11y.js'
 import {
+  type EventRead,
   type TaskWithShifts,
   addMember,
   api,
@@ -58,13 +59,6 @@ test.describe('a11y – admin routes', () => {
     await expectNoA11yViolations(page, { label: 'time zone picker (/app/events/create)' })
   })
 
-  test('event detail / settings', async ({ adminPage: page, workerEvent }) => {
-    await page.goto(`/app/event-settings/${workerEvent.id}`)
-    await expect(page.getByTestId('page-heading')).toBeVisible()
-    await expect(page.getByTestId('tab-details')).toBeVisible()
-    await expectNoA11yViolations(page, { label: 'admin event settings (/app/event-settings/:id)' })
-  })
-
   test('event picker', async ({ adminPage: page }) => {
     await page.goto('/app/select-event?mode=switch')
     await expect(page.getByTestId('page-heading')).toBeVisible()
@@ -87,32 +81,6 @@ test.describe('a11y – admin routes', () => {
     await page.goto('/app/settings')
     await expect(page.getByTestId('page-heading')).toBeVisible()
     await expectNoA11yViolations(page, { label: 'admin settings (/app/settings)' })
-  })
-
-  test('admin user management', async ({ adminPage: page }) => {
-    await page.goto('/app/admin/users')
-    await expect(page.getByTestId('users-table')).toBeVisible()
-    await expectNoA11yViolations(page, { label: 'admin users (/app/admin/users)' })
-  })
-
-  test('platform overview', async ({ adminPage: page }) => {
-    await page.goto('/app/admin')
-    await expect(page.getByTestId('overview-system')).toBeVisible()
-    await expect(page.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'false')
-    await expectNoA11yViolations(page, { label: 'platform overview (/app/admin)' })
-  })
-
-  test('platform activity and admin log', async ({ adminPage: page }) => {
-    await page.goto('/app/admin/activity')
-    await expect(page.getByTestId('audit-log').getByRole('heading', { level: 2 })).toBeVisible()
-    // Both halves load on their own; scan once neither shows its skeleton.
-    await expect(
-      page.getByTestId('audit-log-table').or(page.getByTestId('audit-log-empty')),
-    ).toBeVisible()
-    await expect(
-      page.getByTestId('activity-item').first().or(page.getByTestId('activity-feed-empty')),
-    ).toBeVisible()
-    await expectNoA11yViolations(page, { label: 'platform activity (/app/admin/activity)' })
   })
 
   test('platform events, with a row menu and the owner dialog open', async ({
@@ -151,6 +119,91 @@ test.describe('a11y – admin routes', () => {
   })
 })
 
+// Both admin areas have frames of their own, the event's in a colour somebody
+// picked and the platform's dark in either theme, so each page is scanned twice.
+const COLOR_SCHEMES = ['light', 'dark'] as const
+
+test.describe('a11y – event area', () => {
+  let event: EventRead
+
+  test.beforeEach(async ({ adminPage: page }) => {
+    event = await createEvent(page, uniqueName('E2E a11y Area'), 'published', 'private')
+    await api(page, 'PATCH', `/events/${event.id}`, { primary_color: 'violet' })
+  })
+
+  test.afterEach(async () => {
+    await deleteEvent(event.id).catch(() => {})
+  })
+
+  for (const [section, ready] of [
+    ['', 'manage-overview'],
+    ['/people', 'event-member-row'],
+    ['/details', 'btn-save-event'],
+    ['/hours', 'manage-section-hours'],
+    ['/locations', 'manage-section-locations'],
+    ['/map', 'map-editor-empty'],
+  ] as const) {
+    for (const colorScheme of COLOR_SCHEMES) {
+      test(`${section || 'overview'}, ${colorScheme}`, async ({ adminPage: page }) => {
+        await page.emulateMedia({ colorScheme })
+        await page.goto(`/app/manage/${event.id}${section}`)
+        await expect(page.getByTestId(ready)).toBeVisible()
+        await expect(page.locator('html')).toHaveAttribute('data-event-primary', 'violet')
+        await expectNoA11yViolations(page, {
+          label: `event area (/app/manage/:id${section}), ${colorScheme}`,
+        })
+      })
+    }
+  }
+})
+
+test.describe('a11y – platform area', () => {
+  for (const colorScheme of COLOR_SCHEMES) {
+    test(`overview, ${colorScheme}`, async ({ adminPage: page }) => {
+      await page.emulateMedia({ colorScheme })
+      await page.goto('/app/admin')
+      await expect(page.getByTestId('overview-system')).toBeVisible()
+      await expect(page.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'false')
+      await expectNoA11yViolations(page, {
+        label: `platform overview (/app/admin), ${colorScheme}`,
+      })
+    })
+
+    test(`users, ${colorScheme}`, async ({ adminPage: page }) => {
+      await page.emulateMedia({ colorScheme })
+      await page.goto('/app/admin/users')
+      await expect(page.getByTestId('users-table')).toBeVisible()
+      await expectNoA11yViolations(page, {
+        label: `platform users (/app/admin/users), ${colorScheme}`,
+      })
+    })
+
+    test(`activity and log, ${colorScheme}`, async ({ adminPage: page }) => {
+      await page.emulateMedia({ colorScheme })
+      await page.goto('/app/admin/activity')
+      await expect(page.getByTestId('audit-log').getByRole('heading', { level: 2 })).toBeVisible()
+      // Both halves load on their own; scan once neither shows its skeleton.
+      await expect(
+        page.getByTestId('audit-log-table').or(page.getByTestId('audit-log-empty')),
+      ).toBeVisible()
+      await expect(
+        page.getByTestId('activity-item').first().or(page.getByTestId('activity-feed-empty')),
+      ).toBeVisible()
+      await expectNoA11yViolations(page, {
+        label: `platform activity (/app/admin/activity), ${colorScheme}`,
+      })
+    })
+  }
+
+  // In light the list is scanned with its row menu, above.
+  test('events, dark', async ({ adminPage: page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/app/admin/events')
+    await expect(page.getByTestId('platform-events-table')).toBeVisible()
+    await expectNoA11yViolations(page, { label: 'platform events (/app/admin/events), dark' })
+  })
+})
+
 // The Teams page with something on it: a team with a requirement and a waiting
 // request, then the review dialog. Its own event, so the worker event never
 // gains a team (that would add a sidebar entry to every later scan).
@@ -184,7 +237,7 @@ test.describe('a11y – admin teams', () => {
   })
 })
 
-// The event settings' Vouchers tab: the voucher rules and who has how many.
+// The event area's Vouchers page: the voucher rules and who has how many.
 // Its own event with a task that earns vouchers and one that takes them, so
 // the worker event never gains a voucher entry in the navigation.
 test.describe('a11y – admin event vouchers', () => {
@@ -207,11 +260,11 @@ test.describe('a11y – admin event vouchers', () => {
         await api(page, 'PATCH', `/tasks/${task.id}`, body)
       }
 
-      await page.goto(`/app/event-settings/${event.id}?tab=vouchers`)
+      await page.goto(`/app/manage/${event.id}/vouchers`)
       await expect(page.getByTestId('section-event-voucher-rules')).toBeVisible()
       await expect(page.getByTestId('section-event-vouchers')).toBeVisible()
       await expectNoA11yViolations(page, {
-        label: 'admin event vouchers (/app/event-settings/:id?tab=vouchers)',
+        label: 'admin event vouchers (/app/manage/:id/vouchers)',
       })
     } finally {
       for (const id of tasks) await deleteTask(page, id).catch(() => {})

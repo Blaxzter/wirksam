@@ -7,7 +7,7 @@ related: guide/volunteer-start, guide/first-event, feature/people-in-charge, fea
 
 A role always belongs to one event. Someone who organises one event can help at another as a member.
 
-It all lives in the event's settings on the People tab: open requests, everyone taking part, the hours and the invitations. Organisers get there through "Manage Events" and the pencil icon next to the event.
+It all lives under "Manage event" on the People page: open requests, the invitations and everyone taking part. To get to another event, open "My events" and choose "Manage" on its entry.
 
 ## The three roles
 
@@ -19,7 +19,7 @@ Whoever creates an event is its owner, and every event has exactly one. Anyone w
 
 You change a role with the menu next to the name in the list of people. The person gets a message about it.
 
-![The People tab with the list of everyone taking part and their roles](shot:event-people)
+![The People page with the list of everyone taking part and their roles](shot:event-people)
 
 For a single task there are also [people in charge](/features/people-in-charge). That doesn't change anyone's role: a member looks after this one task and otherwise stays a member. You can invite someone who isn't in the event yet for this directly, by email address.
 
@@ -47,19 +47,19 @@ You choose this when creating the event, under "Who can see this event". It's pr
 
 A [shared list](/features/shared-lists) works in a private event too. Anyone with its link can sign up for the shifts on it without an account, and sees nothing else of the event.
 
-Others only see a public event once its status on the Details tab is "Published". Publishing sends everyone in the event a message.
+Others only see a public event once its status on the Details page is "Published". Publishing sends everyone in the event a message.
 
 From then on the event is listed on the "Select an event" page on the Discover tab. Anyone who wants to take part taps "Ask to join" there. This is how organisers find out:
 
 - They get a message.
 - Their home screen shows a note.
-- The People tab shows the number of open requests.
+- The menu shows the number of open requests next to "Manage event" and next to "People".
 
 Under "Requests to join" you decide with "Let in" or "Decline". Someone you let in becomes a member. The person hears the outcome either way.
 
 ## Handing over, leaving, removing
 
-Only the owner sees "Hand over this event" on the People tab.
+Only the owner sees "Hand over this event" on the People page.
 
 1. Choose someone there who is already taking part. Their role doesn't matter.
 2. Tap "Hand over" and confirm.
@@ -129,7 +129,7 @@ A draft or an archived event stays hidden from everyone who isn't in it. A new a
 
 ### Can we make a private event public later?
 
-Yes. In the event's settings on the Details tab, choose "Public" under "Who can see this event" and save.
+Yes. Under "Manage event", on the Details page, choose "Public" under "Who can see this event" and save.
 
 It works the other way round too: a private event disappears from Discover, and people who are already in stay in. A copy for next year takes the setting from the original.
 

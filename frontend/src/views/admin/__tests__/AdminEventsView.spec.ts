@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { RouterLinkStub, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,12 +9,15 @@ import i18n from '@/locales/i18n'
 import AdminEventsView from '@/views/admin/AdminEventsView.vue'
 
 /**
- * Deleting from "Manage events": the owner confirms once and the owner's route
+ * "My events" lists one's own events only, for a superadmin too, and opens
+ * their admin area.
+ *
+ * Deleting from it: the owner confirms once and the owner's route
  * deletes; a superadmin on an event they do not own is refused there, so they
  * get the critical confirmation and the platform route instead.
  */
 
-const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+const api = vi.hoisted(() => ({ get: vi.fn(), delete: vi.fn() }))
 vi.mock('@/composables/useAuthenticatedClient', () => ({ useAuthenticatedClient: () => api }))
 
 const dialog = vi.hoisted(() => ({ confirmDestructive: vi.fn() }))
@@ -26,9 +29,10 @@ vi.mock('@vueuse/core', async (importOriginal) => ({
   useMediaQuery: () => ref(true),
 }))
 
+const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => router,
 }))
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -56,26 +60,34 @@ function event(over: Partial<EventRead> = {}): EventRead {
     is_expired: false,
     is_featured: false,
     my_role: 'owner',
+    can_manage: true,
     ...over,
   } as EventRead
 }
 
-/** The table row, reduced to its delete button. */
+/** The table row, reduced to two of its buttons. */
 const RowStub = defineComponent({
   props: { event: { type: Object, required: true } },
-  emits: ['delete'],
+  emits: ['edit', 'delete'],
   setup(props, { emit }) {
     return () =>
-      h('button', {
-        'data-testid': `stub-delete-${(props.event as EventRead).id}`,
-        onClick: () => emit('delete', props.event),
-      })
+      h('span', [
+        h('button', {
+          'data-testid': `stub-edit-${(props.event as EventRead).id}`,
+          onClick: () => emit('edit', props.event),
+        }),
+        h('button', {
+          'data-testid': `stub-delete-${(props.event as EventRead).id}`,
+          onClick: () => emit('delete', props.event),
+        }),
+      ])
   },
 })
 
 const passthrough = { template: '<div><slot /></div>' }
 const stubs = {
   AdminEventRow: RowStub,
+  RouterLink: RouterLinkStub,
   DateRangePicker: true,
   ListPagination: true,
   ResponsiveDialog: {
@@ -115,6 +127,54 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = ''
+})
+
+describe('AdminEventsView – what it lists', () => {
+  it.each([true, false])('asks for one’s own events only (superadmin: %s)', async (isAdmin) => {
+    auth.isAdmin = isAdmin
+    const w = mountView()
+    await flushPromises()
+    await w.get('[data-testid="btn-toggle-expired"]').trigger('click')
+    await flushPromises()
+
+    expect(listCalls().map(({ query }) => [query?.scope, query?.is_expired])).toEqual([
+      ['mine', false],
+      ['mine', true],
+    ])
+  })
+
+  it('tells only a superadmin where every other event is', async () => {
+    const link = mountView().get('[data-testid="link-platform-events"]')
+    expect(link.text()).toContain('every event on the platform')
+    expect(link.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'admin-events' })
+
+    auth.isAdmin = false
+    expect(mountView().find('[data-testid="link-platform-events"]').exists()).toBe(false)
+  })
+
+  it('opens the event’s admin area', async () => {
+    const w = mountView()
+    await flushPromises()
+    await w.get('[data-testid="stub-edit-e1"]').trigger('click')
+    expect(router.push).toHaveBeenCalledExactlyOnceWith({
+      name: 'manage-overview',
+      params: { eventId: 'e1' },
+    })
+  })
+
+  it('opens the members’ page of an event one only helps in', async () => {
+    auth.isAdmin = false
+    api.get.mockResolvedValue({
+      data: { items: [event({ my_role: 'member', can_manage: false })], total: 1 },
+    })
+    const w = mountView()
+    await flushPromises()
+    await w.get('[data-testid="stub-edit-e1"]').trigger('click')
+    expect(router.push).toHaveBeenCalledExactlyOnceWith({
+      name: 'event-settings',
+      params: { eventId: 'e1' },
+    })
+  })
 })
 
 describe('AdminEventsView – deleting', () => {

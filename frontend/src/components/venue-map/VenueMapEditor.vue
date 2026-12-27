@@ -114,7 +114,7 @@ import { RECT_HANDLES, type RectHandle } from '@/lib/venue-shape-edit'
 import { planSize, planSurfaceClass, sortShapes } from '@/lib/venue-shapes'
 
 /**
- * The venue map editor (event settings → "Map" tab, and the map page's edit
+ * The venue map editor (the event area's "Map" page, and the map page's edit
  * mode).
  *
  * An event has any number of plans (the grounds, one per floor, …). A plan is
@@ -138,9 +138,9 @@ import { planSize, planSurfaceClass, sortShapes } from '@/lib/venue-shapes'
  *   buttons (Tab, Enter), arrows nudge, Delete removes, `[`/`]` reorder, Q/E
  *   turn and +/- resize a decoration; pins as before.
  *
- * Two homes: the "Map" tab of the event settings, and the map page itself,
+ * Two homes: the "Map" page of the event's admin area, and the map page itself,
  * where an admin flips into editing in place. `embedded` is the latter: no
- * heading, the editor fills its parent's height, and the `actions` slot (the
+ * introduction, the editor fills its parent's height, and the `actions` slot (the
  * page's "Done" button) sits at the end of the plan row.
  *
  * Below the `lg` breakpoint the plan gets the whole height: the plans are a
@@ -1164,10 +1164,10 @@ const planActionsButton = useTemplateRef<ComponentPublicInstance>('planActionsBu
     :class="embedded ? 'flex h-full min-h-0 flex-col gap-3' : 'space-y-4'"
     data-testid="venue-map-editor"
   >
-    <div v-if="!embedded" class="space-y-1">
-      <h2 class="text-lg font-semibold">{{ t('mapEditor.settings.title') }}</h2>
-      <p class="text-muted-foreground text-sm">{{ t('mapEditor.settings.description') }}</p>
-    </div>
+    <!-- No heading here: the page around it has the same one as its title. -->
+    <p v-if="!embedded" class="text-sm text-pretty text-muted-foreground">
+      {{ t('mapEditor.settings.description') }}
+    </p>
 
     <!-- Plans and what to do with them; on the map page also "Done". -->
     <div

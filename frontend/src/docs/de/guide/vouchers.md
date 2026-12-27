@@ -20,12 +20,12 @@ Eine Aufgabe kann beides sein: Marken bringen und Marken annehmen.
 
 ## Die Regeln prüfen
 
-Sobald eine Aufgabe Marken vergibt oder annimmt, haben die Einstellungen der Veranstaltung den Tab „Marken“. Dort stehen zwei Regeln:
+Sobald eine Aufgabe Marken vergibt oder annimmt, gibt es unter „Veranstaltung verwalten“ die Seite „Marken“. Dort stehen zwei Regeln:
 
 - **Ohne Code einlösen:** [[no-code]] Für Leute, deren Handy nicht geht, wird die Person aus einer Liste gewählt. Standardmäßig dürfen das auch alle, die gerade an einer Einlösestelle Schicht haben. Ist dir das zu offen, stell auf „Nur Organisator:innen und Verantwortliche“ um.
 - **Schichten bei Aufgaben mit Marken:** [[shifts]] Standardmäßig legen, verlegen und löschen sie nur Organisator:innen, weil Schichten entscheiden, wie viele Marken jemand bekommt. Du kannst es für Verantwortliche freischalten.
 
-![Der Tab „Marken“ mit den beiden Regeln und der Übersicht, wer wie viele Marken hat](shot:vouchers-settings)
+![Die Seite „Marken“ mit den beiden Regeln und der Übersicht, wer wie viele Marken hat](shot:vouchers-settings)
 
 ## Dem Stand Bescheid sagen
 
@@ -37,6 +37,6 @@ Helfende finden ihre Marken unter „Meine Marken“ und zeigen dort ihren Code.
 
 ## Im Blick behalten und korrigieren
 
-Im Tab „Marken“ steht unter den Regeln, wer wie viele Marken hat. Über „Korrektur hinzufügen“ trägst du Marken nach oder ziehst welche ab, zum Beispiel für Hilfe beim Aufbau ohne Schicht. Eine Korrektur braucht immer einen Grund.
+Auf der Seite „Marken“ steht unter den Regeln, wer wie viele Marken hat. Über „Korrektur hinzufügen“ trägst du Marken nach oder ziehst welche ab, zum Beispiel für Hilfe beim Aufbau ohne Schicht. Eine Korrektur braucht immer einen Grund.
 
 Löschst oder verlegst du später eine schon gearbeitete Schicht, bleiben ihre Marken erhalten.

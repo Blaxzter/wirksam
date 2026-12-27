@@ -14,7 +14,7 @@ test.describe('Platform administration – overview and activity', () => {
     adminPage: page,
   }) => {
     await page.goto('/app/admin')
-    await expect(page.getByTestId('page-heading')).toHaveText('Platform overview')
+    await expect(page.getByTestId('page-heading')).toHaveText('Overview')
     for (const tile of ['accounts', 'active', 'events', 'bookings', 'list-signups', 'sandboxes']) {
       await expect(page.getByTestId(`overview-kpi-${tile}`)).toBeVisible()
     }
@@ -43,7 +43,7 @@ test.describe('Platform administration – overview and activity', () => {
     const event = await createEvent(page, name, 'published', 'public')
     try {
       await page.reload()
-      await expect(page.getByTestId('page-heading')).toHaveText('Activity & admin log')
+      await expect(page.getByTestId('page-heading')).toHaveText('Activity & log')
       const feed = page.getByTestId('activity-feed')
       await expect(feed.getByTestId('activity-item').filter({ hasText: name })).toContainText(
         `Event “${name}” created`,

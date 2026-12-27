@@ -20,6 +20,7 @@ const EVENT = {
   status: 'published',
   visibility: 'public',
   my_role: 'owner',
+  can_manage: true,
   member_count: 12,
 } as unknown as EventRead
 
@@ -43,12 +44,22 @@ beforeEach(() => {
 })
 
 describe('AdminEventCardList', () => {
-  it('shows the event and leads to its settings', () => {
+  it('shows the event and leads to its admin area', () => {
     const card = mountCards({ selectedEventId: 'e1' }).get('[data-testid="admin-event-card"]')
     expect(card.text()).toContain('12')
     // As in the table and on the printed sheets.
     expect(card.text()).toMatch(/Jul 1, 2027\s+– Jul 3, 2027/)
     expect(card.find('[data-testid="badge-current-event"]').exists()).toBe(true)
+    expect(card.findComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'manage-overview',
+      params: { eventId: 'e1' },
+    })
+  })
+
+  it('only shows the event to somebody who just helps there', () => {
+    const helping = { ...EVENT, my_role: 'member', can_manage: false } as EventRead
+    const card = mountCards({ events: [helping] }).get('[data-testid="admin-event-card"]')
+    expect(card.find('[data-testid="btn-event-menu"]').exists()).toBe(false)
     expect(card.findComponent(RouterLinkStub).props('to')).toEqual({
       name: 'event-settings',
       params: { eventId: 'e1' },
@@ -69,15 +80,16 @@ describe('AdminEventCardList', () => {
       'Summer festival',
     )
     await openMenu(w)
-    expect(item('btn-toggle-featured')).toBeNull()
     item('btn-clone-event-row')!.click()
     await flushPromises()
     expect(w.emitted('clone')).toEqual([[EVENT]])
   })
 
-  it('lets only the platform admin put an event on the home screen', async () => {
-    const w = mountCards({ canFeature: true })
+  it('leaves the home screen to the platform’s own list', async () => {
+    const w = mountCards({ events: [{ ...EVENT, is_featured: true }] })
+    expect(w.text()).not.toContain(i18n.global.t('duties.events.featured.badge'))
     await openMenu(w)
-    expect(item('btn-toggle-featured')).not.toBeNull()
+    expect(item('btn-edit-event')!.textContent).toContain('Manage')
+    expect(item('btn-toggle-featured')).toBeNull()
   })
 })

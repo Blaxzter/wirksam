@@ -82,6 +82,14 @@ async function runCriticalRowAction(page: Page, row: Locator, item: string): Pro
   await expect(page.getByTestId('critical-confirm-dialog')).toBeHidden()
 }
 
+/** The account menu, opened: the platform area is entered there. */
+async function openAccountMenu(page: Page): Promise<Locator> {
+  await page.getByTestId('nav-user-menu').click()
+  // An entry everybody has, so a missing one below is missing and not late.
+  await expect(page.getByTestId('nav-user-settings')).toBeVisible()
+  return page.getByRole('menu')
+}
+
 test.describe('Destructive – account self-deletion', () => {
   test('a user deletes their own account and loses access', async ({
     adminUser,
@@ -168,20 +176,21 @@ test.describe('Destructive – grant and revoke admin', () => {
     disposableUser,
   }) => {
     test.slow(true, TWO_PEOPLE_SLOW)
-    const adminNavLink = disposablePage.getByTestId('sidebar-link-admin-users')
-
-    // Baseline: a plain member has no nav entry. (That the route turns them
-    // away is checked at the end, once the role is gone again.)
-    await expect(adminNavLink).toBeHidden()
+    // Baseline: a plain member's account menu has no way in. (That the route
+    // turns them away is checked at the end, once the role is gone again.)
+    let menu = await openAccountMenu(disposablePage)
+    await expect(menu.getByTestId('nav-user-platform')).toHaveCount(0)
 
     const row = await findUserRow(adminPage, disposableUser.email)
     await runCriticalRowAction(adminPage, row, MENU.makeAdmin)
     await expect(row).toContainText('admin')
 
-    // A fresh load re-fetches the profile, so the sidebar picks the role up.
+    // A fresh load re-fetches the profile, so the menu picks the role up.
     await disposablePage.goto('/app/home')
-    await expect(adminNavLink).toBeVisible()
-    await adminNavLink.click()
+    menu = await openAccountMenu(disposablePage)
+    await menu.getByTestId('nav-user-platform').click()
+    await expect(disposablePage).toHaveURL(/\/app\/admin$/)
+    await disposablePage.getByTestId('sidebar-link-admin-users').click()
     await expect(disposablePage).toHaveURL(/\/app\/admin\/users/)
     await expect(disposablePage.getByTestId('users-table')).toBeVisible()
 
@@ -190,7 +199,8 @@ test.describe('Destructive – grant and revoke admin', () => {
 
     await disposablePage.goto('/app/admin/users')
     await expect(disposablePage).toHaveURL(/\/app\/home/)
-    await expect(adminNavLink).toBeHidden()
+    menu = await openAccountMenu(disposablePage)
+    await expect(menu.getByTestId('nav-user-platform')).toHaveCount(0)
   })
 })
 

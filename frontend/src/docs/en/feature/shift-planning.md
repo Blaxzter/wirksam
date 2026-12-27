@@ -45,7 +45,7 @@ For "Location", "No location" is selected to begin with. You can also choose:
 - "New location…", which creates one on the spot
 - "Other (type it in)…" for free text
 
-You look after places in the event's settings on the "Locations" tab, with a description, address, map link and contact. Volunteers see all that when they open a shift.
+You look after places under "Manage event" on the Locations page, with a description, address, map link and contact. Volunteers see all that when they open a shift.
 
 > Only these places appear on the [venue map](/features/venue-map) and in the "Location" filter of the task list. Typed-in text stays plain text.
 
@@ -134,7 +134,7 @@ Once a booked shift has started, only organisers can change it.
 
 ### What if the whole event moves?
 
-Enter a new start date under "Shift Dates" in its settings. Every task, shift and availability entry then moves by the same number of days.
+Open "Manage event", go to the Details page and enter a new start date in the "Move the whole event" card. Every task, shift and availability entry then moves by the same number of days.
 
 ### Do we have to publish each shift separately?
 

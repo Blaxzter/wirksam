@@ -76,6 +76,7 @@ import type {
   TaskRead,
 } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { manageRoute } from '@/lib/areas'
 import { durationOptions } from '@/lib/shift-durations'
 import { timeZoneLabel } from '@/lib/timezones'
 
@@ -1132,8 +1133,8 @@ async function handleSubmit() {
     prefilled = ''
     // The menu follows the selected event: left on the original, "People" beside
     // the copy would open the original's people. Selecting it also reads the
-    // profile again, which holds your role per event; without that the settings
-    // show only the Details tab until a reload.
+    // profile again, which holds your role per event; without that nobody gets
+    // into the copy's admin area.
     const selected = await authStore.setSelectedEvent(res.data.event.id).then(
       () => true,
       () => false,
@@ -1167,7 +1168,8 @@ async function handleSubmit() {
     }
     if (selected) parts.push(t('duties.events.nowShown'))
     toast.success(parts.join(' '))
-    void router.push({ name: 'event-settings', params: { eventId: res.data.event.id } })
+    // To the overview, which says what the copy still needs.
+    void router.push(manageRoute(res.data.event.id))
   } catch (error) {
     toastApiError(error)
   } finally {

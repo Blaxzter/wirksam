@@ -6,13 +6,13 @@ related: feature/venue-map, guide/first-event, guide/next-year, feature/shift-pl
 
 ## Orte anlegen
 
-Öffne „Veranstaltungen verwalten“, auf dem Handy unter „Mehr“, und tippe bei deiner Veranstaltung auf den Stift. Im Tab „Orte“ legst du mit „Ort hinzufügen“ jeden Einsatzort an, zum Beispiel Eingang, Küche oder Hauptbühne.
+Öffne „Veranstaltung verwalten“, auf dem Handy unter „Mehr“. Auf der Seite „Orte“ legst du mit „Ort hinzufügen“ jeden Einsatzort an, zum Beispiel Eingang, Küche oder Hauptbühne.
 
 Ein Name reicht. Beschreibung, Adresse und Ansprechperson sehen Helfende später, wenn sie eine Schicht öffnen.
 
 ## Plan anlegen
 
-Wechsle zum Tab „Lageplan“ und wähle „Plan hinzufügen“. Gib dem Plan einen Namen, zum Beispiel „Gelände“, und wähle, wie du startest:
+Wechsle zur Seite „Lageplan“ und wähle „Plan hinzufügen“. Gib dem Plan einen Namen, zum Beispiel „Gelände“, und wähle, wie du startest:
 
 - **„Selbst zeichnen“:** Wähle unter „Form der Zeichenfläche“ Querformat, Hochformat oder Quadrat. Das lässt sich später nicht mehr ändern.
 - **„Bild verwenden“:** Für den Grundriss oder das Foto. Ein PDF exportierst du vorher als Bild.

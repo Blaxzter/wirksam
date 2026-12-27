@@ -1,5 +1,5 @@
 /**
- * The superadmin's "All events" page against the real API, on events the test
+ * The platform area's Events page against the real API, on events the test
  * creates itself (never the worker event): find one by name, feature it and
  * take it off again, hand it to another account after confirming with reason
  * and password, and delete it the same way. A wrong password is shown in the
@@ -37,7 +37,7 @@ test.describe('Platform administration – all events', () => {
     const event = await createEvent(page, name, 'published', 'public')
     try {
       await page.goto('/app/admin/events')
-      await expect(page.getByTestId('page-heading')).toHaveText('All events')
+      await expect(page.getByTestId('page-heading')).toHaveText('Events')
       const row = await findRow(page, name, event.id)
       await expect(row.getByTestId('platform-event-time-status')).toContainText('upcoming')
 

@@ -73,7 +73,7 @@ test.describe('Venue map – on a phone', () => {
   })
 
   test('"Use a picture" brings the upload into view', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${seeded.event.id}?tab=map`)
+    await page.goto(`/app/manage/${seeded.event.id}/map`)
     await page.getByTestId('plan-add').click()
     await page.getByTestId('plan-name-input').fill(uniqueName('Grounds'))
     await page.getByTestId('plan-create-picture').click()
@@ -88,7 +88,7 @@ test.describe('Venue map – on a phone', () => {
   }) => {
     // The worker admin owns this (per-test) event; a blank plan of its own.
     const plan = await createVenuePlan(page, seeded.event.id, { name: 'Skizze', canvas: 'square' })
-    await page.goto(`/app/event-settings/${seeded.event.id}?tab=map`)
+    await page.goto(`/app/manage/${seeded.event.id}/map`)
     const editor = page.getByTestId('venue-map-editor')
     // Plans are a menu on a phone; chips would be cut off.
     await editor.getByTestId('plan-switcher-menu').tap()
@@ -175,7 +175,7 @@ test.describe('Venue map – on a phone', () => {
       { name },
     )
     try {
-      await page.goto(`/app/event-settings/${seeded.event.id}?tab=map`)
+      await page.goto(`/app/manage/${seeded.event.id}/map`)
       const editor = page.getByTestId('venue-map-editor')
       await expect(editor.getByTestId('editor-canvas')).toBeVisible()
 

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { LogOut, Moon, Sun } from '@lucide/vue'
+import { LogOut, Moon, ShieldCheck, Sun } from '@lucide/vue'
 import { useColorMode } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
 import wirksamDarkLogo from '@/assets/logo/wirksam-dark.svg'
 import wirksamLightLogo from '@/assets/logo/wirksam-light.svg'
@@ -14,6 +15,14 @@ import Button from '@/components/ui/button/Button.vue'
 
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 import LanguageSwitch from '@/components/utils/LanguageSwitch.vue'
+
+defineProps<{
+  /**
+   * The way to the platform for a superadmin, who without an event of their own
+   * gets no further than the picker and so never sees the account menu.
+   */
+  platformLink?: boolean
+}>()
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -31,6 +40,18 @@ const themeLabel = computed(() =>
   <header class="flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
     <img :src="topBarLogo" alt="WirkSam" class="h-7 w-auto lg:invisible" />
     <div class="flex items-center gap-1">
+      <HintTooltip v-if="platformLink && authStore.isAdmin" :label="t('areas.platform.manage')">
+        <Button variant="ghost" size="sm" as-child>
+          <RouterLink
+            :to="{ name: 'admin-overview' }"
+            :aria-label="t('areas.platform.manage')"
+            data-testid="btn-platform-admin"
+          >
+            <ShieldCheck class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ t('areas.platform.manage') }}</span>
+          </RouterLink>
+        </Button>
+      </HintTooltip>
       <HintTooltip :label="themeLabel">
         <Button
           variant="ghost"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight, type LucideIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { type LocationQueryRaw, RouterLink, useRoute, useRouter } from 'vue-router'
+import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -32,7 +32,6 @@ export interface NavSubItem {
   url?: string
   routeName?: string
   routeParams?: Record<string, string>
-  routeQuery?: LocationQueryRaw
   badge?: {
     text: string
     tooltip?: string
@@ -58,9 +57,13 @@ export interface NavItem {
   titleKey?: string
   url?: string
   routeName?: string
-  routeParams?: Record<string, string>
+  /** Where the entry leads, when that takes more than `routeName`. */
+  to?: RouteLocationRaw
   icon?: LucideIcon
+  /** Whether this is the page one is on; judged by `routeName` unless said here. */
   isActive?: boolean
+  /** Whether the sub-items start folded out. */
+  defaultOpen?: boolean
   items?: NavSubItem[]
   /**
    * A count that wants attention (e.g. team requests to decide), drawn like
@@ -75,18 +78,22 @@ const props = defineProps<{
   groupLabelKey?: string
   /** A heading that is a name, not a text of ours (the event's); beats the key. */
   groupLabel?: string
+  /** For a menu that is a single group: a heading would only repeat the menu's name. */
+  noLabel?: boolean
   items: NavItem[]
 }>()
 
 const resolveTitle = (item: { title: string; titleKey?: string }) =>
   item.titleKey ? t(item.titleKey) : item.title
 
+const target = (item: NavItem): RouteLocationRaw => item.to ?? { name: item.routeName }
+
 const handleSidebarToggle = (item: NavItem) => {
   if (props.open) {
-    item.isActive = !item.isActive
+    item.defaultOpen = !item.defaultOpen
   } else {
     if (item.routeName) {
-      router.push({ name: item.routeName, params: item.routeParams })
+      router.push(target(item))
     } else if (item.url) {
       window.location.href = item.url
     }
@@ -105,47 +112,33 @@ const isRouteActive = (routeName?: string, routeParams?: Record<string, string>)
   )
 }
 
-/**
- * A sub-item is current when its route is, and so is its query: the tabs of
- * one page (`?tab=people`) share a route name. A query value left
- * `undefined` means "not set", which is how the page's first tab reads.
- */
-const isSubItemActive = (subItem: NavSubItem) => {
-  if (!isRouteActive(subItem.routeName, subItem.routeParams)) return false
-  return Object.entries(subItem.routeQuery ?? {}).every(([key, value]) =>
-    value == null ? route.query[key] == null : String(route.query[key]) === String(value),
-  )
-}
+const isCurrent = (item: NavItem) => item.isActive ?? isRouteActive(item.routeName)
 
-/** Sub-items can share a route (every task, every tab), so the key takes all of it. */
+/** Sub-items can share a route (every task), so the key takes all of it. */
 const subItemKey = (subItem: NavSubItem) =>
   [
     subItem.routeName ?? subItem.url ?? '',
     JSON.stringify(subItem.routeParams ?? {}),
-    JSON.stringify(subItem.routeQuery ?? {}),
     subItem.titleKey ?? subItem.title,
   ].join('|')
 </script>
 
 <template>
   <SidebarGroup>
-    <SidebarGroupLabel>
+    <SidebarGroupLabel v-if="!noLabel">
       <span class="truncate">{{
-        props.groupLabel || $t(props.groupLabelKey ?? 'navigation.sidebar.platform')
+        props.groupLabel || $t(props.groupLabelKey ?? 'navigation.sidebar.eventSwitcher.empty')
       }}</span>
     </SidebarGroupLabel>
     <SidebarMenu>
       <template v-for="item in items" :key="item.routeName ?? item.titleKey ?? item.title">
         <!-- Direct link (no sub-items) -->
         <SidebarMenuItem v-if="!hasSubItems(item)">
-          <SidebarMenuButton
-            :tooltip="resolveTitle(item)"
-            :is-active="isRouteActive(item.routeName)"
-            as-child
-          >
+          <SidebarMenuButton :tooltip="resolveTitle(item)" :is-active="isCurrent(item)" as-child>
             <RouterLink
               v-if="item.routeName"
-              :to="{ name: item.routeName, params: item.routeParams }"
+              :to="target(item)"
+              :aria-current="isCurrent(item) ? 'page' : undefined"
               :data-testid="'sidebar-link-' + item.routeName"
             >
               <component :is="item.icon" v-if="item.icon" />
@@ -159,7 +152,7 @@ const subItemKey = (subItem: NavSubItem) =>
                 <span class="sr-only">{{ item.badgeLabel ?? item.badge }}</span>
               </span>
               <span
-                v-else-if="isRouteActive(item.routeName)"
+                v-else-if="isCurrent(item)"
                 class="ml-auto size-1.5 rounded-full bg-foreground"
               />
             </RouterLink>
@@ -171,9 +164,9 @@ const subItemKey = (subItem: NavSubItem) =>
         </SidebarMenuItem>
 
         <!-- Collapsible group (has sub-items) — split: left navigates, right toggles -->
-        <Collapsible v-else as-child :default-open="item.isActive" class="group/collapsible">
+        <Collapsible v-else as-child :default-open="item.defaultOpen" class="group/collapsible">
           <SidebarMenuItem>
-            <SidebarSplitButton :is-active="isRouteActive(item.routeName)">
+            <SidebarSplitButton :is-active="isCurrent(item)">
               <template #link>
                 <!--
                   Collapsed to icons, the name only shows on hover, as
@@ -182,7 +175,7 @@ const subItemKey = (subItem: NavSubItem) =>
                 <Tooltip v-if="item.routeName">
                   <TooltipTrigger as-child>
                     <RouterLink
-                      :to="{ name: item.routeName, params: item.routeParams }"
+                      :to="target(item)"
                       :data-testid="'sidebar-link-' + item.routeName"
                       class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-l-md p-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
                     >
@@ -226,13 +219,15 @@ const subItemKey = (subItem: NavSubItem) =>
             <CollapsibleContent>
               <SidebarMenuSub class="mr-0">
                 <SidebarMenuSubItem v-for="subItem in item.items" :key="subItemKey(subItem)">
-                  <SidebarMenuSubButton :is-active="isSubItemActive(subItem)" as-child>
+                  <SidebarMenuSubButton
+                    :is-active="isRouteActive(subItem.routeName, subItem.routeParams)"
+                    as-child
+                  >
                     <RouterLink
                       v-if="subItem.routeName"
                       :to="{
                         name: subItem.routeName,
                         params: subItem.routeParams,
-                        query: subItem.routeQuery,
                       }"
                     >
                       <span class="truncate">{{ resolveTitle(subItem) }}</span>
@@ -264,7 +259,7 @@ const subItemKey = (subItem: NavSubItem) =>
                         </TooltipContent>
                       </Tooltip>
                       <span
-                        v-else-if="isSubItemActive(subItem)"
+                        v-else-if="isRouteActive(subItem.routeName, subItem.routeParams)"
                         class="ml-auto size-1.5 rounded-full bg-foreground"
                       />
                     </RouterLink>

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import EmptyPlanCard from '@/components/dashboard/EmptyPlanCard.vue'
 
+import { manageRoute } from '@/lib/areas'
 import i18n from '@/locales/i18n'
 
 /** An event without a published task: who sees which next step. */
@@ -19,7 +20,7 @@ function mountCard(props: { canManage: boolean; draftCount: number }) {
 const links = (w: ReturnType<typeof mountCard>) =>
   w.findAllComponents(RouterLinkStub).map((link) => link.props('to'))
 
-const people = { name: 'event-settings', params: { eventId: 'e1' }, query: { tab: 'people' } }
+const people = manageRoute('e1', 'people')
 
 beforeEach(() => {
   i18n.global.locale.value = 'en'

@@ -1,5 +1,5 @@
 /**
- * E2E tests for event locations (#182): managed in the event settings, picked
+ * E2E tests for event locations (#182): managed in the event's area, picked
  * on the task forms, shown on task and shift details, and used as a feed filter.
  *
  * Every test runs as a disposable organiser in an event of its own. The feed
@@ -63,11 +63,11 @@ test.afterEach(async ({ disposablePage: page }) => {
   await deleteEvent(event.id).catch(() => {})
 })
 
-test.describe('Locations – event settings', () => {
+test.describe('Locations – managing them', () => {
   test('an organiser adds a location with a Markdown description', async ({
     disposablePage: page,
   }) => {
-    await page.goto(`/app/event-settings/${event.id}?tab=locations`)
+    await page.goto(`/app/manage/${event.id}/locations`)
     const section = page.getByTestId('section-event-locations')
     await expect(section.getByTestId('locations-empty')).toBeVisible()
 

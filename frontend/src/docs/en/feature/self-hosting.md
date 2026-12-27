@@ -66,7 +66,7 @@ SUPERADMIN_EMAILS=["you@example.org"]
 
 Register with one of these addresses, open the link in the confirmation email and choose your password on the page it opens. Confirming the address is what gives the account the platform admin role, so nobody gets it just by typing your address into the form. Then sign in with that password. Without SMTP the link is in the backend log (`docker compose logs backend`; look for "Continue the flow with this link").
 
-Signing in never gives the role, not even to an account whose address is already confirmed: that says nothing about who chose its password. If the account existed before you listed its address, use "Forgot password" and redeem the link. The role manages accounts under "User Management" and can open any event except demos. If you remove an address later, the account keeps its role.
+Signing in never gives the role, not even to an account whose address is already confirmed: that says nothing about who chose its password. If the account existed before you listed its address, use "Forgot password" and redeem the link. The role opens "Manage platform" in the account menu, manages the accounts there on the Users page and can open any event except demos. If you remove an address later, the account keeps its role.
 
 > The addresses in `SUPERADMIN_EMAILS` can sign up under every registration mode. Where the mode would turn them away or make them wait, the account waits until its confirmation link is opened, and is then approved. Set them before you restrict signup.
 
@@ -77,7 +77,7 @@ If registering says the address is already taken and you didn't create that acco
 `REGISTRATION_MODE` has three values:
 
 - `open` (the default): anyone can sign up and use the account straight away. An account alone gives no access to any event.
-- `approval`: anyone can sign up. The account waits until a platform admin approves it under "User Management".
+- `approval`: anyone can sign up. The account waits until a platform admin approves it under "Manage platform", on the Users page.
 - `invite`: only people with a valid event invitation can sign up. That means the invitation link or an open invitation to their own address.
 
 `REGISTRATION_ALLOWED_DOMAINS` limits signup in any mode to certain email domains. Separate them with commas, such as `gemeinde.de,example.org`. Empty means any domain.

@@ -6,13 +6,13 @@ related: feature/venue-map, guide/first-event, guide/next-year, feature/shift-pl
 
 ## Add your places
 
-Open "Manage Events", which is under "More" on a phone, and tap the pencil for your event. On the "Locations" tab, use "Add location" for each place people work, such as the entrance, the kitchen or the main stage.
+Open "Manage event", which is under "More" on a phone. On the Locations page, use "Add location" for each place people work, such as the entrance, the kitchen or the main stage.
 
 A name is enough. Volunteers see the description, address and contact later, when they open a shift.
 
 ## Create the map
 
-Switch to the "Map" tab and choose "Add map". Give it a name, say "Grounds", and choose how to start:
+Switch to the Map page and choose "Add map". Give it a name, say "Grounds", and choose how to start:
 
 - **"Draw it yourself":** under "Shape of the drawing area", pick landscape, portrait or square. This can't be changed later.
 - **"Use a picture":** for your floor plan or photo. Export a PDF as an image first.

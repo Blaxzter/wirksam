@@ -133,7 +133,7 @@
         },
         "invitations": {
             "body": "Lade Leute per E-Mail ein oder erstelle einen Link, den du in einer Gruppe teilen kannst. Wer ihm folgt, ist sofort dabei. Die Demo verschickt keine E-Mails, diese Karte ist also nur zum Anschauen.",
-            "next": "Wer was darf",
+            "next": "Wer wie viel hilft",
             "title": "Mehr Leute dazuholen"
         },
         "jobInfo": {
@@ -146,6 +146,7 @@
         },
         "memberHours": {
             "body": "Jede abgeschlossene Schicht zählt zu den Stunden einer Person, und du kannst Zeit nachtragen, die außerhalb des Plans geleistet wurde, etwa einen Abend Aufbau. Braucht jemand einen Nachweis über die Stunden, exportierst du die Tabelle.",
+            "next": "Wer was darf",
             "title": "Geleistete Stunden"
         },
         "newJob": {

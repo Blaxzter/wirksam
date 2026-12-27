@@ -1,8 +1,8 @@
 /**
- * E2E tests for the venue map editor (#185): event settings → "Map" tab.
+ * E2E tests for the venue map editor (#185): the event's area → "Map".
  *
  * Runs as a disposable organiser in an event of their own, selected, because
- * the sidebar's "Map" entry follows the selected event's `venue_plan_count`
+ * the everyday sidebar's "Map" entry follows the selected event's `venue_plan_count`
  * and the shared `adminUser` must not be repointed (see e2e/CLAUDE.md).
  *
  * Pins are checked through the API after each gesture: the editor updates its
@@ -44,6 +44,11 @@ async function clickCanvasAt(canvas: Locator, fx: number, fy: number) {
   await canvas.page().mouse.click(box.x + box.width * fx, box.y + box.height * fy)
 }
 
+/** What the everyday menu's "Map" entry goes by: plans with a picture or a drawing. */
+async function planCount(page: Page): Promise<number | undefined> {
+  return (await api<EventRead>(page, 'GET', `/events/${event.id}`)).venue_plan_count
+}
+
 test.beforeEach(async ({ disposablePage: page }) => {
   event = await createEvent(page, uniqueName('E2E Map Editor'), 'published', 'private', {
     start: futureDate(1),
@@ -59,11 +64,15 @@ test.afterEach(async () => {
 
 test.describe('Venue map editor', () => {
   test('add a plan, upload a picture, place and drag pins', async ({ disposablePage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}?tab=map`)
-    const editor = page.getByTestId('venue-map-editor')
-    // No plan with a picture yet, so the nav has no "Map" entry.
-    await expect(editor.getByTestId('map-editor-empty')).toBeVisible()
+    // No plan with a picture yet, so the everyday nav has no "Map" entry.
+    await page.goto('/app/home')
+    await expect(page.getByTestId('sidebar-link-manage-overview')).toBeVisible()
     await expect(page.getByTestId('sidebar-link-event-map')).toHaveCount(0)
+
+    await page.getByTestId('sidebar-link-manage-overview').click()
+    await page.getByTestId('sidebar-link-manage-map').click()
+    const editor = page.getByTestId('venue-map-editor')
+    await expect(editor.getByTestId('map-editor-empty')).toBeVisible()
 
     // ── Add a plan from a picture ──
     await editor.getByTestId('plan-add').click()
@@ -75,7 +84,7 @@ test.describe('Venue map editor', () => {
     // The side panel offers the upload big; the canvas is already there.
     await expect(editor.getByTestId('picture-card').getByTestId('plan-upload-zone')).toBeVisible()
     // A plan without a picture or a drawing still does not count.
-    await expect(page.getByTestId('sidebar-link-event-map')).toHaveCount(0)
+    expect(await planCount(page)).toBe(0)
 
     // ── Upload the picture ──
     await editor.getByTestId('plan-upload-input').first().setInputFiles(FLOORPLAN_PATH)
@@ -83,7 +92,13 @@ test.describe('Venue map editor', () => {
     await expect(canvas).toBeVisible()
     await expect(canvas.locator('image')).toHaveAttribute('href', /^blob:/)
     await expect(canvas).not.toHaveAttribute('aria-busy', 'true')
+
+    // Back in the app the entry is there, without a reload; then on with the pins.
+    await page.getByTestId('area-back').click()
     await expect(page.getByTestId('sidebar-link-event-map')).toBeVisible()
+    await page.goBack()
+    await expect(canvas).toBeVisible()
+    await expect(canvas).not.toHaveAttribute('aria-busy', 'true')
 
     // ── Place the location by clicking on the plan ──
     await editor.getByTestId(`palette-location-${location.id}`).click()

@@ -45,7 +45,7 @@ async function listTasks(page: import('@playwright/test').Page, eventId: string)
 }
 
 test.describe('Event clone – as an ordinary organiser', () => {
-  test('the new event opens with every tab, without a reload', async ({
+  test('the new event opens with every page of its area, without a reload', async ({
     disposablePage: page,
   }) => {
     // Not the worker admin: a platform admin passes every check, so a profile
@@ -69,9 +69,13 @@ test.describe('Event clone – as an ordinary organiser', () => {
       const copyId = ((await response.json()) as { event: EventRead }).event.id
       made.push(copyId)
 
-      await expect(page).toHaveURL(new RegExp(`/app/event-settings/${copyId}`))
-      await expect(page.getByTestId('tab-people')).toBeVisible()
-      await expect(page.getByTestId('tab-locations')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/app/manage/${copyId}$`))
+      await expect(page.getByTestId('manage-overview')).toBeVisible()
+      await expect(page.getByTestId('sidebar-link-manage-people')).toBeVisible()
+      await expect(page.getByTestId('sidebar-link-manage-locations')).toBeVisible()
+      // A copy is a draft; the overview says so and leads to where it is published.
+      await expect(page.getByTestId('overview-step-publish')).toHaveAttribute('data-done', 'false')
+      await page.getByTestId('sidebar-link-manage-details').click()
       await expect(page.getByTestId('btn-event-status-published')).toBeVisible()
     } finally {
       for (const id of made) await deleteEvent(id).catch(() => {})
@@ -218,8 +222,8 @@ test.describe('Event clone wizard', () => {
     }
     created.push(clone.event.id)
 
-    // The wizard hands the organiser straight to the new event's settings.
-    await expect(page).toHaveURL(new RegExp(`/app/event-settings/${clone.event.id}`))
+    // The wizard hands the organiser straight to the new event's own area.
+    await expect(page).toHaveURL(new RegExp(`/app/manage/${clone.event.id}$`))
 
     // ── the new event, read back from the API ──────────────────────────────
     const copy = await api<EventRead>(page, 'GET', `/events/${clone.event.id}`)
@@ -266,7 +270,7 @@ test.describe('Event clone wizard', () => {
     ])
     const clone = (await response.json()) as { event: EventRead }
     created.push(clone.event.id)
-    await expect(page).toHaveURL(new RegExp(`/app/event-settings/${clone.event.id}`))
+    await expect(page).toHaveURL(new RegExp(`/app/manage/${clone.event.id}$`))
 
     // Same dates, same name, same status, same task count, same shifts.
     const after = await api<EventRead>(page, 'GET', `/events/${source.id}`)

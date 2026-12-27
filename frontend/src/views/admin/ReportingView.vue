@@ -5,6 +5,8 @@ import { BarChart3, Download, EllipsisVertical } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useAuthStore } from '@/stores/auth'
+
 import { useAuthenticatedClient } from '@/composables/useAuthenticatedClient'
 
 import Button from '@/components/ui/button/Button.vue'
@@ -30,6 +32,7 @@ import { localIsoDate } from '@/lib/dashboard'
 
 const { t } = useI18n()
 const { get } = useAuthenticatedClient()
+const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -171,7 +174,13 @@ onMounted(() => {
         <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
           {{ t('admin.reporting.title') }}
         </h1>
-        <p class="text-muted-foreground">{{ t('admin.reporting.subtitle') }}</p>
+        <p class="text-muted-foreground" data-testid="reporting-subtitle">
+          {{
+            authStore.isAdmin
+              ? t('admin.reporting.subtitlePlatform')
+              : t('admin.reporting.subtitle')
+          }}
+        </p>
       </div>
       <div class="flex items-center gap-2 mt-2 sm:mt-0">
         <DateRangePicker

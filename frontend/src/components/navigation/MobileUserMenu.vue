@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { BadgeCheck, Bell, Globe, LogOut, Moon, Sun } from '@lucide/vue'
+import { ArrowLeft, BadgeCheck, Bell, Globe, LogOut, Moon, ShieldCheck, Sun } from '@lucide/vue'
 import { useColorMode } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
+import { useAdminBadgeStore } from '@/stores/adminBadge'
 import { useAuthStore } from '@/stores/auth'
 
+import { useAdminBadgeAutoRefresh } from '@/composables/useAdminBadgeAutoRefresh'
+import { useAreaNav } from '@/composables/useAreaNav'
 import { useAvatarUrl } from '@/composables/useAvatarUrl'
 import { useMenuAction } from '@/composables/useMenuAction'
 
@@ -27,8 +31,10 @@ import LegalMenuLinks from '@/components/navigation/LegalMenuLinks.vue'
 import { initials } from '@/lib/utils'
 
 const authStore = useAuthStore()
+const adminBadge = useAdminBadgeStore()
+const { area, back } = useAreaNav()
 const mode = useColorMode()
-useI18n()
+const { t } = useI18n()
 
 const user = computed(() => authStore.user)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
@@ -43,6 +49,19 @@ const avatarUrl = useAvatarUrl(() => authStore.profile)
 const menu = useMenuAction()
 
 const avatarInitials = computed(() => initials(user.value?.name || user.value?.email))
+
+/**
+ * Registrations waiting for the superadmin. Not inside the platform area: its
+ * own menu has the number there, on the page where they are decided.
+ */
+const pendingRegistrations = computed(() =>
+  authStore.isAdmin && area.value !== 'platform' ? adminBadge.pending : 0,
+)
+const pendingLabel = computed(() =>
+  t('adminPlatform.nav.pending', { count: pendingRegistrations.value }, pendingRegistrations.value),
+)
+
+useAdminBadgeAutoRefresh()
 </script>
 
 <template>
@@ -50,14 +69,24 @@ const avatarInitials = computed(() => initials(user.value?.name || user.value?.e
     <DropdownMenuTrigger as-child>
       <button
         type="button"
-        class="flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        :aria-label="$t('navigation.user.actions.account')"
+        class="relative flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-testid="mobile-user-menu"
       >
-        <Avatar class="size-9">
-          <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
+        <span class="sr-only">{{ $t('navigation.user.actions.account') }}</span>
+        <Avatar class="size-9" aria-hidden="true">
+          <AvatarImage v-if="avatarUrl" :src="avatarUrl" alt="" />
           <AvatarFallback>{{ avatarInitials }}</AvatarFallback>
         </Avatar>
+        <!-- An event's bar can be as red as the dot, so there its rim is the
+             bar's text colour, which always stands out. -->
+        <span
+          v-if="pendingRegistrations > 0"
+          class="absolute top-0 right-0 size-2.5 rounded-full bg-red-700 ring-2"
+          :class="area === 'event' ? 'ring-foreground' : 'ring-background'"
+          data-testid="platform-pending-dot"
+        >
+          <span class="sr-only">{{ pendingLabel }}</span>
+        </span>
       </button>
     </DropdownMenuTrigger>
     <DropdownMenuContent
@@ -81,6 +110,32 @@ const avatarInitials = computed(() => initials(user.value?.name || user.value?.e
       </DropdownMenuLabel>
 
       <DropdownMenuSeparator />
+      <template v-if="authStore.isAdmin">
+        <DropdownMenuGroup>
+          <DropdownMenuItem v-if="area === 'platform'" as-child>
+            <RouterLink :to="back.to" data-testid="mobile-user-area-back">
+              <ArrowLeft />
+              {{ back.label }}
+            </RouterLink>
+          </DropdownMenuItem>
+          <DropdownMenuItem v-else as-child>
+            <RouterLink :to="{ name: 'admin-overview' }" data-testid="mobile-user-platform">
+              <ShieldCheck />
+              {{ $t('areas.platform.manage') }}
+              <span
+                v-if="pendingRegistrations > 0"
+                class="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-bold text-white"
+              >
+                <span aria-hidden="true">
+                  {{ pendingRegistrations > 99 ? '99+' : pendingRegistrations }}
+                </span>
+                <span class="sr-only">{{ pendingLabel }}</span>
+              </span>
+            </RouterLink>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+      </template>
       <DropdownMenuGroup>
         <DropdownMenuItem @click="mode = mode === 'dark' ? 'light' : 'dark'">
           <Sun v-if="mode === 'dark'" />
@@ -94,24 +149,27 @@ const avatarInitials = computed(() => initials(user.value?.name || user.value?.e
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuItem
-          data-testid="mobile-user-settings"
-          @click="$router.push({ name: 'settings' })"
-        >
-          <BadgeCheck />
-          {{ $t('navigation.user.actions.account') }}
+        <DropdownMenuItem as-child>
+          <RouterLink :to="{ name: 'settings' }" data-testid="mobile-user-settings">
+            <BadgeCheck />
+            {{ $t('navigation.user.actions.account') }}
+          </RouterLink>
         </DropdownMenuItem>
-        <DropdownMenuItem
-          data-testid="mobile-user-notifications"
-          @click="$router.push({ name: 'notification-preferences' })"
-        >
-          <Bell />
-          {{ $t('navigation.user.actions.notifications') }}
+        <DropdownMenuItem as-child>
+          <RouterLink
+            :to="{ name: 'notification-preferences' }"
+            data-testid="mobile-user-notifications"
+          >
+            <Bell />
+            {{ $t('navigation.user.actions.notifications') }}
+          </RouterLink>
         </DropdownMenuItem>
         <InstallAppMenuItem />
-        <DropdownMenuItem @click="$router.push({ name: 'landing' })">
-          <Globe />
-          {{ $t('navigation.user.actions.landingPage') }}
+        <DropdownMenuItem as-child>
+          <RouterLink :to="{ name: 'landing' }">
+            <Globe />
+            {{ $t('navigation.user.actions.landingPage') }}
+          </RouterLink>
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />

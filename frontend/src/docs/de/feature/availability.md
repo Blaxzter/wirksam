@@ -54,7 +54,7 @@ Am Stand siehst du, wie viele unterwegs sind und wer. Sind genug Leute da, ist d
 
 ![Die Aufgabenseite mit einem laufenden Hilferuf: wie viele unterwegs sind, wer kommt und bis wann](shot:help-call)
 
-Wer Hilferufe senden darf, stellen die Organisator:innen in den Einstellungen der Veranstaltung ein:
+Wer Hilferufe senden darf, stellen die Organisator:innen unter „Veranstaltung verwalten“ auf der Seite „Details“ ein:
 
 - **Aus:** niemand
 - **Nur die Event-Admins**

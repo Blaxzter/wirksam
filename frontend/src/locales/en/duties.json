@@ -284,7 +284,7 @@
                 "sameWeekday": "Whole weeks, so every task lands on the same day of the week as last time."
             },
             "review": {
-                "draftNote": "The new event itself starts as a draft, so nobody outside it can find it. You can publish it in the event settings, on the Details tab.",
+                "draftNote": "The new event itself starts as a draft, so nobody outside it can find it. You can publish it under “Manage event”, on the Details page.",
                 "people": "People brought across",
                 "perTask": "Task by task",
                 "problemItem": "{task}: {problem}",
@@ -369,7 +369,7 @@
                 "basicsHint": "What people will see when they look for this event.",
                 "dates": "Dates",
                 "datesHint": "The days the event runs. Tasks can only be scheduled inside this range.",
-                "visibilityHint": "You can change this later in the event settings, on the Details tab."
+                "visibilityHint": "You can change this later under “Manage event”, on the Details page."
             },
             "submit": "Create event",
             "subtitle": "All you need is a name and a date range. You can change everything else later.",
@@ -400,7 +400,7 @@
             "nav": {
                 "availability": "Availability",
                 "details": "Details",
-                "label": "Sections of the event settings",
+                "label": "Sections of the event details",
                 "people": "People",
                 "print": "Print",
                 "tasks": "Tasks"
@@ -433,14 +433,7 @@
         "empty": "No events found.",
         "expired": "Expired",
         "featured": {
-            "add": "Show on the home screen",
-            "badge": "Featured",
-            "feature": "Show {name} on the home screen",
-            "featured": "Added to the home screen",
-            "remove": "Remove from the home screen",
-            "requiresPublic": "Only public events can go on the home screen",
-            "unfeature": "Remove {name} from the home screen",
-            "unfeatured": "Removed from the home screen"
+            "badge": "Featured"
         },
         "fields": {
             "dateRequired": "Please pick a date.",

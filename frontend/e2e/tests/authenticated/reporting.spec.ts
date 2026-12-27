@@ -39,6 +39,10 @@ test.describe('Reporting – page structure', () => {
   test('shows page heading', async ({ adminPage: page }) => {
     await page.goto('/app/reporting')
     await expect(page.getByTestId('page-heading')).toBeVisible()
+    // A superadmin's figures cover the whole platform, and the page says so.
+    await expect(page.getByTestId('reporting-subtitle')).toHaveText(
+      'Every event on the platform, taken together.',
+    )
   })
 
   test('shows overview section', async ({ adminPage: page }) => {

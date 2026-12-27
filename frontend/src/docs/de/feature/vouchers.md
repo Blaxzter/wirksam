@@ -51,14 +51,14 @@ Wer sich ohne Konto über eine geteilte Liste eingetragen hat, wird nur per Code
 
 ## Was Organisator:innen einstellen
 
-Sobald eine Veranstaltung Marken nutzt, haben ihre Einstellungen einen Tab „Marken“. Dort stehen zwei Regeln für alle Aufgaben der Veranstaltung:
+Sobald eine Veranstaltung Marken nutzt, gibt es unter „Veranstaltung verwalten“ die Seite „Marken“. Dort stehen zwei Regeln für alle Aufgaben der Veranstaltung:
 
 - Wer ohne Code einlösen darf. Ist dir die Voreinstellung zu offen, stellst du auf „Nur Organisator:innen und Verantwortliche“ um.
 - Ob [Verantwortliche](/features/people-in-charge) bei Aufgaben mit Marken Schichten anlegen, verlegen und löschen dürfen. Das ist standardmäßig aus, weil jede zusätzliche Schicht zusätzliche Marken bringt. Verantwortliche ändern dort dann nur Beschreibung und Infos.
 
 Wenn du deinen Verantwortlichen vertraust, schaltest du die zweite Regel für die ganze Veranstaltung frei.
 
-![Der Tab „Marken“ mit den beiden Regeln und der Übersicht, wer wie viele Marken hat](shot:vouchers-settings)
+![Die Seite „Marken“ mit den beiden Regeln und der Übersicht, wer wie viele Marken hat](shot:vouchers-settings)
 
 Unter den Regeln steht, wer wie viele Marken hat: verdient, eingelöst, verfügbar und was noch kommt. Dazu gibt es eine Suche und den Verlauf jeder Person. Wer sich über eine geteilte Liste eingetragen hat, ist mit „ohne Konto“ markiert.
 
@@ -94,7 +94,7 @@ Nein. Ein Code gilt nur einmal und höchstens zwei Minuten. Geht eine Einlösung
 
 ### Wie mache ich das Einlösen ohne Code strenger?
 
-Stell im Tab „Marken“ auf „Nur Organisator:innen und Verantwortliche“ um. Oder lass die Schichten am Stand nur von einem [Team](/features/teams) buchen.
+Stell auf der Seite „Marken“ auf „Nur Organisator:innen und Verantwortliche“ um. Oder lass die Schichten am Stand nur von einem [Team](/features/teams) buchen.
 
 Ohne Code muss niemand etwas vorzeigen, deshalb gibt es dafür bewusst eine eigene Regel. Die offene Voreinstellung ist praktisch an einer vollen Theke.
 

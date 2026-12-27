@@ -1115,13 +1115,17 @@ async function open(page: Page, path: string): Promise<void> {
   await page.getByTestId('page-heading').first().waitFor({ state: 'attached', timeout: 20_000 })
 }
 
-/** Scroll a part of the page to the middle of the screen, or as near as it goes. */
-async function bringIntoView(page: Page, testId: string): Promise<void> {
+/** Scroll a part of the page to the middle (or the top) of the screen, or as near as it goes. */
+async function bringIntoView(
+  page: Page,
+  testId: string,
+  block: 'center' | 'start' = 'center',
+): Promise<void> {
   await page
     .getByTestId(testId)
     .filter({ visible: true })
     .first()
-    .evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    .evaluate((node, to) => node.scrollIntoView({ block: to }), block)
   await page.waitForTimeout(300)
 }
 
@@ -1370,22 +1374,23 @@ async function captureOrganiser(
   await visible('task-add-manager-invite').waitFor()
   await shot('people-in-charge')
 
-  const settings = `${BASE_URL}/app/event-settings/${seeded.eventId}`
-  await page.goto(`${settings}?tab=vouchers`)
-  await page.getByTestId('tab-vouchers').waitFor({ state: 'attached' })
+  const manage = `/app/manage/${seeded.eventId}`
+  await open(page, `${manage}/vouchers`)
   await visible('voucher-manual-rule').waitFor()
   await shot('vouchers-settings')
 
-  await page.goto(`${settings}?tab=people`)
-  await page.getByTestId('tab-people').waitFor({ state: 'attached' })
-  await visible('section-event-invitations').waitFor()
+  // The help pages show it for the list of members, which comes last.
+  await open(page, `${manage}/people`)
+  await visible('section-event-members').waitFor()
+  await bringIntoView(page, 'section-event-members', 'start')
   await shot('event-people')
 
-  // The card a guide invites people with, which comes last on the tab.
+  // The card a guide invites people with.
   await bringIntoView(page, 'section-event-invitations')
   await shot('event-invitations')
 
-  await bringIntoView(page, 'section-event-hours')
+  await open(page, `${manage}/hours`)
+  await visible('section-event-hours').waitFor()
   await shot('event-hours')
 
   await open(page, '/app/reporting')
@@ -1737,7 +1742,7 @@ async function captureLook(
     await logosLoaded()
     await capture(page, 'event-look', mode, device)
 
-    await page.goto(`${BASE_URL}/app/event-settings/${seeded.eventId}`)
+    await open(page, `/app/manage/${seeded.eventId}/details`)
     await page.getByTestId('event-appearance').filter({ visible: true }).first().waitFor()
     // The logo, its version for dark mode and the first colours around it.
     await bringIntoView(page, 'event-logo-dark-section')

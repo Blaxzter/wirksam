@@ -8,6 +8,8 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { useBreadcrumbStore } from '@/stores/breadcrumb'
 
+import { useAreaNav } from '@/composables/useAreaNav'
+
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -20,6 +22,7 @@ import Button from '@/components/ui/button/Button.vue'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 
+import AreaTitle from '@/components/navigation/AreaTitle.vue'
 import MobileUserMenu from '@/components/navigation/MobileUserMenu.vue'
 import NotificationBell from '@/components/navigation/NotificationBell.vue'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
@@ -27,6 +30,7 @@ import HintTooltip from '@/components/utils/HintTooltip.vue'
 const breadcrumbStore = useBreadcrumbStore()
 const router = useRouter()
 const { t } = useI18n()
+const { area } = useAreaNav()
 
 const resolveBreadcrumbTitle = (title: string, titleKey?: string) => {
   if (!titleKey) return title
@@ -71,20 +75,27 @@ onBeforeUnmount(() => {
   delete root.dataset.appHeader
 })
 
-// A hairline under the bar once the page has scrolled beneath it.
 const { y: scrollY } = useWindowScroll()
-const scrolled = computed(() => scrollY.value > 0)
+/**
+ * An admin area's bar has the area's colour and always a line below it.
+ * Otherwise it has a hairline once the page has scrolled beneath it: a shadow
+ * rather than a border, so that it costs no height and nothing below shifts by
+ * a pixel when it appears.
+ */
+const frame = computed(() => {
+  if (area.value === 'event') return 'frame-event border-b border-border'
+  if (area.value === 'platform') return 'frame-platform dark border-b border-border'
+  return scrollY.value > 0 ? 'shadow-[0_1px_0_var(--border)]' : undefined
+})
 </script>
 
 <template>
-  <!-- A shadow rather than a border, so the line costs no height and nothing
-       below shifts by a pixel when it appears. -->
   <header
     ref="header"
     class="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 bg-background transition-[width,height,box-shadow] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12"
-    :class="scrolled ? 'shadow-[0_1px_0_var(--border)]' : undefined"
+    :class="frame"
   >
-    <div class="flex flex-1 items-center gap-2 px-4">
+    <div class="flex flex-1 items-center gap-2 px-4" :class="area ? 'min-w-0' : undefined">
       <!-- Phones reach the rest of the app through the bottom nav's "More" tab. -->
       <HintTooltip :label="t('navigation.sidebar.toggle')" side="bottom">
         <SidebarTrigger
@@ -93,11 +104,24 @@ const scrolled = computed(() => scrollY.value > 0)
           :aria-label="t('navigation.sidebar.toggle')"
         />
       </HintTooltip>
-      <Separator orientation="vertical" class="mr-2 hidden h-4 md:block" />
+      <!-- In an area nothing follows it while the sidebar shows the title. -->
+      <Separator
+        orientation="vertical"
+        class="mr-2 hidden h-4"
+        :class="area ? 'md:group-has-[[data-collapsible=icon]]/sidebar-wrapper:block' : 'md:block'"
+      />
+
+      <!-- An area has its title here instead of breadcrumbs: on phones, and
+           while the sidebar is folded away and shows only the picture. -->
+      <AreaTitle
+        v-if="area"
+        with-back
+        class="md:hidden md:group-has-[[data-collapsible=icon]]/sidebar-wrapper:flex"
+      />
 
       <!-- Mobile: show parent crumb as back link -->
       <Button
-        v-if="mobileParent"
+        v-else-if="mobileParent"
         variant="ghost"
         size="sm"
         class="xl:hidden -ml-1"
@@ -108,7 +132,7 @@ const scrolled = computed(() => scrollY.value > 0)
       </Button>
 
       <!-- Desktop: full breadcrumb trail -->
-      <Breadcrumb class="hidden xl:block">
+      <Breadcrumb v-if="!area" class="hidden xl:block">
         <BreadcrumbList>
           <template v-for="(item, index) in breadcrumbStore.breadcrumbs" :key="index">
             <BreadcrumbItem>

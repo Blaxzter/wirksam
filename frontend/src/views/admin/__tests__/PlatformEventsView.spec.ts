@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 
 import AssignOwnerDialog from '@/components/admin/platform/AssignOwnerDialog.vue'
+import DeleteEventDialog from '@/components/admin/platform/DeleteEventDialog.vue'
 
 import type { AdminEventListResponse, AdminEventRow } from '@/client/types.gen'
 import i18n from '@/locales/i18n'
@@ -82,7 +83,7 @@ function listOf(items: AdminEventRow[], total = items.length): { data: AdminEven
 /** The row menu, reduced to one button per action. */
 const ActionsStub = defineComponent({
   props: { event: { type: Object, required: true }, busy: Boolean },
-  emits: ['open', 'toggleFeatured', 'assignOwner', 'delete'],
+  emits: ['open', 'toggleFeatured', 'clone', 'assignOwner', 'delete'],
   setup(props, { emit }) {
     return () =>
       h('div', { 'data-testid': 'actions-stub', 'data-busy': String(props.busy) }, [
@@ -91,6 +92,7 @@ const ActionsStub = defineComponent({
           onClick: () => emit('toggleFeatured', props.event),
         }),
         h('button', { 'data-testid': 'stub-delete', onClick: () => emit('delete', props.event) }),
+        h('button', { 'data-testid': 'stub-clone', onClick: () => emit('clone', props.event) }),
         h('button', { 'data-testid': 'stub-open', onClick: () => emit('open', props.event) }),
       ])
   },
@@ -295,11 +297,41 @@ describe('PlatformEventsView', () => {
     expect(w.get('[data-testid="actions-stub"]').attributes('data-busy')).toBe('false')
   })
 
-  it('opens the event’s settings', async () => {
+  it('opens the event’s admin area', async () => {
     const w = mountView()
     await flushPromises()
     await w.get('[data-testid="stub-open"]').trigger('click')
-    expect(router.push).toHaveBeenCalledWith({ name: 'event-settings', params: { eventId: 'e1' } })
+    expect(router.push).toHaveBeenCalledWith({ name: 'manage-overview', params: { eventId: 'e1' } })
+  })
+
+  it.each([true, false])('copies any event (table: %s)', async (desktop) => {
+    media.desktop = desktop
+    const w = mountView()
+    await flushPromises()
+    await w.get('[data-testid="stub-clone"]').trigger('click')
+    expect(router.push).toHaveBeenCalledWith({ name: 'event-clone', params: { sourceId: 'e1' } })
+  })
+
+  it.each([
+    ['the event the app has open', 'e1', 1],
+    ['another one', 'e9', 0],
+  ])('reads the profile again after deleting %s', async (_, selected, times) => {
+    const pinia = createPinia()
+    const w = mount(PlatformEventsView, {
+      attachTo: document.body,
+      global: { plugins: [i18n, pinia], stubs },
+    })
+    await flushPromises()
+    const auth = useAuthStore(pinia)
+    auth.profile = { id: 'u1', selected_event_id: selected } as never
+    const loadProfile = vi.spyOn(auth, 'loadProfile').mockResolvedValue(null)
+    const before = eventCalls().length
+
+    await w.get('[data-testid="stub-delete"]').trigger('click')
+    w.findComponent(DeleteEventDialog).vm.$emit('done')
+    await flushPromises()
+    expect(loadProfile).toHaveBeenCalledTimes(times)
+    expect(eventCalls()).toHaveLength(before + 1)
   })
 
   it('deletes with the reason and password in the body, then loads again', async () => {

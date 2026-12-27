@@ -84,7 +84,6 @@
         "shiftsOff": "Off: on these tasks, people in charge only change the description and details. Shifts decide how many vouchers someone gets, so they stay with the organisers. Tasks without vouchers aren't affected.",
         "shiftsOn": "On: people in charge can add, move and delete shifts there too. Every extra shift earns vouchers, so check the overview below now and then.",
         "shiftsTitle": "People in charge may add, move and delete shifts on tasks with vouchers",
-        "tab": "Vouchers",
         "title": "Voucher rules"
     },
     "expired": "This event is over. You can still see your vouchers here, but no code can be shown any more.",

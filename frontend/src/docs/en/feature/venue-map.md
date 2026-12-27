@@ -9,7 +9,7 @@ New volunteers tend to ask the same things: where's stand 3, where are the toile
 
 ## Upload a picture or draw it yourself
 
-As an organiser you create maps in the event's settings, on the "Map" tab with "Add map". Each map gets a name, then you choose how to start:
+As an organiser you create maps under "Manage event", on the Map page with "Add map". Each map gets a name, then you choose how to start:
 
 - "Draw it yourself" is selected to begin with: an empty area in landscape, portrait or square. The shape can't be changed later.
 - "Use a picture" takes a floor plan or a photo as PNG, JPG or WebP, up to 20 MB. Export a PDF as an image first.
@@ -33,7 +33,7 @@ You add a pin for each place people work:
 2. Pick one.
 3. Tap the spot on the map. Or use "Put it in the middle" and drag the pin to the right spot afterwards.
 
-A place can have one pin per map. You still change its name and details on the "Locations" tab.
+A place can have one pin per map. You still change its name and details on the Locations page.
 
 Instead of a pin, you can tie a rectangle or shape to a place under "Linked place". Tapping it then shows that place.
 

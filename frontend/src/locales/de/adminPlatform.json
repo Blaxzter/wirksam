@@ -34,8 +34,7 @@
                 "signups": "Geteilte Liste"
             }
         },
-        "sections": "Abschnitte",
-        "title": "Aktivität & Admin-Protokoll"
+        "sections": "Abschnitte"
     },
     "audit": {
         "actions": {
@@ -211,8 +210,8 @@
     },
     "nav": {
         "activity": "Aktivität & Protokoll",
-        "events": "Alle Veranstaltungen",
-        "overview": "Plattform-Übersicht",
+        "events": "Veranstaltungen",
+        "overview": "Übersicht",
         "pending": "{count} Registrierung wartet | {count} Registrierungen warten"
     },
     "overview": {

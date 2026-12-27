@@ -97,7 +97,7 @@
         "kind": "Art",
         "label": "Beschriftung",
         "labelPlaceholder": "z. B. Nordtor",
-        "locationHint": "Name und Beschreibung änderst du im Reiter „Orte“.",
+        "locationHint": "Name und Beschreibung änderst du auf der Seite „Orte“.",
         "nudgeHint": "Zieh die Markierung an eine neue Stelle oder verschieb sie mit den Pfeiltasten (mit Umschalt in größeren Schritten).",
         "title": "Ausgewählte Markierung"
     },
@@ -106,7 +106,7 @@
         "generic": "Weitere Punkte",
         "hint": "Wähl etwas aus und tipp dann auf die Stelle im Plan.",
         "locations": "Orte",
-        "noLocations": "Noch keine Orte. Leg sie im Reiter „Orte“ an.",
+        "noLocations": "Noch keine Orte. Leg sie auf der Seite „Orte“ an.",
         "title": "Markierungen setzen",
         "unplaced": "Noch nicht auf diesem Plan"
     },
@@ -149,7 +149,6 @@
     },
     "settings": {
         "description": "Lade einen Plan deines Veranstaltungsorts hoch und markiere, wo was ist. Helfende finden ihn unter „Lageplan“ und wenn sie eine Schicht öffnen.",
-        "tab": "Lageplan",
         "title": "Lageplan"
     },
     "sheet": {

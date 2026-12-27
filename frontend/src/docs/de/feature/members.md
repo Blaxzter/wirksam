@@ -7,7 +7,7 @@ related: guide/volunteer-start, guide/first-event, feature/people-in-charge, fea
 
 Rollen gelten immer für eine Veranstaltung. Wer die eine organisiert, kann bei einer anderen als Mitglied helfen.
 
-Alles dazu liegt in den Einstellungen der Veranstaltung im Tab „Personen“. Dort stehen offene Anfragen, die Liste aller Beteiligten, die Stunden und die Einladungen. Organisator:innen kommen über „Veranstaltungen verwalten“ und das Stift-Symbol neben der Veranstaltung dorthin.
+Alles dazu liegt unter „Veranstaltung verwalten“ auf der Seite „Personen“. Dort stehen offene Anfragen, die Einladungen und die Liste aller Beteiligten. Eine andere Veranstaltung öffnest du über „Meine Veranstaltungen“ und „Verwalten“ bei ihrem Eintrag.
 
 ## Die drei Rollen
 
@@ -19,7 +19,7 @@ Wer eine Veranstaltung anlegt, ist ihr:e Eigentümer:in. Jede Veranstaltung hat 
 
 In der Personenliste änderst du eine Rolle über die Auswahl neben dem Namen. Die Person bekommt dazu eine Nachricht.
 
-![Der Tab „Personen“ mit der Liste der Beteiligten und ihren Rollen](shot:event-people)
+![Die Seite „Personen“ mit der Liste der Beteiligten und ihren Rollen](shot:event-people)
 
 Für eine einzelne Aufgabe gibt es außerdem [Verantwortliche](/features/people-in-charge). Die Rolle ändert sich dadurch nicht: Ein Mitglied kümmert sich um diese eine Aufgabe und bleibt sonst Mitglied. Jemanden, der noch nicht dabei ist, kannst du dafür direkt per E-Mail-Adresse einladen.
 
@@ -47,19 +47,19 @@ Beim Anlegen wählst du das unter „Wer die Veranstaltung sehen kann“. Vorein
 
 Eine [geteilte Liste](/features/shared-lists) geht auch bei einer privaten Veranstaltung. Alle mit ihrem Link können sich ohne Konto für ihre Schichten eintragen und sehen sonst nichts von der Veranstaltung.
 
-Andere sehen eine öffentliche Veranstaltung erst, wenn ihr Status im Tab „Details“ auf „Veröffentlicht“ steht. Beim Veröffentlichen bekommen alle in der Veranstaltung eine Nachricht.
+Andere sehen eine öffentliche Veranstaltung erst, wenn ihr Status auf der Seite „Details“ auf „Veröffentlicht“ steht. Beim Veröffentlichen bekommen alle in der Veranstaltung eine Nachricht.
 
 Ab dann steht die Veranstaltung auf der Seite „Veranstaltung auswählen“ im Tab „Entdecken“. Wer mitmachen will, tippt dort auf „Mitmachen anfragen“. So erfahren Organisator:innen davon:
 
 - Sie bekommen eine Nachricht.
 - Auf ihrer Startseite steht ein Hinweis.
-- Am Tab „Personen“ steht die Zahl der offenen Anfragen.
+- Im Menü steht neben „Veranstaltung verwalten“ und neben „Personen“ die Zahl der offenen Anfragen.
 
 Unter „Anfragen zum Mitmachen“ entscheidest du mit „Aufnehmen“ oder „Ablehnen“. Wer aufgenommen wird, ist Mitglied. Die Person erfährt das Ergebnis in beiden Fällen.
 
 ## Übergeben, verlassen, entfernen
 
-Nur die Eigentümerin oder der Eigentümer sieht im Tab „Personen“ den Bereich „Veranstaltung übergeben“.
+Nur die Eigentümerin oder der Eigentümer sieht auf der Seite „Personen“ den Bereich „Veranstaltung übergeben“.
 
 1. Wähle dort eine Person, die schon dabei ist. Ihre Rolle ist egal.
 2. Tippe auf „Übergeben“ und bestätige die Rückfrage.
@@ -129,7 +129,7 @@ Ein Entwurf oder eine archivierte Veranstaltung bleibt allen verborgen, die nich
 
 ### Können wir eine private Veranstaltung später öffentlich machen?
 
-Ja. Wähl in den Einstellungen der Veranstaltung im Tab „Details“ unter „Wer die Veranstaltung sehen kann“ die Option „Öffentlich“ und speichere.
+Ja. Wähl unter „Veranstaltung verwalten“ auf der Seite „Details“ unter „Wer die Veranstaltung sehen kann“ die Option „Öffentlich“ und speichere.
 
 Das geht auch umgekehrt: Eine private Veranstaltung verschwindet aus „Entdecken“, und wer schon dabei ist, bleibt dabei. Eine Kopie fürs nächste Jahr übernimmt die Einstellung der Vorlage.
 

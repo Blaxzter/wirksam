@@ -5,7 +5,7 @@ points: Stunden ergeben sich aus gebuchten Schichten | Arbeit ohne Schicht von H
 related: feature/booking, feature/vouchers, feature/people-in-charge, guide/first-event
 ---
 
-Die Stunden laufen von selbst mit. Du musst nichts einschalten und keine eigene Liste führen. Helfende sehen ihre eigenen Stunden unter „Meine Buchungen“, Organisator:innen die Stunden aller in den Einstellungen der Veranstaltung.
+Die Stunden laufen von selbst mit. Du musst nichts einschalten und keine eigene Liste führen. Helfende sehen ihre eigenen Stunden unter „Meine Buchungen“, Organisator:innen die Stunden aller unter „Veranstaltung verwalten“.
 
 Die Seite „Berichte“ gibt dir den Überblick über alle deine Veranstaltungen. Außerdem kannst du jede Aufgabe und die ganze Veranstaltung ausdrucken.
 
@@ -33,11 +33,11 @@ Auf dem Handy ist es eine kleine Kachel „Stunden“ im Tab „Buchungen“.
 
 ## Die Übersicht für Organisator:innen
 
-Unter „Veranstaltungen verwalten“ öffnest du die Veranstaltung und wählst den Tab „Personen“. Dort steht die Karte „Geleistete Stunden“. Sie listet alle, die schon Stunden oder gebuchte Schichten haben, die meisten Stunden zuerst. Wer sich über eine geteilte Liste eingetragen hat, steht auch darin, mit dem Hinweis „ohne Konto“.
+Öffne „Veranstaltung verwalten“ und dort die Seite „Stunden“. Die Karte „Geleistete Stunden“ listet alle, die schon Stunden oder gebuchte Schichten haben, die meisten Stunden zuerst. Wer sich über eine geteilte Liste eingetragen hat, steht auch darin, mit dem Hinweis „ohne Konto“.
 
 Pro Person siehst du Schichten, Schichtstunden, zusätzliche Stunden und die Summe. Ein Klick auf eine Zeile zeigt die Schichten und Einträge dahinter.
 
-![Die Karte „Geleistete Stunden“ im Tab „Personen“ mit Schichten, Schichtstunden und Summe pro Person](shot:event-hours)
+![Die Karte „Geleistete Stunden“ auf der Seite „Stunden“ mit Schichten, Schichtstunden und Summe pro Person](shot:event-hours)
 
 ## Stunden nachtragen und exportieren
 

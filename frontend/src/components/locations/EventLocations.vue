@@ -10,7 +10,7 @@ import { useDialog } from '@/composables/useDialog'
 import { invalidateLocations, useLocations } from '@/composables/useLocations'
 
 import Button from '@/components/ui/button/Button.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import LocationDescription from '@/components/locations/LocationDescription.vue'
@@ -21,7 +21,7 @@ import { toastApiError } from '@/lib/api-errors'
 import { rememberPlace } from '@/lib/keep-focus'
 
 /**
- * The "Locations" tab of the event settings: every place of the event as a
+ * The "Locations" page of the event's admin area: every place of the event as a
  * card, with add, edit and delete.
  *
  * Deleting a location does not touch the tasks and shifts that use it — they
@@ -75,14 +75,11 @@ async function remove(location: LocationRead) {
 
 <template>
   <Card data-testid="section-event-locations">
+    <!-- No title here: the page around it has the same one as its heading. -->
     <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0 space-y-1">
-        <CardTitle as="h2" class="flex items-center gap-2">
-          <MapPin class="h-5 w-5 shrink-0" />
-          {{ t('locations.settings.title') }}
-        </CardTitle>
-        <CardDescription>{{ t('locations.settings.description') }}</CardDescription>
-      </div>
+      <CardDescription class="min-w-0 flex-1 basis-64">
+        {{ t('locations.settings.description') }}
+      </CardDescription>
       <Button data-testid="btn-add-location" @click="openCreate">
         <Plus class="h-4 w-4" />
         {{ t('locations.settings.add') }}

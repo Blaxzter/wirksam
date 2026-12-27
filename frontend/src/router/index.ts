@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { isSwitchOn, useAppConfig } from '@/composables/useAppConfig'
 import { authGuard as sessionAuthGuard } from '@/composables/useAuth'
 
+import { areaOf, areaRedirect } from '@/lib/areas'
 import { SANDBOX_ENDED_KEY, authSession } from '@/lib/auth-session'
 import { publicPageFor } from '@/lib/seo'
 
@@ -31,8 +32,20 @@ const GUEST_ROUTES = new Set<string>(['shared-list-public', 'guest-signup-manage
 
 const isGuestRoute = (name: unknown) => typeof name === 'string' && GUEST_ROUTES.has(name)
 
+const history = createWebHistory(import.meta.env.BASE_URL)
+
+/**
+ * Whether the navigation under way is the browser's Back or Forward. Its entry
+ * is in the history already, so a redirect has to take that one's place: pushed
+ * on top, it would be what the next Back runs into again.
+ */
+let travelling = false
+history.listen(() => {
+  travelling = true
+})
+
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history,
   routes: createRoutes(authGuard),
 
   /**
@@ -66,7 +79,8 @@ const landingEnabled = () => isSwitchOn(useAppConfig().LANDING_ENABLED)
 
 const normalizeRoles = (roles: string | string[]) => (Array.isArray(roles) ? roles : [roles])
 
-// Routes that bypass the "must have a selected event" guard
+// Routes that bypass the "must have a selected event" guard, besides those whose
+// meta says so (`selectedEventExempt`, the two admin areas)
 const SELECTED_EVENT_EXEMPT_ROUTES = new Set<string>([
   'select-event',
   'my-events',
@@ -92,12 +106,6 @@ const SELECTED_EVENT_EXEMPT_ROUTES = new Set<string>([
   'shared-list-edit',
   // The guest pages work without any event, or any account.
   ...GUEST_ROUTES,
-  // The platform admin pages are about the whole platform, not one event, and
-  // a fresh deployment's first superadmin has no event to select yet.
-  'admin-overview',
-  'admin-events',
-  'admin-activity',
-  'admin-users',
   'settings',
   'notification-preferences',
   // An invite link has to work before you belong to anything.
@@ -175,7 +183,8 @@ router.beforeEach(async (to) => {
       await authStore.ensureProfile()
     } catch (error) {
       console.error('Failed to load user profile for role check:', error)
-      if (to.meta.requiresRole) {
+      // Nor can anybody be let into an admin area without knowing who they are.
+      if (to.meta.requiresRole || areaOf(to)) {
         return { name: 'home' }
       }
     }
@@ -217,8 +226,23 @@ router.beforeEach(async (to) => {
       return { name: 'home' }
     }
 
+    // Between an event's admin area and the members' page, whichever is this
+    // person's. Before the gate below, which would send the old address of a
+    // finished or never selected event to the picker.
+    if (authStore.profile) {
+      const elsewhere = areaRedirect(to, {
+        canManage: authStore.canManageEvent,
+        selectedEventId: authStore.selectedEventId,
+      })
+      if (elsewhere) return travelling ? { ...elsewhere, replace: true } : elsewhere
+    }
+
     // Selected-event gate: force users without a valid selection into the picker
-    const isExempt = SELECTED_EVENT_EXEMPT_ROUTES.has(routeName)
+    const isExempt =
+      to.meta.selectedEventExempt === true ||
+      SELECTED_EVENT_EXEMPT_ROUTES.has(routeName) ||
+      // The team requests of one named event, whichever is selected.
+      (routeName === 'teams' && !!to.params.eventId)
     if (authStore.isActive && !isExempt) {
       if (!authStore.selectedEventId) {
         return { name: 'select-event', query: { mode: 'onboarding' } }
@@ -259,6 +283,10 @@ router.beforeEach(async (to) => {
   }
 
   return true
+})
+
+router.afterEach(() => {
+  travelling = false
 })
 
 export default router

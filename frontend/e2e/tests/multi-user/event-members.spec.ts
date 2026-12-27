@@ -5,7 +5,7 @@
  * `/events/{id}/managers` endpoints. An event is now run by its own owner and
  * admins:
  *
- * 1. People tab UI: invite, promote, remove — no platform admin involved
+ * 1. The People page: invite, promote, remove — no platform admin involved
  * 2. Invitation redemption: an invite is what gets you into a private event
  * 3. Scoped API permissions: an admin membership grants nothing elsewhere
  * 4. Join requests: asking into a public event, and the organiser deciding
@@ -45,12 +45,12 @@ function taskPayload(eventId: string, name: string) {
 }
 
 function peopleUrl(eventId: string): string {
-  return `/app/event-settings/${eventId}?tab=people`
+  return `/app/manage/${eventId}/people`
 }
 
-// ── People tab ───────────────────────────────────────────────────────────────
+// ── The People page ───────────────────────────────────────────────────────────────
 
-test.describe('Event members – People tab', () => {
+test.describe('Event members – the People page', () => {
   let event: EventRead
 
   test.beforeEach(async ({ adminPage }) => {
@@ -61,11 +61,11 @@ test.describe('Event members – People tab', () => {
     await deleteEvent(event.id).catch(() => {})
   })
 
-  test('owner sees the People tab with members, invitations and requests', async ({
+  test('owner sees the People page with members, invitations and requests', async ({
     adminPage,
   }) => {
     await adminPage.goto(peopleUrl(event.id))
-    await expect(adminPage.getByTestId('tab-people')).toBeVisible()
+    await expect(adminPage.getByTestId('manage-section-people')).toBeVisible()
     await expect(adminPage.getByTestId('section-event-members')).toBeVisible()
     await expect(adminPage.getByTestId('section-event-invitations')).toBeVisible()
     await expect(adminPage.getByTestId('section-join-requests')).toBeVisible()
@@ -147,7 +147,9 @@ test.describe('Event members – People tab', () => {
 
   test('a non-member cannot open the event at all', async ({ memberPage }) => {
     await memberPage.goto(peopleUrl(event.id))
-    // The event is 404 to them, so the People tab never renders.
+    // The area is for whoever runs the event; the members' page they are sent
+    // to instead has no people for somebody who is not in it.
+    await expect(memberPage).toHaveURL(new RegExp(`/app/event-settings/${event.id}\\?tab=people$`))
     await expect(memberPage.getByTestId('section-event-members')).toBeHidden()
   })
 })

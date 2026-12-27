@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import {
+  Copy,
   EllipsisVertical,
   ExternalLink,
   Loader2,
@@ -28,8 +29,8 @@ import type { AdminEventRow } from '@/client/types.gen'
 
 /**
  * The ⋯ menu of one row of `/admin/events`: open the event, feature it on the
- * home page (public events only, as the API insists), choose a new owner,
- * delete it. The last two open a dialog in the parent, once the menu has
+ * home page (public events only, as the API insists), copy it, choose a new
+ * owner, delete it. The last two open a dialog in the parent, once the menu has
  * closed and handed focus back to its button.
  */
 const props = defineProps<{
@@ -41,6 +42,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [event: AdminEventRow]
   toggleFeatured: [event: AdminEventRow]
+  clone: [event: AdminEventRow]
   assignOwner: [event: AdminEventRow]
   delete: [event: AdminEventRow]
 }>()
@@ -97,6 +99,10 @@ const featureBlocked = computed(
             {{ t('adminPlatform.events.actions.featurePrivate') }}
           </span>
         </span>
+      </DropdownMenuItem>
+      <DropdownMenuItem data-testid="platform-event-clone" @select="emit('clone', props.event)">
+        <Copy class="mr-2 size-4" aria-hidden="true" />
+        {{ t('duties.events.clone.action') }}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem

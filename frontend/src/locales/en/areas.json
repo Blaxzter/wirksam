@@ -1,0 +1,92 @@
+{
+    "back": {
+        "openThere": "Open there: {name}",
+        "shortApp": "App",
+        "shortPlatform": "Platform",
+        "toApp": "Back to the app",
+        "toPlatform": "Back to the platform"
+    },
+    "event": {
+        "about": {
+            "details": "Name, dates, visibility, look and help calls.",
+            "hours": "Who helped for how many hours.",
+            "locations": "The places where tasks happen.",
+            "map": "Draw the map and place locations on it.",
+            "people": "Answer requests, invite people, set roles.",
+            "vouchers": "Voucher rules, and who has how many."
+        },
+        "loadFailed": {
+            "hours": "The hours could not be loaded.",
+            "invitations": "The invitations could not be loaded.",
+            "members": "The people could not be loaded."
+        },
+        "menuLabel": "Event management menu",
+        "moreDescription": "More pages for managing this event",
+        "nav": {
+            "details": "Details",
+            "hours": "Hours",
+            "locations": "Locations",
+            "map": "Map",
+            "overview": "Overview",
+            "people": "People",
+            "vouchers": "Vouchers"
+        },
+        "overview": {
+            "after": {
+                "clone": "Copy it for next time",
+                "hours": "Look through the hours and export them",
+                "vouchers": "See which vouchers are left"
+            },
+            "afterTitle": "After the event",
+            "noEvent": "The app has no event open right now.",
+            "nothingWaiting": "Nothing is waiting for you right now.",
+            "openInApp": "Open this one in the app",
+            "opensInApp": "Opens this event in the app.",
+            "otherEvent": "The app currently has “{name}” open.",
+            "pagesTitle": "Pages",
+            "requestsFailed": "The requests to join could not be loaded.",
+            "setupProgress": "{done} of {total} done",
+            "setupTitle": "Still to set up",
+            "stepDone": "done",
+            "steps": {
+                "people": {
+                    "hint": "By email, or with a link you share.",
+                    "title": "Invite people"
+                },
+                "publish": {
+                    "hint": "The event is still a draft. Change its status under “Details”.",
+                    "title": "Publish it"
+                },
+                "task": {
+                    "hint": "Tasks are what your helpers sign up for.",
+                    "title": "Create the first task"
+                }
+            },
+            "waiting": {
+                "drafts": "task is still a draft | tasks are still drafts",
+                "requests": "request to join | requests to join",
+                "teams": "team request | team requests"
+            },
+            "waitingTitle": "Waiting for you"
+        },
+        "requests": "{count} request waiting | {count} requests waiting",
+        "title": "Manage event",
+        "unnamed": "Event",
+        "vouchersUnused": {
+            "text": "Once a task earns or takes vouchers, you set the rules here. You choose that on the task’s page, in the “Vouchers” card.",
+            "title": "No vouchers yet"
+        },
+        "word": "Management",
+        "wordPlatformAdmin": "Management · Platform admin"
+    },
+    "platform": {
+        "manage": "Manage platform",
+        "menuLabel": "Platform menu",
+        "short": {
+            "activity": "Log",
+            "events": "Events"
+        },
+        "title": "Platform",
+        "word": "WirkSam"
+    }
+}

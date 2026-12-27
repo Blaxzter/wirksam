@@ -6,8 +6,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useDialogStore } from '@/stores/dialog'
+
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 import i18n from '@/locales/i18n'
 
@@ -17,13 +18,15 @@ vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ isAuthenticated }) }
 const dirty = ref(false)
 const page = { template: '<div />' }
 
-async function mountForm() {
+async function mountForm(options?: Parameters<typeof useUnsavedChanges>[1]) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/form', component: page },
       { path: '/old', redirect: '/other' },
       { path: '/other', component: page },
+      { path: '/event/:id/:section', component: page },
+      { path: '/old-event/:id', redirect: (to) => `/event/${String(to.params.id)}/people` },
     ],
   })
   await router.push('/form')
@@ -31,7 +34,7 @@ async function mountForm() {
   const wrapper = mount(
     defineComponent({
       setup() {
-        api = useUnsavedChanges(() => dirty.value)
+        api = useUnsavedChanges(() => dirty.value, options)
         return () => h('div')
       },
     }),
@@ -101,6 +104,31 @@ describe('useUnsavedChanges', () => {
     wrapper.unmount()
   })
 
+  it('gives the focus back to the button of the menu the link was in', async () => {
+    const { wrapper, confirmLeave } = await mountForm()
+    const store = useDialogStore()
+    document.body.innerHTML =
+      '<button id="account">Account</button><div role="menu" aria-labelledby="account"><a href="#">Tasks</a></div>'
+    document.querySelector('a')!.focus()
+
+    void confirmLeave()
+    await flushPromises()
+    // The menu is gone by the time the question is answered.
+    document.querySelector('[role="menu"]')!.remove()
+    store.dialog.focusInstead?.()
+    expect(document.activeElement?.id).toBe('account')
+    store.close()
+
+    document.body.innerHTML = '<a href="#">Tasks</a>'
+    document.querySelector('a')!.focus()
+    void confirmLeave()
+    await flushPromises()
+    expect(store.dialog.focusInstead).toBeUndefined()
+    store.close()
+    document.body.innerHTML = ''
+    wrapper.unmount()
+  })
+
   it('does not ask about a new query on the same page', async () => {
     const { router, wrapper } = await mountForm()
 
@@ -119,6 +147,51 @@ describe('useUnsavedChanges', () => {
 
     expect(router.currentRoute.value.path).toBe('/other')
     wrapper.unmount()
+  })
+
+  describe('with a form that outlives some moves', () => {
+    /** One event's pages share the form, another event's do not. */
+    async function mountEventForm() {
+      const form = await mountForm({ keeps: (to, from) => to.params.id === from.params.id })
+      dirty.value = false
+      await form.router.push('/event/e1/details')
+      dirty.value = true
+      return form
+    }
+
+    it('does not ask about those, by whichever address', async () => {
+      const { router, wrapper } = await mountEventForm()
+
+      await router.push('/event/e1/people')
+      expect(router.currentRoute.value.path).toBe('/event/e1/people')
+      await router.push('/event/e1/details')
+      await router.push('/old-event/e1')
+      expect(router.currentRoute.value.path).toBe('/event/e1/people')
+
+      expect(useDialogStore().dialog.isOpen).toBe(false)
+      wrapper.unmount()
+    })
+
+    it.each(['/event/e2/details', '/other'])('asks before %s', async (target) => {
+      const { router, wrapper } = await mountEventForm()
+      const store = useDialogStore()
+      await router.push('/event/e1/people')
+
+      const leaving = router.push(target)
+      await flushPromises()
+      expect(store.dialog.isOpen).toBe(true)
+      store.close()
+      await leaving
+
+      expect(router.currentRoute.value.path).toBe('/event/e1/people')
+      wrapper.unmount()
+    })
+
+    it('still has the browser ask before a reload', async () => {
+      const { wrapper } = await mountEventForm()
+      expect(leaveTheTab()).toBe(true)
+      wrapper.unmount()
+    })
   })
 
   it('has the browser ask before the tab closes, and stops with the form', async () => {

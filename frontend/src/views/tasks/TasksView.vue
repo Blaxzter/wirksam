@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import {
   Calendar,
@@ -41,6 +41,7 @@ import HintTooltip from '@/components/utils/HintTooltip.vue'
 
 import type { EventRead, FeedTaskItem, TaskFeedResponse } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { manageRoute } from '@/lib/areas'
 import { focusHeading } from '@/lib/utils'
 
 const { t } = useI18n()
@@ -253,6 +254,9 @@ watch(
     searchTimer = setTimeout(() => loadTasks(), 300)
   },
 )
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer)
+})
 
 // Re-fetch when these change
 watch(
@@ -304,7 +308,7 @@ const navigateToTask = (task: { id: string }) => {
 
 const navigateToEvent = (event: { id: string }) => {
   if (authStore.canManageEvent(event.id)) {
-    router.push({ name: 'event-settings', params: { eventId: event.id } })
+    router.push(manageRoute(event.id))
   }
 }
 

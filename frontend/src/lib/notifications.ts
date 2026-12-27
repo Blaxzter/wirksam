@@ -30,7 +30,7 @@ const text = (value: unknown): string | null =>
  * their task too, and open the task.
  *
  * A notice about a person in an event (`event_id` and `user_id`, no team) is
- * a join request or an accepted invitation, and opens the event's People tab,
+ * a join request or an accepted invitation, and opens the event's People page,
  * where the request is decided and the newcomer shows up. `public/sw.js` and
  * the backend's mail link (`channels/email.py`) follow the same rules.
  */

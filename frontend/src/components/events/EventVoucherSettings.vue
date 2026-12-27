@@ -21,7 +21,7 @@ import type { EventRead, TaskRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
 
 /**
- * "Voucher rules" in the event settings' Vouchers tab, for organisers: two
+ * "Voucher rules" on the event area's Vouchers page, for organisers: two
  * rules that hold for every task of the event, so they are set once here and
  * not on each task.
  *

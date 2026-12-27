@@ -36,13 +36,13 @@
                 "label": "Verfügbarkeit"
             },
             "eventSettings": {
-                "label": "Veranstaltung"
+                "label": "Veranstaltung verwalten"
             },
             "home": {
                 "label": "Startseite"
             },
             "management": {
-                "label": "Verwaltung"
+                "label": "Organisieren"
             },
             "myBookings": {
                 "description": "Deine Buchungen",
@@ -66,7 +66,6 @@
             }
         },
         "label": "Hauptmenü",
-        "platform": "Plattform",
         "sections": {},
         "toggle": "Menü ein- oder ausblenden",
         "toggleSubmenu": "Untermenü {title} umschalten"

@@ -1,7 +1,8 @@
 /**
- * E2E tests for /app/event-settings — the former "Details" and "Management"
- * tabs from the removed /app/events/:id page, promoted to a top-level route
- * that reads from the user's selected_event_id (or an explicit ?eventId=).
+ * E2E tests for an event's details: the Details page of its admin area
+ * (/app/manage/:eventId/details), and /app/event-settings, the members' page,
+ * which sends whoever runs the event on to that area. The area itself (old
+ * addresses, menus, the way back) is covered in event-area.spec.ts.
  */
 import { expect, test } from '../../fixtures.js'
 import {
@@ -16,9 +17,13 @@ import {
   uniqueName,
 } from '../../helpers/api.js'
 
+function detailsUrl(eventId: string): string {
+  return `/app/manage/${eventId}/details`
+}
+
 // ── Edit event details ───────────────────────────────────────────────────────
 
-test.describe('Event Settings – details tab', () => {
+test.describe('Event details – the form', () => {
   let event: EventRead
 
   test.beforeEach(async ({ adminPage: page }) => {
@@ -29,30 +34,31 @@ test.describe('Event Settings – details tab', () => {
     await deleteEvent(event.id).catch(() => {})
   })
 
-  test('details tab is the default view', async ({ adminPage: page }) => {
+  test('the event settings open on Details in the event area', async ({ adminPage: page }) => {
     await page.goto(`/app/event-settings/${event.id}`)
-    await expect(page.getByTestId('tab-details')).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/app/manage/${event.id}/details$`))
+    await expect(page.getByTestId('manage-section-details')).toBeVisible()
     await expect(page.getByRole('textbox').first()).toBeVisible()
   })
 
   test('edit form is pre-filled with the target event data', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(detailsUrl(event.id))
     await expect(page.locator('input').first()).toHaveValue(event.name)
   })
 
   test('can update event name via edit form', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(detailsUrl(event.id))
 
     const newName = uniqueName('E2E Renamed')
     await page.locator('input').first().fill(newName)
     await page.getByTestId('btn-save-event').click()
 
-    // Name is persisted — subtitle under the heading shows the event name
-    await expect(page.getByText(newName).first()).toBeVisible()
+    // Name is persisted — the head of the area's menu shows the event name
+    await expect(page.getByTestId('area-sidebar')).toContainText(newName)
   })
 
   test('can update event description', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(detailsUrl(event.id))
     await page.locator('textarea').first().fill('Updated via E2E test')
 
     // Wait for the PATCH to settle before reading back — clicking save and
@@ -75,7 +81,7 @@ test.describe('Event Settings – details tab', () => {
   test('a draft can be published and made public', async ({ adminPage: page }) => {
     const draft = await createEvent(page, uniqueName('E2E Draft'), 'draft')
     try {
-      await page.goto(`/app/event-settings/${draft.id}`)
+      await page.goto(detailsUrl(draft.id))
       await expect(page.getByTestId('btn-event-status-draft')).toHaveAttribute(
         'aria-pressed',
         'true',
@@ -104,47 +110,55 @@ test.describe('Event Settings – details tab', () => {
     }
   })
 
-  test('switching tabs keeps the page instead of loading the event again', async ({
+  test('changing pages keeps the view instead of loading the event again', async ({
     adminPage: page,
   }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
-    await expect(page.locator('input').first()).toHaveValue(event.name)
+    await page.goto(detailsUrl(event.id))
+    const name = page.getByTestId('manage-section-details').locator('input').first()
+    await expect(name).toHaveValue(event.name)
 
     const eventReads: string[] = []
     page.on('request', (req) => {
       if (req.method() === 'GET' && new URL(req.url()).pathname.endsWith(`/events/${event.id}`))
         eventReads.push(req.url())
     })
+    const heading = page.getByTestId('page-heading')
     const headingAt = async () => {
-      const box = await page.getByTestId('page-heading').boundingBox()
+      const box = await heading.boundingBox()
       return { x: box?.x, y: box?.y }
     }
-    const heading = await headingAt()
+    const before = await headingAt()
 
-    for (const tab of ['people', 'locations', 'map', 'details'] as const) {
-      await page.getByTestId(`tab-${tab}`).click()
-      await expect(page).toHaveURL(
-        tab === 'details' ? /event-settings\/[^?]+$/ : new RegExp(`\\?tab=${tab}$`),
-      )
-      // The heading holds still: the map tab used to widen the page under it.
-      expect(await headingAt()).toEqual(heading)
+    for (const [section, title] of [
+      ['people', 'People'],
+      ['hours', 'Hours'],
+      ['locations', 'Locations'],
+      ['map', 'Map'],
+      ['details', 'Details'],
+    ] as const) {
+      await page.getByTestId(`sidebar-link-manage-${section}`).click()
+      await expect(page).toHaveURL(new RegExp(`/app/manage/${event.id}/${section}$`))
+      await expect(heading).toHaveText(title)
+      // The heading holds still: the map used to widen the page under it.
+      expect(await headingAt()).toEqual(before)
     }
-    await expect(page.locator('input').first()).toHaveValue(event.name)
+    await expect(name).toHaveValue(event.name)
     expect(eventReads).toEqual([])
   })
 
-  test('falls back to selected event when no eventId query is provided', async ({
+  test('falls back to selected event when the address names none', async ({
     adminPage: page,
     workerEvent,
   }) => {
     await page.goto('/app/event-settings')
+    await expect(page).toHaveURL(new RegExp(`/app/manage/${workerEvent.id}/details$`))
     await expect(page.locator('input').first()).toHaveValue(workerEvent.name)
   })
 })
 
 // ── Edit with tasks (date constraints) ──────────────────────────────────────
 
-test.describe('Event Settings – date constraints', () => {
+test.describe('Event details – date constraints', () => {
   let event: EventRead
   let task: TaskRead
 
@@ -170,18 +184,18 @@ test.describe('Event Settings – date constraints', () => {
   })
 
   test('shows calendar legend when tasks exist', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(detailsUrl(event.id))
     // Legend labels use the "task" noun (Task start / Task end / Task day)
     await expect(page.getByText(/task.?start|veranstaltungs.?beginn/i)).toBeVisible()
   })
 
   test('shows task boundary hints', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(detailsUrl(event.id))
     await expect(page.getByText(/earliest|früheste/i)).toBeVisible()
   })
 
   test('shows shift-dates card when tasks exist', async ({ adminPage: page }) => {
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(detailsUrl(event.id))
     await expect(
       page.getByRole('heading', { name: /move the whole event|ganze veranstaltung verschieben/i }),
     ).toBeVisible()
@@ -200,7 +214,7 @@ test.describe('Event Settings – date constraints', () => {
 
 // ── Shift dates ──────────────────────────────────────────────────────────────
 
-test.describe('Event Settings – shift dates', () => {
+test.describe('Event details – shift dates', () => {
   let event: EventRead
   let task: TaskRead
 
@@ -254,7 +268,7 @@ test.describe('Event Settings – shift dates', () => {
   test('shift-dates card is hidden when the event has no tasks', async ({ adminPage: page }) => {
     const emptyEvent = await createEvent(page, uniqueName('E2E Empty Shift'))
     try {
-      await page.goto(`/app/event-settings/${emptyEvent.id}`)
+      await page.goto(detailsUrl(emptyEvent.id))
       await expect(page.getByTestId('btn-save-event')).toBeVisible()
       await expect(page.getByTestId('btn-shift-dates')).toBeHidden()
     } finally {
@@ -285,6 +299,7 @@ test.describe('Event Settings – member restrictions', () => {
     await member.goto(`/app/event-settings/${event.id}`)
     await expect(member.getByTestId('section-event-members')).toBeHidden()
     await expect(member.getByTestId('tab-people')).toBeHidden()
+    await expect(member.getByTestId('btn-save-event')).toHaveCount(0)
   })
 
   test('member cannot shift dates via API', async ({ memberPage: member }) => {
