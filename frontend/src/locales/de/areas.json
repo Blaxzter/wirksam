@@ -1,0 +1,92 @@
+{
+    "back": {
+        "openThere": "Dort offen: {name}",
+        "shortApp": "App",
+        "shortPlatform": "Plattform",
+        "toApp": "Zurück zur App",
+        "toPlatform": "Zurück zur Plattform"
+    },
+    "event": {
+        "about": {
+            "details": "Name, Zeitraum, Sichtbarkeit, Aussehen und Hilferufe.",
+            "hours": "Wer wie viele Stunden geholfen hat.",
+            "locations": "Die Orte, an denen Aufgaben stattfinden.",
+            "map": "Den Lageplan zeichnen und Orte eintragen.",
+            "people": "Anfragen beantworten, Leute einladen, Rollen vergeben.",
+            "vouchers": "Regeln für Marken und wer wie viele hat."
+        },
+        "loadFailed": {
+            "hours": "Die Stunden konnten nicht geladen werden.",
+            "invitations": "Die Einladungen konnten nicht geladen werden.",
+            "members": "Die Personen konnten nicht geladen werden."
+        },
+        "menuLabel": "Menü der Veranstaltungsverwaltung",
+        "moreDescription": "Weitere Seiten zum Verwalten dieser Veranstaltung",
+        "nav": {
+            "details": "Details",
+            "hours": "Stunden",
+            "locations": "Orte",
+            "map": "Lageplan",
+            "overview": "Übersicht",
+            "people": "Personen",
+            "vouchers": "Marken"
+        },
+        "overview": {
+            "after": {
+                "clone": "Für das nächste Mal kopieren",
+                "hours": "Stunden ansehen und exportieren",
+                "vouchers": "Offene Marken ansehen"
+            },
+            "afterTitle": "Nach der Veranstaltung",
+            "noEvent": "In der App ist gerade keine Veranstaltung geöffnet.",
+            "nothingWaiting": "Gerade wartet nichts auf dich.",
+            "openInApp": "Diese in der App öffnen",
+            "opensInApp": "Öffnet diese Veranstaltung in der App.",
+            "otherEvent": "In der App ist gerade „{name}“ geöffnet.",
+            "pagesTitle": "Seiten",
+            "requestsFailed": "Die Anfragen zum Mitmachen konnten nicht geladen werden.",
+            "setupProgress": "{done} von {total} erledigt",
+            "setupTitle": "Noch einrichten",
+            "stepDone": "erledigt",
+            "steps": {
+                "people": {
+                    "hint": "Per E-Mail oder mit einem Link, den du teilst.",
+                    "title": "Leute einladen"
+                },
+                "publish": {
+                    "hint": "Noch ist die Veranstaltung ein Entwurf. Den Status änderst du unter „Details“.",
+                    "title": "Veröffentlichen"
+                },
+                "task": {
+                    "hint": "Für Aufgaben tragen sich deine Helfer:innen ein.",
+                    "title": "Erste Aufgabe anlegen"
+                }
+            },
+            "waiting": {
+                "drafts": "Aufgabe ist noch ein Entwurf | Aufgaben sind noch Entwürfe",
+                "requests": "Anfrage zum Mitmachen | Anfragen zum Mitmachen",
+                "teams": "Team-Anfrage | Team-Anfragen"
+            },
+            "waitingTitle": "Das wartet auf dich"
+        },
+        "requests": "{count} Anfrage wartet | {count} Anfragen warten",
+        "title": "Veranstaltung verwalten",
+        "unnamed": "Veranstaltung",
+        "vouchersUnused": {
+            "text": "Sobald eine Aufgabe Marken einbringt oder annimmt, stellst du hier die Regeln ein. Das legst du auf der Seite der Aufgabe fest, in der Karte „Marken“.",
+            "title": "Noch keine Marken"
+        },
+        "word": "Verwaltung",
+        "wordPlatformAdmin": "Verwaltung · Plattform-Admin"
+    },
+    "platform": {
+        "manage": "Plattform verwalten",
+        "menuLabel": "Menü der Plattform",
+        "short": {
+            "activity": "Protokoll",
+            "events": "Events"
+        },
+        "title": "Plattform",
+        "word": "WirkSam"
+    }
+}

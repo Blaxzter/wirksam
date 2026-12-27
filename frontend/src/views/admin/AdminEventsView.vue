@@ -27,6 +27,7 @@ import StickyPageBar from '@/components/layout/StickyPageBar.vue'
 
 import type { EventListResponse, EventRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { eventPage } from '@/lib/areas'
 import { formatDate } from '@/lib/format'
 import { rememberPlace } from '@/lib/keep-focus'
 
@@ -36,7 +37,7 @@ const SEARCH_DEBOUNCE_MS = 300
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
-const { get, patch, delete: del } = useAuthenticatedClient()
+const { get, delete: del } = useAuthenticatedClient()
 const { confirmDestructive } = useDialog()
 
 const selectedEventId = computed(() => authStore.selectedEventId)
@@ -77,42 +78,13 @@ async function handleVisibleMonth(range: { from: string; to: string }) {
   }
 }
 
-const canFeature = computed(() => authStore.isAdmin)
-const featuringId = ref<string | null>(null)
-
 function buildBaseQuery(): Record<string, unknown> {
-  const q: Record<string, unknown> = { limit: PAGE_SIZE }
-  // The superadmin curates the whole catalogue; everyone else manages the
-  // events they actually belong to.
-  q.scope = authStore.isAdmin ? 'all' : 'mine'
+  // Their own events for superadmins too: the whole catalogue is the platform area's list.
+  const q: Record<string, unknown> = { limit: PAGE_SIZE, scope: 'mine' }
   if (searchQuery.value) q.search = searchQuery.value
   if (dateFrom.value) q.date_from = dateFrom.value
   if (dateTo.value) q.date_to = dateTo.value
   return q
-}
-
-/** Put an event on (or take it off) the home screen. Superadmin only. */
-async function handleToggleFeatured(event: EventRead) {
-  featuringId.value = event.id
-  try {
-    const res = await patch<{ data: EventRead }>({
-      url: `/events/${event.id}/featured`,
-      body: { is_featured: !event.is_featured },
-    })
-    const apply = (list: EventRead[]) =>
-      list.map((e) => (e.id === event.id ? { ...e, is_featured: res.data.is_featured } : e))
-    activeItems.value = apply(activeItems.value)
-    expiredItems.value = apply(expiredItems.value)
-    toast.success(
-      res.data.is_featured
-        ? t('duties.events.featured.featured')
-        : t('duties.events.featured.unfeatured'),
-    )
-  } catch (error) {
-    toastApiError(error)
-  } finally {
-    featuringId.value = null
-  }
 }
 
 async function loadActive() {
@@ -244,7 +216,7 @@ async function onPlatformDeleted() {
 }
 
 const handleEdit = (event: EventRead) => {
-  router.push({ name: 'event-settings', params: { eventId: event.id } })
+  router.push(eventPage(event))
 }
 
 // Running an event again: same tasks, same shift grid, new dates. The row
@@ -266,7 +238,7 @@ const goToCloneSelected = () => {
 }
 
 // Creating an event is a page of its own — the form never fitted a dialog on
-// a phone. It comes back here once the event exists.
+// a phone. It leads on to the new event's admin area.
 const goToCreate = () => {
   router.push({ name: 'event-create' })
 }
@@ -283,7 +255,16 @@ onMounted(loadActive)
           {{ t('admin.events.title') }}
         </h1>
         <p class="text-muted-foreground">
-          {{ canFeature ? t('admin.events.subtitle') : t('admin.events.subtitleOwn') }}
+          {{ t('admin.events.subtitleOwn') }}
+        </p>
+        <p v-if="authStore.isAdmin" class="text-sm">
+          <RouterLink
+            :to="{ name: 'admin-events' }"
+            class="font-medium text-primary underline underline-offset-2"
+            data-testid="link-platform-events"
+          >
+            {{ t('admin.events.platformHint') }}
+          </RouterLink>
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -350,12 +331,9 @@ onMounted(loadActive)
       :label="t('admin.events.title')"
       :loading="loadingActive"
       :selected-event-id="selectedEventId"
-      :can-feature="canFeature"
-      :featuring-id="featuringId"
       @edit="handleEdit"
       @clone="handleClone"
       @delete="handleDelete"
-      @toggle-featured="handleToggleFeatured"
     />
     <div v-else class="overflow-x-auto rounded-lg border bg-card">
       <table class="w-full min-w-[53rem] table-fixed text-sm">
@@ -393,12 +371,9 @@ onMounted(loadActive)
             :key="event.id"
             :event="event"
             :selected-event-id="selectedEventId"
-            :can-feature="canFeature"
-            :featuring-id="featuringId"
             @edit="handleEdit"
             @clone="handleClone"
             @delete="handleDelete"
-            @toggle-featured="handleToggleFeatured"
           />
         </tbody>
       </table>
@@ -437,12 +412,9 @@ onMounted(loadActive)
             :label="t('admin.events.expiredSection')"
             :loading="loadingExpired"
             :selected-event-id="selectedEventId"
-            :can-feature="canFeature"
-            :featuring-id="featuringId"
             @edit="handleEdit"
             @clone="handleClone"
             @delete="handleDelete"
-            @toggle-featured="handleToggleFeatured"
           />
           <div v-else class="mt-2 overflow-x-auto rounded-lg border bg-card">
             <table class="w-full min-w-[53rem] table-fixed text-sm">
@@ -486,13 +458,10 @@ onMounted(loadActive)
                   :key="event.id"
                   :event="event"
                   :selected-event-id="selectedEventId"
-                  :can-feature="canFeature"
-                  :featuring-id="featuringId"
                   muted
                   @edit="handleEdit"
                   @clone="handleClone"
                   @delete="handleDelete"
-                  @toggle-featured="handleToggleFeatured"
                 />
               </tbody>
             </table>

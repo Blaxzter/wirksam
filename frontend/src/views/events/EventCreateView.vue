@@ -27,6 +27,7 @@ import EventVisibilityPicker from '@/components/events/EventVisibilityPicker.vue
 
 import type { EventRead } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { manageRoute } from '@/lib/areas'
 import type { EventVisibility } from '@/lib/event-roles'
 import { browserTimeZone } from '@/lib/timezones'
 
@@ -38,11 +39,11 @@ const authStore = useAuthStore()
 const breadcrumbStore = useBreadcrumbStore()
 
 /**
- * Where cancelling — and finishing — lands.
+ * Where cancelling lands.
  *
  * The picker is a full-screen flow of its own, so somebody who started there
- * has to end up back there rather than in a management list they have never
- * seen. Everything else came from that list.
+ * has to end up back there, finished or not, rather than on management pages
+ * they have never seen. Everything else came from the list of events.
  */
 const fromPicker = computed(() => route.query.returnTo === 'select-event')
 const pickerMode = computed(() => (typeof route.query.mode === 'string' ? route.query.mode : null))
@@ -176,8 +177,8 @@ async function handleSubmit() {
     created.value = true
     // The menu follows the selected event: left on the old one, "People" beside
     // the new event would open the old one's people. Selecting it also reads
-    // the profile again, which holds your role per event; without that the
-    // event's settings show only the Details tab until a reload.
+    // the profile again, which holds your role per event; without that nobody
+    // gets into the event's admin area.
     const selected = await authStore.setSelectedEvent(res.data.id).then(
       () => true,
       () => false,
@@ -196,7 +197,8 @@ async function handleSubmit() {
       query.set('created', res.data.id)
       void router.replace(`/app/select-event?${query.toString()}`)
     } else {
-      void router.replace({ name: 'my-events' })
+      // To its overview, which says what the new event still needs.
+      void router.replace(manageRoute(res.data.id))
     }
   } catch (error) {
     toastApiError(error)

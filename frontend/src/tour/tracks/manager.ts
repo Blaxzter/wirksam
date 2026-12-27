@@ -14,9 +14,11 @@
  *                        a time
  *                        (`task-create`, prefilled)
  *   `peopleAndNumbers` — who is in it, how it went, back to the start
- *                        (`event-settings`, `teams`, `reporting`, `home`)
+ *                        (`manage-people`, `manage-hours`, `teams`,
+ *                        `reporting`, `home`)
  *
- * Twenty-three steps across six routes.
+ * Twenty-three steps across seven routes. `manage-people` and `manage-hours` are
+ * two pages of the event's own admin area, one mounted view between them.
  *
  * ── One element per step ─────────────────────────────────────────────────────
  * The track used to explain a screen from one highlight: a single step named
@@ -79,14 +81,12 @@ const PAGE_HEADING = '[data-testid="main-content"] [data-testid="page-heading"]'
 const BOOKABLE_CHIP = '[data-testid^="shift-chip-"][data-tour-bookable="true"]'
 
 /**
- * People, invitations and join requests all live behind one tab of one route.
- *
- * Mandatory rather than tidy: `EventSettingsView`'s `activeTab` defaults to
- * `'details'`, and the three people cards are rendered only under
- * `activeTab === 'people'`, so without this the step points at a tab nobody
- * opened.
+ * The event area names its event in the address, unlike the pages of the
+ * everyday app. The tour is about the event the visitor has open, so it is that
+ * one; without it these steps have no page to show.
  */
-const PEOPLE_TAB = { tab: 'people' }
+const selectedEvent = ({ selectedEventId }: { selectedEventId: string | null }) =>
+  selectedEventId ? { eventId: selectedEventId } : null
 
 /**
  * Ask `TaskCreateView` to arrive with something in it.
@@ -257,8 +257,8 @@ export const managerTrack = defineTrack('manager', [
   {
     id: 'joinRequest',
     chapter: 'peopleAndNumbers',
-    route: 'event-settings',
-    query: PEOPLE_TAB,
+    route: 'manage-people',
+    params: selectedEvent,
     // The seeder leaves one pending request for the manager variant. A visitor
     // who answered it from the dashboard has none left, and the step then
     // degrades to a centred card whose copy still reads.
@@ -270,8 +270,8 @@ export const managerTrack = defineTrack('manager', [
   {
     id: 'people',
     chapter: 'peopleAndNumbers',
-    route: 'event-settings',
-    query: PEOPLE_TAB,
+    route: 'manage-people',
+    params: selectedEvent,
     // One row rather than the members card: the copy is about what a row says
     // about a person.
     element: '[data-testid="event-member-row"]',
@@ -279,20 +279,20 @@ export const managerTrack = defineTrack('manager', [
     side: 'bottom',
   },
   {
-    id: 'memberHours',
+    id: 'invitations',
     chapter: 'peopleAndNumbers',
-    route: 'event-settings',
-    query: PEOPLE_TAB,
-    element: '[data-testid="section-event-hours"]',
+    route: 'manage-people',
+    params: selectedEvent,
+    element: '[data-testid="section-event-invitations"]',
     waitFor: PAGE_HEADING,
     side: 'top',
   },
   {
-    id: 'invitations',
+    id: 'memberHours',
     chapter: 'peopleAndNumbers',
-    route: 'event-settings',
-    query: PEOPLE_TAB,
-    element: '[data-testid="section-event-invitations"]',
+    route: 'manage-hours',
+    params: selectedEvent,
+    element: '[data-testid="section-event-hours"]',
     waitFor: PAGE_HEADING,
     side: 'top',
   },

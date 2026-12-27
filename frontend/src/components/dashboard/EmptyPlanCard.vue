@@ -15,6 +15,8 @@ import { useI18n } from 'vue-i18n'
 
 import { Button } from '@/components/ui/button'
 
+import { manageRoute } from '@/lib/areas'
+
 const props = defineProps<{
   eventId: string
   canManage: boolean
@@ -57,10 +59,7 @@ const state = computed(() => {
         </RouterLink>
       </Button>
       <Button as-child variant="outline" class="h-11 rounded-xl font-semibold">
-        <RouterLink
-          data-testid="btn-empty-plan-invite"
-          :to="{ name: 'event-settings', params: { eventId }, query: { tab: 'people' } }"
-        >
+        <RouterLink data-testid="btn-empty-plan-invite" :to="manageRoute(eventId, 'people')">
           <UserPlus aria-hidden="true" />
           {{ t('dashboard.home.emptyPlan.invite') }}
         </RouterLink>

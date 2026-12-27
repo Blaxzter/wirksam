@@ -1386,6 +1386,73 @@ html[data-app-header] {
   --sidebar-accent-foreground: oklch(0.93 calc(0.01 * var(--event-base-chroma)) var(--event-base-hue));
 }
 
+/* ─────────────────────────────────────────────────────────────────────────
+   The admin areas' frames
+   Whoever manages an event, or the platform, should see at a glance that this
+   is not the everyday app. The bars around the page get a scope that only
+   hands other values to the tokens they already use, so everything inside them
+   (links, focus rings, hovers, initials) follows by itself. After both
+   palettes and the event colours, whose values it reads.
+
+   - `.frame-event`: one bar across the top in the managed event's hero colour.
+     Not `--primary`: the hero pair is held at 4.5:1 for every preset and every
+     own colour.
+   - `.frame-platform`: dark cool ink, the same whatever the palette and the
+     event. Always written `frame-platform dark`: the active menu entry is
+     `bg-black/10 dark:bg-white/10`, and black on ink cannot be seen.
+
+   `event-colour-contrast.spec.ts` recomputes the contrast of both.
+   ───────────────────────────────────────────────────────────────────────── */
+.frame-event {
+  --background: var(--hero);
+  --foreground: var(--hero-foreground);
+  --muted-foreground: var(--hero-foreground);
+  --accent: color-mix(in oklab, var(--hero-foreground) 8%, var(--hero));
+  --accent-foreground: var(--hero-foreground);
+  /* An avatar's initials are drawn on it in the inherited text colour. */
+  --muted: var(--accent);
+  --border: color-mix(in oklab, var(--hero-foreground) 30%, var(--hero));
+  --ring: var(--hero-foreground);
+  --sidebar: var(--hero);
+  --sidebar-foreground: var(--hero-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  color: var(--foreground);
+}
+/* The demo banner can be the very same green. */
+html[data-demo-banner] .frame-event {
+  border-top: 1px solid var(--border);
+}
+
+.frame-platform {
+  --background: oklch(0.28 0.02 255);
+  --foreground: oklch(0.96 0.005 255);
+  --muted-foreground: oklch(0.8 0.012 255);
+  --accent: oklch(0.37 0.022 255);
+  --accent-foreground: oklch(0.96 0.005 255);
+  --muted: oklch(0.37 0.022 255);
+  --primary: oklch(0.96 0.005 255);
+  --primary-foreground: oklch(0.28 0.02 255);
+  --border: oklch(0.45 0.02 255);
+  --ring: oklch(0.8 0.1 255);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  color: var(--foreground);
+}
+/* A little lighter than the page, which is dark itself here. */
+.dark .frame-platform {
+  --background: oklch(0.33 0.022 255);
+  --accent: oklch(0.42 0.024 255);
+  --muted: oklch(0.42 0.024 255);
+  --muted-foreground: oklch(0.84 0.012 255);
+  --primary-foreground: oklch(0.33 0.022 255);
+  --border: oklch(0.5 0.02 255);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

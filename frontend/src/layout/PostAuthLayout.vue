@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { Sparkles } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
@@ -11,6 +11,7 @@ import {
   useRouter,
 } from 'vue-router'
 
+import { useAreaStore } from '@/stores/area'
 import { useAuthStore } from '@/stores/auth'
 
 import { useChangelogStatus } from '@/composables/useChangelogStatus'
@@ -29,8 +30,14 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 
 import PostAuthHeader from '@/components/layout/postauth/PostAuthHeader.vue'
 import AppSidebar from '@/components/navigation/AppSidebar.vue'
+import AreaBottomNav from '@/components/navigation/AreaBottomNav.vue'
+import AreaSidebar from '@/components/navigation/AreaSidebar.vue'
 import MobileBottomNav from '@/components/navigation/MobileBottomNav.vue'
 import ErrorBoundary from '@/components/utils/ErrorBoundary.vue'
+
+import { areaOf } from '@/lib/areas'
+import { focusIsLost } from '@/lib/focus'
+import { focusHeading } from '@/lib/utils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -39,9 +46,27 @@ const router = useRouter()
 const open = useLocalStorage('wirksam-sidebar-open', true)
 const authStore = useAuthStore()
 
+const areaStore = useAreaStore()
+
+/**
+ * The three levels share this layout, so moving between them keeps the
+ * notification stream, the What's New dialog and the header's measurement
+ * running; only the menus change.
+ */
+const area = computed(() => areaOf(route))
+watch(
+  () => route.fullPath,
+  () => areaStore.remember(route, window.history.state?.position),
+  { immediate: true },
+)
+
 // The open event's own colours, if its admins picked them. Only in here: the
-// event picker and the public pages keep the app's colours.
-useEventColors(() => authStore.selectedEvent)
+// event picker and the public pages keep the app's colours. In the event area
+// it is the managed event, selected or not; the platform belongs to none.
+useEventColors(() => {
+  if (area.value === 'platform') return null
+  return area.value === 'event' ? areaStore.managedEvent : authStore.selectedEvent
+})
 
 /**
  * `meta.fullHeight` routes (the venue map) fill exactly the viewport below the
@@ -49,6 +74,12 @@ useEventColors(() => authStore.selectedEvent)
  * gets a fixed height and the page a flex column it can grow into.
  */
 const fullHeight = computed(() => route.meta.fullHeight === true)
+
+/**
+ * An area's bar has a colour of its own, so its pages keep clear of it. The
+ * everyday bar is the page's own ground and leaves enough room by itself.
+ */
+const contentTop = computed(() => (area.value && !fullHeight.value ? 'pt-4 md:pt-6' : 'pt-0'))
 
 function routeViewKey(r: RouteLocationNormalizedLoadedGeneric): string {
   const key = r.meta.routerViewKey
@@ -86,6 +117,21 @@ function skipToContent() {
   main.value?.focus()
 }
 
+/**
+ * A link into or out of an area disappears together with its menu and takes the
+ * focus with it, and so does a page of one event's area when another event's
+ * opens. Put it on the new page's heading, which also says where one is now.
+ * After a frame: the browser lets go of a removed control only then.
+ */
+watch([area, () => areaStore.managedEventId], async () => {
+  await nextTick()
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  if (!focusIsLost()) return
+  const heading = main.value?.querySelector<HTMLElement>('[data-testid="page-heading"]')
+  if (heading) focusHeading(heading)
+  else main.value?.focus({ preventScroll: true })
+})
+
 function dismissWhatsNew() {
   showWhatsNew.value = false
   markAsSeen()
@@ -111,7 +157,8 @@ function goToChangelog() {
     >
       {{ t('navigation.skipToContent') }}
     </a>
-    <AppSidebar :open="open" />
+    <AreaSidebar v-if="area" :open="open" />
+    <AppSidebar v-else :open="open" />
     <SidebarInset
       class="flex min-w-0 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
       :class="fullHeight ? 'min-h-0 overflow-hidden' : undefined"
@@ -122,8 +169,8 @@ function goToChangelog() {
         id="main-content"
         ref="main"
         tabindex="-1"
-        class="flex-1 p-4 pt-0 outline-none"
-        :class="fullHeight ? 'flex min-h-0 flex-col' : undefined"
+        class="flex-1 px-4 pb-4 outline-none"
+        :class="[contentTop, fullHeight && 'flex min-h-0 flex-col']"
         data-testid="main-content"
       >
         <ErrorBoundary>
@@ -132,7 +179,8 @@ function goToChangelog() {
       </div>
     </SidebarInset>
 
-    <MobileBottomNav />
+    <AreaBottomNav v-if="area" />
+    <MobileBottomNav v-else />
 
     <!-- What's New dialog -->
     <ResponsiveDialog

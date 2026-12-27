@@ -6,7 +6,7 @@ related: feature/shift-planning, guide/first-event, feature/members, guide/venue
 
 ## Start the copy
 
-Open "Manage Events", which is under "More" on a phone. Every row has a copy icon, and past events are under "Expired events". For the event you currently have selected, there's also a "Copy this event" button at the top.
+Open "My events", which is under "More" on a phone. Every row has a copy icon, and past events are under "Expired events". For the event you currently have selected, there's also a "Copy this event" button at the top.
 
 ## Choose the new dates
 
@@ -39,11 +39,11 @@ Under "Check each task", open a task to adjust its name, place and dates. You de
 
 Under "Tell people", "Let everyone know" is off. If you turn it on, the people you bring across hear about the new event, with your own message if you like under "Add a few words".
 
-"Look it over" shows the numbers and each task. "Create the copy" creates the event and opens its settings.
+"Look it over" shows the numbers and each task. "Create the copy" creates the event and opens its overview, which lists what is still to set up.
 
 ## Publish the event and its tasks
 
-The new event starts as a draft. That keeps it hidden from outsiders, while the people in it can still see it. In the settings that have just opened, on the Details tab, choose "Published" under "Status" and tap "Save". Everyone in the event gets a message, and if the event is public, others can find it from then on.
+The new event starts as a draft. That keeps it hidden from outsiders, while the people in it can still see it. From the overview, open the Details page, choose "Published" under "Status" and tap "Save". Everyone in the event gets a message, and if the event is public, others can find it from then on.
 
 That doesn't publish the tasks. Switch to the new event: tap the current event's name at the top of the sidebar, or on a phone "More" and "Change event". Under "Tasks", open each task that's still a draft and choose "Publish now". On a phone, tap the status [[status]] next to the name instead. Until then, nobody can book its shifts.
 

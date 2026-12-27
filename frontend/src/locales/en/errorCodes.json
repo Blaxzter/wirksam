@@ -38,7 +38,7 @@
         "time_conflict_with": "This shift overlaps your shift “{name}” ({when})"
     },
     "event": {
-        "admin_route_required": "You do not own this event. As platform administrator, delete it or choose its owner under “All events”, with a reason and your password.",
+        "admin_route_required": "You do not own this event. As platform administrator, delete it or choose its owner under “Manage platform”, on the Events page, with a reason and your password.",
         "already_invited": "That address already has an open invitation.",
         "already_member": "That person is already taking part in this event.",
         "already_owner": "That person already owns this event.",
@@ -153,7 +153,7 @@
         "not_published": "This task isn't published, so only the organisers and its people in charge can open or book it.",
         "shift_history_admin_only": "This shift has started and people are booked on it, or the change would move it into the past. Only an organiser can do that.",
         "team_not_in_event": "The team has to belong to the same event as the task.",
-        "voucher_shifts_admin_only": "This task earns vouchers, so only organisers can add, move or delete its shifts. Ask an organiser, or ask them to allow it in the event settings."
+        "voucher_shifts_admin_only": "This task earns vouchers, so only organisers can add, move or delete its shifts. Ask an organiser, or ask them to allow it under “Manage event”, on the Vouchers page."
     },
     "team": {
         "already_member": "That person is already in this team.",

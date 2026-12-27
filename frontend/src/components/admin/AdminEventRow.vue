@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircle2, Copy, Globe, Lock, Pencil, Star, Trash2, Users } from '@lucide/vue'
+import { CalendarCog, CheckCircle2, Copy, Globe, Info, Lock, Trash2, Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import Badge from '@/components/ui/badge/Badge.vue'
@@ -16,16 +16,12 @@ defineProps<{
   event: EventRead
   selectedEventId: string | null
   muted?: boolean
-  /** Only the platform superadmin can curate the home screen. */
-  canFeature?: boolean
-  featuringId?: string | null
 }>()
 
 defineEmits<{
   edit: [event: EventRead]
   clone: [event: EventRead]
   delete: [event: EventRead]
-  toggleFeatured: [event: EventRead]
 }>()
 
 const { t } = useI18n()
@@ -83,57 +79,30 @@ const { t } = useI18n()
     </td>
     <td class="px-4 py-2 text-right">
       <div class="flex items-center justify-end gap-0.5">
-        <!-- The span takes the hover: a disabled button gets no pointer events.
-             It is focusable only while the button is off, so a keyboard user
-             can still reach the reason, and then carries it as its name. -->
-        <HintTooltip
-          v-if="canFeature"
-          :label="
-            event.visibility !== 'public'
-              ? t('duties.events.featured.requiresPublic')
-              : event.is_featured
-                ? t('duties.events.featured.unfeature', { name: event.name })
-                : t('duties.events.featured.feature', { name: event.name })
-          "
-        >
-          <span
-            class="inline-flex"
-            :tabindex="event.visibility !== 'public' ? 0 : undefined"
-            :role="event.visibility !== 'public' ? 'note' : undefined"
-            :aria-label="
-              event.visibility !== 'public' ? t('duties.events.featured.requiresPublic') : undefined
-            "
+        <!-- Somebody who only helps in this event can look at it, nothing else. -->
+        <HintTooltip v-if="!event.can_manage" :label="t('admin.events.showEvent', { name: event.name })">
+          <Button
+            variant="ghost"
+            size="icon"
+            class="h-8 w-8"
+            data-testid="btn-show-event"
+            :aria-label="t('admin.events.showEvent', { name: event.name })"
+            @click="$emit('edit', event)"
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              class="h-8 w-8"
-              data-testid="btn-toggle-featured"
-              :disabled="featuringId === event.id || event.visibility !== 'public'"
-              :aria-label="
-                event.is_featured
-                  ? t('duties.events.featured.unfeature', { name: event.name })
-                  : t('duties.events.featured.feature', { name: event.name })
-              "
-              @click="$emit('toggleFeatured', event)"
-            >
-              <Star
-                class="h-4 w-4"
-                :class="event.is_featured ? 'fill-amber-400 text-amber-500' : ''"
-              />
-            </Button>
-          </span>
+            <Info class="h-4 w-4" />
+          </Button>
         </HintTooltip>
-        <HintTooltip :label="t('admin.events.editEvent', { name: event.name })">
+        <template v-else>
+        <HintTooltip :label="t('admin.events.manageEvent', { name: event.name })">
           <Button
             variant="ghost"
             size="icon"
             class="h-8 w-8"
             data-testid="btn-edit-event"
-            :aria-label="t('admin.events.editEvent', { name: event.name })"
+            :aria-label="t('admin.events.manageEvent', { name: event.name })"
             @click="$emit('edit', event)"
           >
-            <Pencil class="h-4 w-4" />
+            <CalendarCog class="h-4 w-4" />
           </Button>
         </HintTooltip>
         <HintTooltip :label="t('duties.events.clone.rowAction', { name: event.name })">
@@ -160,6 +129,7 @@ const { t } = useI18n()
             <Trash2 class="h-4 w-4 text-destructive" />
           </Button>
         </HintTooltip>
+        </template>
       </div>
     </td>
   </tr>

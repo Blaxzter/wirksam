@@ -7,10 +7,10 @@ import { useAuthStore } from '@/stores/auth'
 
 /**
  * Keeps the superadmin's badge (registrations waiting for a decision) fresh
- * for a navigation that shows it: asked once on arrival, and again on every
- * admin page, where a registration may just have been decided. Nobody else is
- * asked. The sidebar and the phone's bottom nav both call it; the store joins
- * their requests into one.
+ * wherever it is shown: asked once on arrival, and again on every platform
+ * page, where a registration may just have been decided. Nobody else is asked.
+ * The two account menus (at the foot of the sidebar, and in the phone's top
+ * bar) both call it; the store joins their requests into one.
  */
 export function useAdminBadgeAutoRefresh() {
   const authStore = useAuthStore()

@@ -2,18 +2,20 @@
     "events": {
         "clearSearch": "Clear search",
         "deleteEvent": "Delete event {name}",
-        "editEvent": "Edit event {name}",
         "expiredSection": "Expired events",
         "filters": {
             "allDates": "All dates",
             "showAll": "Show all"
         },
+        "manage": "Manage",
+        "manageEvent": "Manage event {name}",
         "menuFor": "Actions for {name}",
         "noExpired": "No expired events.",
         "noMatch": "Nothing matches “{q}”.",
-        "subtitle": "Create, edit, and manage every event on the platform.",
-        "subtitleOwn": "The events you run.",
-        "title": "Manage Events"
+        "platformHint": "You find every event on the platform under “Manage platform”.",
+        "showEvent": "View details of {name}",
+        "subtitleOwn": "Every event you are part of.",
+        "title": "My events"
     },
     "reporting": {
         "apply": "Apply",
@@ -73,7 +75,8 @@
             "volunteersOf": "of {n} in total"
         },
         "reset": "Reset",
-        "subtitle": "Statistics and usage reports for your organisation.",
+        "subtitle": "All the events you run, taken together.",
+        "subtitlePlatform": "Every event on the platform, taken together.",
         "title": "Reports",
         "to": "To",
         "topVolunteers": {
@@ -83,9 +86,6 @@
             "name": "Name",
             "title": "Most Active Volunteers"
         }
-    },
-    "sidebar": {
-        "section": "Administration"
     },
     "users": {
         "activate": "Activate",
@@ -154,14 +154,14 @@
         "removedAdmin": "Removed admin role from {name}.",
         "searchPlaceholder": "Search by name or email...",
         "sections": {
-            "active": "Active Members",
-            "all": "Members",
+            "active": "Active accounts",
+            "all": "Accounts",
             "pending": "Pending Approval",
             "rejected": "Rejected",
             "suspended": "Suspended"
         },
         "statsTotal": "Total Users",
-        "subtitle": "See everyone on the platform and manage their roles.",
+        "subtitle": "Every account on the platform and its roles.",
         "suspendDialogDescription": "Tell {name} why their account was suspended. They see this message when they sign in, and we send it to them.",
         "suspendDialogTitle": "Why was this account suspended?",
         "suspendMessageHint": "They see it when they sign in, and we send it to them. Without a message they are not told.",
@@ -171,7 +171,7 @@
         "suspendReasonPlaceholder": "Reason for the suspension (optional)…",
         "suspendReasonSaved": "Saved the reason and let {name} know.",
         "suspended": "Suspended",
-        "title": "User Management",
+        "title": "Users",
         "transferAndDelete": "Reassign and delete",
         "transferNoResults": "No members found.",
         "transferToMe": "Assign them to me",

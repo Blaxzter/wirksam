@@ -36,13 +36,13 @@
                 "label": "Availability"
             },
             "eventSettings": {
-                "label": "Event"
+                "label": "Manage event"
             },
             "home": {
                 "label": "Home"
             },
             "management": {
-                "label": "Management"
+                "label": "Organise"
             },
             "myBookings": {
                 "description": "Your bookings",
@@ -66,7 +66,6 @@
             }
         },
         "label": "Main menu",
-        "platform": "Platform",
         "sections": {},
         "toggle": "Show or hide the menu",
         "toggleSubmenu": "Toggle {title} submenu"

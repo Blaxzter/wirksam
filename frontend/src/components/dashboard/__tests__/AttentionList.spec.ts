@@ -7,6 +7,7 @@ import { teamsPageLocation } from '@/composables/useTeams'
 
 import AttentionList from '@/components/dashboard/AttentionList.vue'
 
+import { manageRoute } from '@/lib/areas'
 import { type AttentionItem, attentionItems, attentionShiftsRoute } from '@/lib/dashboard'
 import i18n from '@/locales/i18n'
 
@@ -89,12 +90,16 @@ describe('AttentionList', () => {
         .props('to')
     expect(to('attention-empty')).toEqual(attentionShiftsRoute('empty', 7))
     expect(to('attention-short')).toEqual(attentionShiftsRoute('short', 7))
-    expect(to('attention-requests')).toEqual({
-      name: 'event-settings',
-      params: { eventId: 'e7' },
-      query: { tab: 'people' },
-    })
+    expect(to('attention-requests')).toEqual(manageRoute('e7', 'people'))
     expect(to('attention-team-requests')).toEqual(teamsPageLocation('e7'))
     expect(to('attention-drafts')).toEqual({ name: 'tasks' })
+  })
+
+  it('has somewhere to send the requests even without an event id', () => {
+    const w = mountList(attentionItems({ pending_join_requests: 1 }), null)
+    expect(w.findComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'event-settings',
+      query: { tab: 'people' },
+    })
   })
 })

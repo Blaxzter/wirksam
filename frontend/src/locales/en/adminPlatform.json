@@ -34,8 +34,7 @@
                 "signups": "Shared list"
             }
         },
-        "sections": "Sections",
-        "title": "Activity & admin log"
+        "sections": "Sections"
     },
     "audit": {
         "actions": {
@@ -211,8 +210,8 @@
     },
     "nav": {
         "activity": "Activity & log",
-        "events": "All events",
-        "overview": "Platform overview",
+        "events": "Events",
+        "overview": "Overview",
         "pending": "{count} registration waiting | {count} registrations waiting"
     },
     "overview": {

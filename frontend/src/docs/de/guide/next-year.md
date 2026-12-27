@@ -6,7 +6,7 @@ related: feature/shift-planning, guide/first-event, feature/members, guide/venue
 
 ## Kopie starten
 
-Öffne „Veranstaltungen verwalten“, auf dem Handy unter „Mehr“. Jede Zeile hat ein Kopier-Symbol, vergangene Veranstaltungen stehen unter „Abgelaufene Veranstaltungen“. Für die gerade gewählte Veranstaltung gibt es oben auch den Knopf „Veranstaltung kopieren“.
+Öffne „Meine Veranstaltungen“, auf dem Handy unter „Mehr“. Jede Zeile hat ein Kopier-Symbol, vergangene Veranstaltungen stehen unter „Abgelaufene Veranstaltungen“. Für die gerade gewählte Veranstaltung gibt es oben auch den Knopf „Veranstaltung kopieren“.
 
 ## Neue Termine wählen
 
@@ -39,11 +39,11 @@ Unter „Aufgaben prüfen“ öffnest du eine Aufgabe, um Name, Ort und Termine 
 
 Unter „Bescheid geben“ ist „Alle benachrichtigen“ ausgeschaltet. Schaltest du es ein, erfahren die übernommenen Personen von der neuen Veranstaltung, auf Wunsch mit eigenen Worten unter „Ein paar Worte dazu“.
 
-Unter „Noch einmal ansehen“ stehen die Zahlen und jede Aufgabe. „Kopie anlegen“ legt die Veranstaltung an und öffnet ihre Einstellungen.
+Unter „Noch einmal ansehen“ stehen die Zahlen und jede Aufgabe. „Kopie anlegen“ legt die Veranstaltung an und öffnet ihre Übersicht. Dort steht, was noch einzurichten ist.
 
 ## Veranstaltung und Aufgaben veröffentlichen
 
-Die neue Veranstaltung startet als Entwurf. Von außen ist sie dann nicht zu finden, wer dabei ist, sieht sie trotzdem. Wähle in den Einstellungen, die sich gerade geöffnet haben, im Tab „Details“ unter „Status“ die Option „Veröffentlicht“ und tippe auf „Speichern“. Alle in der Veranstaltung bekommen eine Nachricht, und eine öffentliche Veranstaltung können von da an auch andere finden.
+Die neue Veranstaltung startet als Entwurf. Von außen ist sie dann nicht zu finden, wer dabei ist, sieht sie trotzdem. Öffne in der Übersicht die Seite „Details“, wähle unter „Status“ die Option „Veröffentlicht“ und tippe auf „Speichern“. Alle in der Veranstaltung bekommen eine Nachricht, und eine öffentliche Veranstaltung können von da an auch andere finden.
 
 Die Aufgaben sind damit noch nicht veröffentlicht. Wechsle zur neuen Veranstaltung: Tippe oben in der Seitenleiste auf den Namen der aktuellen, auf dem Handy auf „Mehr“ und „Veranstaltung wechseln“. Öffne unter „Aufgaben“ jede Aufgabe, die noch Entwurf ist, und wähle „Jetzt veröffentlichen“. Auf dem Handy tippst du dafür auf den Status [[status]] neben dem Namen. Bis dahin kann niemand ihre Schichten buchen.
 

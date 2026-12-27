@@ -20,12 +20,12 @@ A task can do both: bring vouchers and take them.
 
 ## Check the rules
 
-Once a task gives or takes vouchers, the event's settings have a Vouchers tab with two rules:
+Once a task gives or takes vouchers, there is a Vouchers page under "Manage event" with two rules:
 
 - **Redeem without a code:** [[no-code]] For people whose phone isn't working, you pick the person from a list. By default this also includes everyone on shift at a place that takes vouchers. If that's too open for you, switch to "Only organisers and the people in charge".
 - **Shifts on tasks with vouchers:** [[shifts]] By default, only organisers add, move and delete them, because shifts decide how many vouchers someone gets. You can open this up to people in charge.
 
-![The Vouchers tab with the two rules and the overview of who has how many vouchers](shot:vouchers-settings)
+![The Vouchers page with the two rules and the overview of who has how many vouchers](shot:vouchers-settings)
 
 ## Tell the stand
 
@@ -37,6 +37,6 @@ Volunteers find their vouchers under "My vouchers" and show their code there. Th
 
 ## Keep an eye on it and correct things
 
-On the Vouchers tab, below the rules, is who has how many vouchers. With "Add correction" you add or take away vouchers, for example for help with the set-up that no shift covers. A correction always needs a reason.
+On the Vouchers page, below the rules, is who has how many vouchers. With "Add correction" you add or take away vouchers, for example for help with the set-up that no shift covers. A correction always needs a reason.
 
 If you later delete or move a shift that was already worked, its vouchers stay.

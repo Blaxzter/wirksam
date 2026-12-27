@@ -1,17 +1,16 @@
 <script setup lang="ts">
 /**
- * "Manage Events" where the table has no room: one card per event with its
- * dates, state and people. The name opens the event's settings and the whole
- * card is its target; everything else sits in the ⋯ menu.
+ * "My events" where the table has no room: one card per event with its dates,
+ * state and people. The name opens the event and the whole card is its target;
+ * everything else sits in the ⋯ menu, which only whoever runs the event has.
  */
 import {
+  CalendarCog,
   CheckCircle2,
   Copy,
   EllipsisVertical,
   Globe,
   Lock,
-  Pencil,
-  Star,
   Trash2,
   Users,
 } from '@lucide/vue'
@@ -32,6 +31,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 
 import type { EventRead } from '@/client/types.gen'
+import { eventPage } from '@/lib/areas'
 import { roleLabelKey } from '@/lib/event-roles'
 import { formatDate } from '@/lib/format'
 import { statusVariant } from '@/lib/status'
@@ -42,16 +42,12 @@ defineProps<{
   label: string
   loading?: boolean
   selectedEventId: string | null
-  /** Only the platform superadmin can curate the home screen. */
-  canFeature?: boolean
-  featuringId?: string | null
 }>()
 
 const emit = defineEmits<{
   edit: [event: EventRead]
   clone: [event: EventRead]
   delete: [event: EventRead]
-  toggleFeatured: [event: EventRead]
 }>()
 
 const { t } = useI18n()
@@ -84,7 +80,7 @@ const menu = useMenuAction()
     >
       <div class="grid min-w-0 flex-1 gap-1.5 py-2.5">
         <RouterLink
-          :to="{ name: 'event-settings', params: { eventId: event.id } }"
+          :to="eventPage(event)"
           class="leading-snug font-semibold break-words outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
         >
           {{ event.name }}
@@ -129,13 +125,9 @@ const menu = useMenuAction()
           <Badge v-if="event.my_role" variant="outline">
             {{ t(roleLabelKey(event.my_role)) }}
           </Badge>
-          <Badge v-if="canFeature && event.is_featured" variant="outline" class="gap-1">
-            <Star class="size-3 fill-amber-400 text-amber-500" />
-            {{ t('duties.events.featured.badge') }}
-          </Badge>
         </div>
       </div>
-      <DropdownMenu>
+      <DropdownMenu v-if="event.can_manage">
         <DropdownMenuTrigger as-child>
           <Button
             variant="ghost"
@@ -153,30 +145,12 @@ const menu = useMenuAction()
           @close-auto-focus="menu.onCloseAutoFocus"
         >
           <DropdownMenuItem data-testid="btn-edit-event" @select="emit('edit', event)">
-            <Pencil aria-hidden="true" />
-            {{ t('common.actions.edit') }}
+            <CalendarCog aria-hidden="true" />
+            {{ t('admin.events.manage') }}
           </DropdownMenuItem>
           <DropdownMenuItem data-testid="btn-clone-event-row" @select="emit('clone', event)">
             <Copy aria-hidden="true" />
             {{ t('duties.events.clone.action') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            v-if="canFeature"
-            :disabled="featuringId === event.id || event.visibility !== 'public'"
-            data-testid="btn-toggle-featured"
-            @select="emit('toggleFeatured', event)"
-          >
-            <Star
-              aria-hidden="true"
-              :class="event.is_featured ? 'fill-amber-400 text-amber-500' : ''"
-            />
-            {{
-              event.visibility !== 'public'
-                ? t('duties.events.featured.requiresPublic')
-                : event.is_featured
-                  ? t('duties.events.featured.remove')
-                  : t('duties.events.featured.add')
-            }}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

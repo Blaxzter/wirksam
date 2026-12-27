@@ -47,6 +47,11 @@ async function dismissTour(page: import('@playwright/test').Page) {
 /** Tear the demo down, so the suite does not rely on the TTL sweep to tidy up. */
 async function exitDemo(page: import('@playwright/test').Page) {
   await dismissTour(page)
+  await leaveDemo(page)
+}
+
+/** The same once the tour is out of the way: looking for it again takes 15 seconds. */
+async function leaveDemo(page: import('@playwright/test').Page) {
   await page.getByTestId('btn-sandbox-exit').click()
   await page.getByTestId('btn-dialog-confirm').click()
   await page.waitForURL(/\/$/, { timeout: 15_000 })
@@ -101,6 +106,7 @@ test.describe('demo session', () => {
     // requiresEventManager guard keys off it.
     await expect(page.getByTestId('sidebar-link-reporting')).toHaveCount(0)
     await expect(page.getByTestId('sidebar-link-my-events')).toHaveCount(0)
+    await expect(page.getByTestId('sidebar-link-manage-overview')).toHaveCount(0)
 
     await exitDemo(page)
   })
@@ -111,6 +117,34 @@ test.describe('demo session', () => {
     await expect(page.getByTestId('sidebar-link-reporting')).toBeVisible()
 
     await exitDemo(page)
+  })
+
+  test('an organiser can look around the demo event’s own area and come back', async ({ page }) => {
+    await startDemo(page, 'manager')
+    await dismissTour(page)
+
+    await page.getByTestId('sidebar-link-manage-overview').click()
+    await expect(page).toHaveURL(/\/app\/manage\/[^/]+$/)
+    await expect(page.getByTestId('manage-overview')).toBeVisible()
+    await page.getByTestId('sidebar-link-manage-people').click()
+    await expect(page.getByTestId('event-member-row').first()).toBeVisible()
+
+    // The banner stays above the area's bar, neither covering the other.
+    const banner = (await page.getByTestId('sandbox-banner').boundingBox())!
+    const bar = (await page.locator('header.frame-event').boundingBox())!
+    expect(bar.y).toBeGreaterThanOrEqual(Math.floor(banner.y + banner.height))
+
+    // One event and no platform: neither has an entry in a guest's account menu.
+    await page.getByTestId('nav-user-menu').click()
+    await expect(page.getByTestId('nav-user-settings')).toBeVisible()
+    await expect(page.getByTestId('nav-user-change-event')).toHaveCount(0)
+    await expect(page.getByTestId('nav-user-platform')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await page.getByTestId('area-back').click()
+    await expect(page).toHaveURL(/\/app\/home$/)
+
+    await leaveDemo(page)
   })
 
   test('an organiser finds a shared list to try, whose sign-ups mail nobody', async ({
@@ -151,7 +185,7 @@ test.describe('demo session', () => {
       await stranger.close()
     }
 
-    await exitDemo(page)
+    await leaveDemo(page)
   })
 
   test('the seeded event has work in it on every screen the tour visits', async ({ page }) => {
@@ -186,7 +220,7 @@ test.describe('demo session', () => {
     await page.getByTestId('sidebar-link-notifications').click()
     await expect(page.getByTestId('notification-row').first()).toBeVisible()
 
-    await exitDemo(page)
+    await leaveDemo(page)
   })
 
   test('leaving the demo signs the visitor out and takes the app back', async ({ page }) => {

@@ -194,7 +194,7 @@ test('the shifts of a voucher task stay with the organisers until the event lets
   expect(await listShifts(adminPage, task.id)).toHaveLength(shiftsBefore)
 
   // The organiser allows it in the event's voucher rules.
-  await adminPage.goto(`/app/event-settings/${event.id}?tab=vouchers`)
+  await adminPage.goto(`/app/manage/${event.id}/vouchers`)
   const rules = adminPage.getByTestId('section-event-voucher-rules')
   await expect(rules).toBeVisible()
   await expect(rules.getByTestId('voucher-manual-on_shift')).toHaveAttribute(

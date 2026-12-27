@@ -76,13 +76,16 @@ const VOLUNTEER = [
   { id: 'teams', group: 'Around the event', title: 'Teams', route: 'teams', path: '/app/teams' },
   { id: 'map', group: 'Around the event', title: 'Venue map', route: 'event-map', path: '/app/map', full: false },
   { id: 'vouchers', group: 'Around the event', title: 'My vouchers', route: 'my-vouchers', path: '/app/vouchers' },
+  { id: 'event-info', group: 'Around the event', title: 'The event, for its members', route: 'event-settings', path: '/app/event-settings' },
   { id: 'notifications', group: 'Around the event', title: 'Inbox', route: 'notifications', as: 'organiser', path: '/app/notifications' },
   { id: 'more', group: 'Around the event', title: 'The “More” sheet', route: 'home', path: '/app/home', full: false, devices: ['phone'], setup: async (page) => { await tap(page, 'mobile-nav-more'); await dialog(page) } },
   { id: 'settings', group: 'Account', title: 'Settings', route: 'settings', path: '/app/settings' },
   { id: 'notification-preferences', group: 'Account', title: 'What to be told about', route: 'notification-preferences', path: '/app/settings/notification-preferences' },
 ].map((s) => ({ page: 'volunteer', as: 'volunteer', ...s }))
 
-const settings = (id, title, tab) => ({ id, group: 'The event', title, route: 'event-settings', path: `/app/event-settings${tab ? `?tab=${tab}` : ''}` })
+/** A page of the event's own area. */
+const manage = (id, title, section) => ({ id, group: 'The event', title, route: `manage-${section}`,
+  path: (w) => `/app/manage/${w.eventId}${section === 'overview' ? '' : `/${section}`}` })
 const ORGANISER = [
   { id: 'org-home', group: 'Tasks and shifts', title: 'Home', route: 'home', path: '/app/home' },
   { id: 'org-tasks', group: 'Tasks and shifts', title: 'Tasks', route: 'tasks', path: '/app/tasks' },
@@ -101,11 +104,13 @@ const ORGANISER = [
   { id: 'task-create', group: 'Tasks and shifts', title: 'Create a task', route: 'task-create', path: '/app/tasks/create' },
   { id: 'task-edit', group: 'Tasks and shifts', title: 'Edit a task', route: 'task-edit', path: (w) => `/app/tasks/${task(w)}/edit` },
   { id: 'task-add-shifts', group: 'Tasks and shifts', title: 'Add shifts', route: 'task-add-shifts', path: (w) => `/app/tasks/${task(w)}/add-shifts` },
-  settings('event-details', 'Details'),
-  settings('event-people', 'People', 'people'),
-  settings('event-vouchers', 'Vouchers', 'vouchers'),
-  settings('event-locations', 'Places', 'locations'),
-  settings('event-map-editor', 'Map editor', 'map'),
+  manage('event-overview', 'Managing the event: overview', 'overview'),
+  manage('event-people', 'People', 'people'),
+  manage('event-details', 'Details', 'details'),
+  manage('event-hours', 'Hours', 'hours'),
+  manage('event-vouchers', 'Vouchers', 'vouchers'),
+  manage('event-locations', 'Places', 'locations'),
+  manage('event-map-editor', 'Map editor', 'map'),
   { id: 'events', group: 'The event', title: 'My events', route: 'my-events', path: '/app/events' },
   { id: 'event-clone', group: 'The event', title: 'Clone an event', route: 'event-clone', path: (w) => `/app/events/clone/${w.eventId}` },
   { id: 'org-teams', group: 'People and sharing', title: 'Teams', route: 'teams', path: '/app/teams' },
@@ -118,7 +123,10 @@ const ORGANISER = [
   { id: 'print-event', group: 'Reports and print', title: 'Printed event sheet', route: 'print-event', path: (w) => `/print/events/${w.eventId}`, devices: ['desktop'] },
   { id: 'print-task', group: 'Reports and print', title: 'Printed task sheet', route: 'print-task', path: (w) => `/print/tasks/${task(w)}`, devices: ['desktop'] },
   { id: 'print-list', group: 'Reports and print', title: 'Printed notice for a list', route: 'print-list', path: (w) => `/print/lists/${w.lists[0].id}`, devices: ['desktop'] },
-  { id: 'admin-users', group: 'Reports and print', title: 'Platform admin: users', route: 'admin-users', as: 'admin', path: '/app/admin/users' },
+  { id: 'admin-overview', group: 'The platform', title: 'Platform: overview', route: 'admin-overview', as: 'admin', path: '/app/admin' },
+  { id: 'admin-events', group: 'The platform', title: 'Platform: events', route: 'admin-events', as: 'admin', path: '/app/admin/events' },
+  { id: 'admin-users', group: 'The platform', title: 'Platform: users', route: 'admin-users', as: 'admin', path: '/app/admin/users' },
+  { id: 'admin-activity', group: 'The platform', title: 'Platform: activity and log', route: 'admin-activity', as: 'admin', path: '/app/admin/activity' },
 ].map((s) => ({ page: 'organiser', as: 'organiser', ...s }))
 
 const GUEST = [

@@ -17,17 +17,20 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { useAuthStore } from '@/stores/auth'
 import { TOUR_TRACKS, useTourStore } from '@/stores/tour'
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 
+import type { UserProfile } from '@/client/types.gen'
 import i18n from '@/locales/i18n'
 import { openAccordionSection } from '@/tour/dom'
 import { createTourController } from '@/tour/engine'
 import { acquireStageProxy, releaseStageProxy } from '@/tour/placement'
+import type { TourStep } from '@/tour/types'
 
 const Blank = defineComponent({ render: () => h('div') })
 
@@ -340,6 +343,120 @@ describe('tour engine', () => {
     // `\d+` it finds, so a chapter name that arrived before the number — or
     // one carrying a digit of its own — would break it silently.
     expect(/\d+/.exec(progress)?.[0]).toBe('1')
+  })
+
+  describe('a step whose page names the event in its address', () => {
+    const REQUESTS = TOUR_TRACKS.manager.steps.findIndex((step) => step.route === 'manage-people')
+    const AREA_DOM = `
+      <div data-testid="main-content"><h1 data-testid="page-heading">People</h1></div>
+      <div data-testid="join-request-row">Mara</div>`
+
+    /** On the last step before the area, so that one press of Next goes there. */
+    async function onTheStepBefore(selectedEventId: string | null) {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/tasks/create', name: 'task-create', component: Blank },
+          { path: '/manage/:eventId/people', name: 'manage-people', component: Blank },
+        ],
+      })
+      await router.push('/tasks/create?tour=prefill')
+      useAuthStore().profile = { selected_event_id: selectedEventId } as UserProfile
+      const controller = createTourController(router)
+      router.afterEach((to) => controller.handleRouteChange(to))
+
+      document.body.innerHTML = `
+        <div data-testid="section-preview" data-state="open">
+          <button data-slot="accordion-trigger" data-state="open"></button>
+          <div data-slot="accordion-content" data-state="open">
+            <button data-testid="btn-submit">Save</button>
+          </div>
+        </div>${AREA_DOM}`
+      const store = useTourStore()
+      store.start('manager')
+      store.goTo(REQUESTS - 1)
+      controller.handleRouteChange(router.currentRoute.value)
+      await settle()
+      expect(nextButton()?.dataset.tourStep).toBe(TOUR_TRACKS.manager.steps[REQUESTS - 1].id)
+      return { router, controller, store }
+    }
+
+    /** Give one step another shape for a single case; the tracks are shared. */
+    function alter(index: number, change: Partial<TourStep>) {
+      const { steps } = TOUR_TRACKS.manager
+      const original = steps[index]
+      steps[index] = { ...original, ...change }
+      onTestFinished(() => {
+        steps[index] = original
+      })
+    }
+
+    it('opens the selected event’s page', async () => {
+      const { router, controller } = await onTheStepBefore('e1')
+      nextButton()!.click()
+      await settle()
+
+      expect(router.currentRoute.value.fullPath).toBe('/manage/e1/people')
+      expect(nextButton()?.dataset.tourStep).toBe(TOUR_TRACKS.manager.steps[REQUESTS].id)
+      controller.stop()
+    })
+
+    it('goes quiet without a selected event, and stays on the page', async () => {
+      const { router, controller, store } = await onTheStepBefore(null)
+      const push = vi.spyOn(router, 'push')
+      nextButton()!.click()
+      await settle()
+
+      expect(push).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.name).toBe('task-create')
+      expect(document.querySelector('.driver-popover')).toBeNull()
+      // As for any page that cannot be reached: the tour waits, it has not ended.
+      expect(store.isRunning).toBe(true)
+      controller.stop()
+    })
+
+    it('survives an address that cannot be built', async () => {
+      const { router, controller } = await onTheStepBefore('e1')
+      alter(REQUESTS, { params: undefined })
+      nextButton()!.click()
+      await settle()
+
+      expect(router.currentRoute.value.name).toBe('task-create')
+      expect(document.querySelector('.driver-popover')).toBeNull()
+      controller.stop()
+    })
+
+    it('passes the event on when only the query is missing', async () => {
+      alter(REQUESTS + 1, { element: undefined, query: { show: 'all' } })
+      const { router, controller } = await onTheStepBefore('e1')
+      nextButton()!.click()
+      await settle()
+      const replace = vi.spyOn(router, 'replace')
+      nextButton()!.click()
+      await settle()
+
+      expect(replace).toHaveBeenCalledExactlyOnceWith({
+        name: 'manage-people',
+        params: { eventId: 'e1' },
+        query: { show: 'all' },
+      })
+      expect(nextButton()?.dataset.tourStep).toBe(TOUR_TRACKS.manager.steps[REQUESTS + 1].id)
+      controller.stop()
+    })
+
+    it('goes quiet when the event is gone by the time only the query is missing', async () => {
+      alter(REQUESTS + 1, { element: undefined, query: { show: 'all' } })
+      const { router, controller } = await onTheStepBefore('e1')
+      nextButton()!.click()
+      await settle()
+      useAuthStore().profile = { selected_event_id: null } as UserProfile
+      nextButton()!.click()
+      await settle()
+
+      expect(router.currentRoute.value.fullPath).toBe('/manage/e1/people')
+      expect(document.querySelector('.driver-popover')).toBeNull()
+      controller.stop()
+    })
   })
 
   it('leaves an accordion section alone when it is already open', async () => {

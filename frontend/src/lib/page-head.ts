@@ -2,6 +2,7 @@ import { watch } from 'vue'
 
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
+import { type Area, areaOf } from '@/lib/areas'
 import { DEFAULT_PUBLIC_LOCALE, type PublicLocale, isPublicLocale, publicPageFor } from '@/lib/seo'
 
 /** Whether the route sits in the public shell, i.e. has a `/de/…` twin. */
@@ -37,6 +38,12 @@ const TITLE_SUFFIX = ' · WirkSam'
  */
 function pageTitleKey(route: RouteLocationNormalized): string | undefined {
   return route.meta.titleKey ?? route.meta.breadcrumbs?.at(-1)?.titleKey
+}
+
+/** An admin area's name, behind the page's own: "People" alone could be anywhere. */
+const AREA_TITLE_KEYS: Record<Area, string> = {
+  event: 'areas.event.title',
+  platform: 'areas.platform.title',
 }
 
 /** What `meta.noindex` puts into `<head>`. */
@@ -76,8 +83,9 @@ function setNoindex(on: boolean) {
  *   app they rarely get that far: the prerendered `/` sends them to `/de` before
  *   its first paint (`localeRedirect` in scripts/prerender.mjs).
  * - A public page gets its own title and description from `preauth.seo`. Every
- *   other page is titled after `meta.titleKey` or its last breadcrumb, so tabs
- *   and history entries can be told apart, and gets back the description
+ *   other page is titled after `meta.titleKey` or its last breadcrumb (and the
+ *   admin area it is in, "Users · Platform · WirkSam"), so tabs and history
+ *   entries can be told apart, and gets back the description
  *   `index.html` shipped with. The prerendered HTML already carries the public
  *   ones; this is for client-side navigation and for the pages that are not
  *   prerendered. A change of locale in place applies them again.
@@ -97,13 +105,17 @@ export function installPageHead(router: Router, i18n: HeadI18n, fallbackLocale: 
       setMeta('description', i18n.t(`preauth.seo.${page.seoKey}.description`))
     } else {
       const titleKey = pageTitleKey(route)
-      document.title = titleKey ? i18n.t(titleKey) + TITLE_SUFFIX : defaultTitle
+      const area = areaOf(route)
+      const areaTitle = area ? ` · ${i18n.t(AREA_TITLE_KEYS[area])}` : ''
+      document.title = titleKey ? i18n.t(titleKey) + areaTitle + TITLE_SUFFIX : defaultTitle
       setMeta('description', defaultDescription)
     }
     setNoindex(route.meta.noindex === true)
   }
 
-  router.afterEach((to, from) => {
+  router.afterEach((to, from, failure) => {
+    // Called off ("Keep editing"): the page and its title stay.
+    if (failure) return
     const pinned = routeLocale(to)
     if (pinned) i18n.locale.value = pinned
     else if (routeLocale(from)) i18n.locale.value = fallbackLocale()

@@ -5,7 +5,7 @@ points: Hours come from booked shifts | Add work without a shift by hand | Repor
 related: feature/booking, feature/vouchers, feature/people-in-charge, guide/first-event
 ---
 
-Hours are counted on their own, with nothing to turn on and no list to keep. Volunteers see their own hours on My Bookings, and organisers see everyone's in the event's settings.
+Hours are counted on their own, with nothing to turn on and no list to keep. Volunteers see their own hours on My Bookings, and organisers see everyone's under "Manage event".
 
 The Reports page gives you an overview of all your events. You can also print every task and the whole event.
 
@@ -33,11 +33,11 @@ On a phone it's a small "Hours" tile on the Bookings tab.
 
 ## The organisers' overview
 
-Under "Manage Events", open the event and choose the "People" tab. The "Worked hours" card there lists everyone who has hours or booked shifts, most hours first. People who signed up through a shared list are in it too, marked "no account".
+Open "Manage event" and go to the Hours page. The "Worked hours" card there lists everyone who has hours or booked shifts, most hours first. People who signed up through a shared list are in it too, marked "no account".
 
 Each row shows shifts, shift hours, additional hours and the total. Click a row to see the shifts and entries behind it.
 
-![The "Worked hours" card on the People tab with shifts, shift hours and the total for each person](shot:event-hours)
+![The "Worked hours" card on the Hours page with shifts, shift hours and the total for each person](shot:event-hours)
 
 ## Adding hours and exporting
 

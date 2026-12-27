@@ -6,6 +6,7 @@ import type {
 
 import type { BreadcrumbItem } from '@/stores/breadcrumb'
 
+import { type Area, MANAGE_SECTIONS, type ManageSection } from '@/lib/areas'
 import { DOC_PAGES, docId, docPath, docRouteName } from '@/lib/content-pages'
 import { DEFAULT_PUBLIC_LOCALE, PUBLIC_LOCALES } from '@/lib/seo'
 import i18n from '@/locales/i18n'
@@ -43,9 +44,17 @@ declare module 'vue-router' {
     /**
      * The page's `<title>`, as an i18n key; `lib/page-head.ts` puts " · WirkSam"
      * behind it. Only for a page without breadcrumbs: the others are titled
-     * after their last one.
+     * after their last one. In an admin area its name comes in between.
      */
     titleKey?: string
+    /** Which admin area the page belongs to; missing means the everyday app. */
+    area?: Area
+    /** Section of the event area; read by EventManageView. */
+    section?: ManageSection
+    /** Opens without a selected (or with an expired) event. */
+    selectedEventExempt?: boolean
+    /** "Back to the app" never returns here: wizards and pass-through pages. */
+    noReturn?: boolean
   }
 }
 
@@ -279,12 +288,15 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
         {
           // `?tab=` switches tabs in place: keyed by the full path, every tab
           // would remount the page and load the whole event again. A different
-          // event is the view's own watcher's job.
+          // event is the view's own watcher's job. Whoever runs the event is
+          // sent on to its admin area, so "Back to the app" from there must not
+          // lead here again.
           path: 'event-settings/:eventId?',
           name: 'event-settings',
           component: () => import('@/views/events/EventSettingsView.vue'),
           meta: {
             routerViewKey: 'event-settings',
+            noReturn: true,
             breadcrumbs: [{ title: 'Event Details', titleKey: 'duties.events.detail.title' }],
           },
         },
@@ -308,6 +320,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'event-create',
           component: () => import('@/views/events/EventCreateView.vue'),
           meta: {
+            noReturn: true,
             breadcrumbs: [
               { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
               { title: 'Create Event', titleKey: 'duties.events.createView.title' },
@@ -320,6 +333,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           path: 'events/:eventId',
           name: 'event-open',
           component: () => import('@/views/events/EventOpenView.vue'),
+          meta: { noReturn: true },
         },
         {
           // Cloning last year's event is the point of this screen, and last
@@ -328,6 +342,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'event-clone',
           component: () => import('@/views/events/EventCloneView.vue'),
           meta: {
+            noReturn: true,
             requiresEventManager: true,
             breadcrumbs: [
               { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
@@ -352,6 +367,7 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
           name: 'task-create',
           component: () => import('@/views/tasks/TaskCreateView.vue'),
           meta: {
+            noReturn: true,
             requiresEventManager: true,
             breadcrumbs: [
               { title: 'Tasks', titleKey: 'duties.tasks.title', to: { name: 'tasks' } },
@@ -510,65 +526,61 @@ export function createRoutes(authGuard: NavigationGuard): RouteRecordRaw[] {
             ],
           },
         },
-        // The superadmin's platform pages. Their breadcrumbs start at the
-        // overview, which is the eyebrow ("Overview / ...") of the design.
+        // One event's admin area. The pages share a view, which stays mounted
+        // while only the page changes, so nothing typed into a form is lost;
+        // another event gets a view of its own. `areaRedirect` (`lib/areas.ts`)
+        // decides who may enter and sends the old `event-settings` addresses
+        // here. The names must not start with `admin-`: that prefix makes
+        // `useAdminBadgeAutoRefresh` ask for the platform's badge.
+        {
+          path: 'manage/:eventId',
+          meta: {
+            area: 'event',
+            // The event is in the address, and one that is over is still managed.
+            selectedEventExempt: true,
+            routerViewKey: (route) => `manage:${String(route.params.eventId)}`,
+          },
+          children: MANAGE_SECTIONS.map((section) => ({
+            path: section === 'overview' ? '' : section,
+            name: `manage-${section}`,
+            component: () => import('@/views/events/EventManageView.vue'),
+            meta: { section, titleKey: `areas.event.nav.${section}` },
+          })),
+        },
+        // The superadmin's platform pages. They are about the whole platform,
+        // not one event, and a fresh deployment's first superadmin has no event
+        // to select yet. Children inherit the meta, so a new page is protected
+        // without repeating it.
         {
           path: 'admin',
-          name: 'admin-overview',
-          component: () => import('@/views/admin/PlatformOverviewView.vue'),
-          meta: {
-            requiresRole: 'admin',
-            breadcrumbs: [
-              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
-              { title: 'Platform overview', titleKey: 'adminPlatform.nav.overview' },
-            ],
-          },
-        },
-        {
-          path: 'admin/events',
-          name: 'admin-events',
-          component: () => import('@/views/admin/PlatformEventsView.vue'),
-          meta: {
-            requiresRole: 'admin',
-            breadcrumbs: [
-              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
-              {
-                title: 'Platform overview',
-                titleKey: 'adminPlatform.nav.overview',
-                to: { name: 'admin-overview' },
-              },
-              { title: 'All events', titleKey: 'adminPlatform.nav.events' },
-            ],
-          },
-        },
-        {
-          path: 'admin/activity',
-          name: 'admin-activity',
-          component: () => import('@/views/admin/PlatformActivityView.vue'),
-          meta: {
-            requiresRole: 'admin',
-            breadcrumbs: [
-              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
-              {
-                title: 'Platform overview',
-                titleKey: 'adminPlatform.nav.overview',
-                to: { name: 'admin-overview' },
-              },
-              { title: 'Activity & log', titleKey: 'adminPlatform.nav.activity' },
-            ],
-          },
-        },
-        {
-          path: 'admin/users',
-          name: 'admin-users',
-          component: () => import('@/views/admin/UsersView.vue'),
-          meta: {
-            requiresRole: 'admin',
-            breadcrumbs: [
-              { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
-              { title: 'User Management', titleKey: 'admin.users.title' },
-            ],
-          },
+          meta: { area: 'platform', requiresRole: 'admin', selectedEventExempt: true },
+          children: [
+            {
+              path: '',
+              name: 'admin-overview',
+              component: () => import('@/views/admin/PlatformOverviewView.vue'),
+              meta: { titleKey: 'adminPlatform.nav.overview' },
+            },
+            {
+              path: 'events',
+              name: 'admin-events',
+              component: () => import('@/views/admin/PlatformEventsView.vue'),
+              // Search, filter and page live in the query, as for `tasks`.
+              meta: { titleKey: 'adminPlatform.nav.events', routerViewKey: 'admin-events' },
+            },
+            {
+              path: 'activity',
+              name: 'admin-activity',
+              component: () => import('@/views/admin/PlatformActivityView.vue'),
+              meta: { titleKey: 'adminPlatform.nav.activity', routerViewKey: 'admin-activity' },
+            },
+            {
+              path: 'users',
+              name: 'admin-users',
+              component: () => import('@/views/admin/UsersView.vue'),
+              meta: { titleKey: 'admin.users.title' },
+            },
+          ],
         },
       ],
     },

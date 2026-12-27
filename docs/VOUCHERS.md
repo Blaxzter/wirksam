@@ -57,7 +57,7 @@ vouchers. On a point with no rate of its own a running shift can be booked on
 the spot. On one that earns, `booking.shift_started` stops that, but a shift
 starting within 30 minutes can still be booked and is already inside its window.
 What is left is tracing and choice: every manual redemption records `actor_name`
-and `method="manual"`, the event settings say so under the option and suggest a
+and `method="manual"`, the voucher rules say so under the option and suggest a
 team on such points, and `in_charge` closes the door. The gate makes no team
 check. The per-task volunteer desk in the original plan
 (`tasks.is_voucher_desk`) is gone, dropped in migration `20261102_0002`.
@@ -390,8 +390,8 @@ the amount on the anonymous row and can correct it to 0.
 | `tasks.vouchers_per_shift` | `0` | 0 to 50; 0 earns nothing |
 | `tasks.is_voucher_point` | `false` | Vouchers can be redeemed here |
 
-The event rules are set by event admins through `PATCH /events/{id}`, in the
-event settings' Vouchers tab (`?tab=vouchers`,
+The event rules are set by event admins through `PATCH /events/{id}`, on the
+Vouchers page of the event's admin area (`/app/manage/{id}/vouchers`,
 `components/events/EventVoucherSettings.vue`). A new event starts with the
 defaults, and an explicit `null` in a `PATCH` leaves the value. The task fields
 are in `ADMIN_ONLY_TASK_FIELDS`. Cloning an event copies all four, and never

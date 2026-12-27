@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,9 +22,6 @@ const auth = vi.hoisted(() => ({
   canManageEvent: (): boolean => false,
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
-
-const badge = vi.hoisted(() => ({ pending: 0, loaded: false, refresh: vi.fn() }))
-vi.mock('@/stores/adminBadge', () => ({ useAdminBadgeStore: () => badge }))
 
 vi.mock('@/stores/notification', () => ({
   useNotificationStore: () => ({ unreadCount: 3, hasUnread: true }),
@@ -56,13 +53,9 @@ const routes: RouteRecordRaw[] = [
   ['my-vouchers', '/app/vouchers/:eventId?'],
   ['teams', '/app/teams/:eventId?'],
   ['event-map', '/app/map/:eventId?'],
-  ['event-settings', '/app/event-settings/:eventId?'],
+  ['manage-overview', '/app/manage/:eventId'],
   ['reporting', '/app/reporting'],
   ['my-events', '/app/events'],
-  ['admin-overview', '/app/admin'],
-  ['admin-events', '/app/admin/events'],
-  ['admin-users', '/app/admin/users'],
-  ['admin-activity', '/app/admin/activity'],
   ['shared-lists', '/app/shared-lists/:eventId?'],
   ['shared-list-create', '/app/shared-lists/:eventId/new'],
   ['event-print', '/app/print/:eventId'],
@@ -85,9 +78,6 @@ beforeEach(() => {
   auth.canManageEvent = () => false
   auth.isManager = false
   auth.isAdmin = false
-  badge.pending = 0
-  badge.loaded = false
-  badge.refresh.mockReset()
 })
 
 afterEach(() => {
@@ -102,6 +92,7 @@ describe('MobileBottomNav', () => {
       TABS.map((tab) => `mobile-nav-${tab}`),
     )
     expect(tabs[0].text()).toBe('Home')
+    expect(w.find('nav').attributes('aria-label')).toBe('Main menu')
   })
 
   it('announces Home as the current page on the dashboard', async () => {
@@ -159,7 +150,7 @@ describe('MobileBottomNav', () => {
     expect(w.find('[data-testid="mobile-more-event-map"]').exists()).toBe(true)
   })
 
-  it('offers the event’s settings to whoever runs it, with the requests waiting', async () => {
+  it('leads whoever runs the event into its area, with the requests waiting', async () => {
     auth.selectedEvent = { id: 'e1', pending_request_count: 2, pending_team_request_count: 1 }
     auth.canManageEvent = () => true
     const w = await mountAt('home')
@@ -167,17 +158,20 @@ describe('MobileBottomNav', () => {
     expect(more.attributes('aria-label')).toBe('More, 3 requests to decide')
     expect(w.find('[data-testid="mobile-nav-more-dot"]').exists()).toBe(true)
     await more.trigger('click')
-    expect(w.find('[data-testid="mobile-more-event-settings"]').exists()).toBe(true)
-    expect(w.find('[data-testid="mobile-more-badge-event-settings"]').text()).toContain('2')
+    const row = w.find('[data-testid="mobile-more-manage-overview"]')
+    expect(row.attributes('href')).toBe('/app/manage/e1')
+    const count = w.find('[data-testid="mobile-more-badge-manage-overview"]')
+    expect(count.text()).toContain('2')
+    expect(count.find('.sr-only').text()).toBe('2 requests waiting')
   })
 
-  it('keeps the event’s settings from a plain member', async () => {
+  it('keeps that from a plain member', async () => {
     // The server counts requests for admins only; a member gets nothing anyway.
     auth.selectedEvent = { id: 'e1', pending_request_count: 2 }
     const w = await mountAt('home')
     expect(w.find('[data-testid="mobile-nav-more-dot"]').exists()).toBe(false)
     await w.find('[data-testid="mobile-nav-more"]').trigger('click')
-    expect(w.find('[data-testid="mobile-more-event-settings"]').exists()).toBe(false)
+    expect(w.find('[data-testid="mobile-more-manage-overview"]').exists()).toBe(false)
   })
 
   // The sheet puts focus on its first link as it opens. Styled with plain
@@ -220,11 +214,9 @@ describe('MobileBottomNav', () => {
     })
   })
 
-  describe('platform administration', () => {
-    const ADMIN_ROWS = ['admin-overview', 'admin-events', 'admin-users', 'admin-activity']
-
-    async function sheetRows(name = 'home') {
-      const w = await mountAt(name)
+  describe('organising', () => {
+    async function sheetRows() {
+      const w = await mountAt('home')
       await w.find('[data-testid="mobile-nav-more"]').trigger('click')
       const rows = w
         .findAll('[data-testid^="mobile-more-"]')
@@ -232,53 +224,21 @@ describe('MobileBottomNav', () => {
       return { w, rows }
     }
 
-    it('lists the platform pages for the superadmin, with the waiting registrations', async () => {
-      auth.isAdmin = true
-      badge.pending = 2
-      badge.loaded = true
-      const { w, rows } = await sheetRows()
-      expect(rows.filter((row) => row.startsWith('admin-'))).toEqual(ADMIN_ROWS)
-      const count = w.find('[data-testid="mobile-more-badge-admin-users"]')
-      expect(count.text()).toContain('2')
-      expect(count.find('.sr-only').text()).toBe('2 registrations waiting')
-      expect(w.find('[data-testid="mobile-nav-more"]').attributes('aria-label')).toBe(
-        'More, 2 requests to decide',
-      )
-    })
-
-    it('asks for the badge on arrival and on every admin page', async () => {
-      auth.isAdmin = true
-      badge.loaded = true
-      const w = await mountAt('home')
-      expect(badge.refresh).not.toHaveBeenCalled()
-      // The nav stays put while the superadmin moves between pages.
-      const router = w.vm.$router
-      await router.push({ name: 'admin-events' })
-      await flushPromises()
-      expect(badge.refresh).toHaveBeenCalledTimes(1)
-      await router.push({ name: 'admin-users' })
-      await flushPromises()
-      expect(badge.refresh).toHaveBeenCalledTimes(2)
-      await router.push({ name: 'tasks' })
-      await flushPromises()
-      expect(badge.refresh).toHaveBeenCalledTimes(2)
-    })
-
-    it('lights More on a platform page', async () => {
-      auth.isAdmin = true
-      const w = await mountAt('admin-activity')
-      expect(w.find('[data-testid="mobile-nav-more"]').classes()).toContain('text-primary')
-    })
-
-    it('keeps them from a manager and a member', async () => {
+    it('has the sidebar’s three rows, in its order', async () => {
+      auth.selectedEvent = { id: 'e1' }
+      auth.canManageEvent = () => true
       auth.isManager = true
-      badge.pending = 5
-      expect((await sheetRows()).rows.filter((row) => row.startsWith('admin-'))).toEqual([])
-      auth.isManager = false
+      const { rows } = await sheetRows()
+      const start = rows.indexOf('manage-overview')
+      expect(rows.slice(start, start + 3)).toEqual(['manage-overview', 'my-events', 'reporting'])
+    })
+
+    it('has no way to the platform, not even for the superadmin: that is behind the avatar', async () => {
+      auth.isAdmin = true
+      auth.isManager = true
       const { w, rows } = await sheetRows()
       expect(rows.filter((row) => row.startsWith('admin-'))).toEqual([])
       expect(w.find('[data-testid="mobile-nav-more-dot"]').exists()).toBe(false)
-      expect(badge.refresh).not.toHaveBeenCalled()
     })
   })
 })

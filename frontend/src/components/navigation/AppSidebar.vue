@@ -9,29 +9,23 @@ import {
   CalendarCog,
   CalendarDays,
   CalendarRange,
-  CalendarSearch,
   ChevronsUpDown,
-  Gauge,
   House,
   Lock,
   Map as MapIcon,
-  ScrollText,
   Share2,
   ShieldCheck,
   Ticket,
-  Users,
   UsersRound,
 } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
-import { useAdminBadgeStore } from '@/stores/adminBadge'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notification'
 import { useSidebarStore } from '@/stores/sidebar'
 
-import { useAdminBadgeAutoRefresh } from '@/composables/useAdminBadgeAutoRefresh'
 import { useChangelogStatus } from '@/composables/useChangelogStatus'
 
 import type { SidebarProps } from '@/components/ui/sidebar'
@@ -54,6 +48,7 @@ import NavUser from '@/components/navigation/NavUser.vue'
 import SidebarBrand from '@/components/navigation/SidebarBrand.vue'
 import HintTooltip from '@/components/utils/HintTooltip.vue'
 
+import { manageRoute } from '@/lib/areas'
 import { shiftHeadline } from '@/lib/dashboard'
 import { canUseSharedLists } from '@/lib/shared-lists'
 
@@ -69,7 +64,6 @@ const props = withDefaults(defineProps<AppSidebarProps>(), {
 const { t, locale } = useI18n()
 const authStore = useAuthStore()
 const sidebarStore = useSidebarStore()
-const adminBadge = useAdminBadgeStore()
 const notificationStore = useNotificationStore()
 
 const notificationDisplayCount = computed(() => {
@@ -83,7 +77,6 @@ const switcherLabel = computed(
   () => selectedEventName.value || t('navigation.sidebar.eventSwitcher.empty'),
 )
 const { isMobile, setOpenMobile, state } = useSidebar()
-const router = useRouter()
 const route = useRoute()
 const appVersion = __APP_VERSION__
 const { hasNewVersions } = useChangelogStatus()
@@ -95,7 +88,7 @@ onMounted(() => {
 /**
  * The task and booking lists start folded out, except for whoever runs an
  * event on a short screen: there the two of them pushed Teams, the map and the
- * management pages out of the menu's visible part.
+ * organisers' pages out of the menu's visible part.
  */
 const tallScreen = useMediaQuery('(min-height: 1000px)')
 const listsStartOpen = computed(() => !authStore.isManager || tallScreen.value)
@@ -125,13 +118,16 @@ watch(
   { immediate: true },
 )
 
-useAdminBadgeAutoRefresh()
-
-router.afterEach(() => {
-  if (isMobile.value) {
-    setOpenMobile(false)
-  }
-})
+// A watcher rather than a router hook: this menu comes and goes with every
+// change of level, and a hook would stay behind each time. Also on arrival, as
+// the area's menu may have been open.
+watch(
+  () => route.fullPath,
+  () => {
+    if (isMobile.value) setOpenMobile(false)
+  },
+  { immediate: true },
+)
 
 /**
  * Compute urgency badge variant for a task based on its next open shift.
@@ -235,7 +231,7 @@ const showTeams = computed(() => {
 const teamRequestCount = computed(() => authStore.selectedEvent?.pending_team_request_count ?? 0)
 
 /**
- * Not in `navManager`: `isManager` leaves out the people who are only in
+ * Not in `navOrganise`: `isManager` leaves out the people who are only in
  * charge of a task, and they share their tasks on lists too.
  */
 const showSharedLists = computed(() => canUseSharedLists(authStore.selectedEvent))
@@ -278,7 +274,7 @@ const navMain = computed(() => {
       titleKey: 'navigation.sidebar.items.tasks.label',
       icon: CalendarDays,
       routeName: 'tasks',
-      isActive: listsStartOpen.value,
+      defaultOpen: listsStartOpen.value,
       items: eventItems,
     },
     {
@@ -286,7 +282,7 @@ const navMain = computed(() => {
       titleKey: 'navigation.sidebar.items.myBookings.label',
       icon: BookCheck,
       routeName: 'my-bookings',
-      isActive: listsStartOpen.value,
+      defaultOpen: listsStartOpen.value,
       items: bookingItems,
     },
     ...(showVouchers.value
@@ -350,120 +346,38 @@ const navMain = computed(() => {
 const joinRequestCount = computed(() => authStore.selectedEvent?.pending_request_count ?? 0)
 
 /**
- * The selected event's settings, for whoever runs it: the entry opens the
- * page and folds out to its tabs, so no detour through "Manage events" or the
- * task list. The links carry no event id and follow the selected event, except
- * while the open settings name one in their address (from the list of events):
- * there they stay with it. Without another event's id a click on People would
- * quietly change the wrong event, and without the selected one's the page would
- * ask about unsaved changes as if you were leaving it. The tabs are the ones
- * `EventSettingsView` shows an event admin.
+ * For whoever runs events: the selected one's admin area, all of their own,
+ * and the reports across them. What is inside an area is that area's menu, and
+ * the way to the platform's is in the account menu.
  */
-const openEventId = computed(() => {
-  if (route.name !== 'event-settings') return null
-  const id = route.params.eventId
-  return typeof id === 'string' && id ? id : null
-})
-const eventSettingsItem = computed<NavItem | null>(() => {
+const navOrganise = computed(() => {
+  const items: NavItem[] = []
   const event = authStore.selectedEvent
-  if (!event || !authStore.canManageEvent(event.id)) return null
-  const openId = openEventId.value
-  const routeParams = openId ? { eventId: openId } : undefined
-  const isOther = !!openId && openId !== event.id
-  // The count, and whether there are vouchers, is only known of the selected event.
-  const waiting = isOther ? 0 : joinRequestCount.value
-  const waitingLabel = t('teams.nav.waiting', { count: waiting }, waiting)
-  const tab = (titleKey: string, name?: string, badge?: NavSubItem['badge']): NavSubItem => ({
-    title: titleKey,
-    titleKey,
-    routeName: 'event-settings',
-    routeParams,
-    // `undefined` is Details, the tab the page opens on without a query.
-    routeQuery: { tab: name },
-    badge,
-  })
-  return {
-    title: 'Event',
-    titleKey: 'navigation.sidebar.items.eventSettings.label',
-    icon: CalendarCog,
-    routeName: 'event-settings',
-    routeParams,
-    isActive: route.name === 'event-settings',
-    badge: waiting,
-    badgeLabel: waitingLabel,
-    items: [
-      tab('duties.events.detail.nav.details'),
-      tab(
-        'duties.events.detail.nav.people',
-        'people',
-        waiting > 0
-          ? { text: String(waiting), label: waitingLabel, variant: 'default' }
-          : undefined,
-      ),
-      ...(showVouchers.value && !isOther ? [tab('vouchers.eventSettings.tab', 'vouchers')] : []),
-      tab('locations.settings.tab', 'locations'),
-      tab('mapEditor.settings.tab', 'map'),
-    ],
-  }
-})
-
-const navManager = computed(() => {
-  const items: NavItem[] = []
-  if (eventSettingsItem.value) items.push(eventSettingsItem.value)
-  if (authStore.isManager) {
+  if (event && authStore.canManageEvent(event.id)) {
+    const waiting = joinRequestCount.value
     items.push({
-      title: 'Reports',
-      titleKey: 'admin.reporting.title',
-      icon: BarChart3,
-      routeName: 'reporting',
+      title: 'Manage event',
+      titleKey: 'navigation.sidebar.items.eventSettings.label',
+      icon: CalendarCog,
+      routeName: 'manage-overview',
+      to: manageRoute(event.id),
+      badge: waiting,
+      badgeLabel: t('areas.event.requests', { count: waiting }, waiting),
     })
   }
-  return items
-})
-
-/**
- * Pages beyond a single event: "Manage events" for whoever runs one, then the
- * superadmin's platform pages. User management carries the registrations
- * waiting for a decision.
- */
-const navAdmin = computed(() => {
-  const items: NavItem[] = []
   if (authStore.isManager) {
-    items.push({
-      title: 'Manage Events',
-      titleKey: 'admin.events.title',
-      icon: CalendarRange,
-      routeName: 'my-events',
-    })
-  }
-  if (authStore.isAdmin) {
-    const pending = adminBadge.pending
     items.push(
       {
-        title: 'Platform overview',
-        titleKey: 'adminPlatform.nav.overview',
-        icon: Gauge,
-        routeName: 'admin-overview',
+        title: 'My events',
+        titleKey: 'admin.events.title',
+        icon: CalendarRange,
+        routeName: 'my-events',
       },
       {
-        title: 'All events',
-        titleKey: 'adminPlatform.nav.events',
-        icon: CalendarSearch,
-        routeName: 'admin-events',
-      },
-      {
-        title: 'User Management',
-        titleKey: 'admin.users.title',
-        icon: Users,
-        routeName: 'admin-users',
-        badge: pending,
-        badgeLabel: t('adminPlatform.nav.pending', { count: pending }, pending),
-      },
-      {
-        title: 'Activity & log',
-        titleKey: 'adminPlatform.nav.activity',
-        icon: ScrollText,
-        routeName: 'admin-activity',
+        title: 'Reports',
+        titleKey: 'admin.reporting.title',
+        icon: BarChart3,
+        routeName: 'reporting',
       },
     )
   }
@@ -589,17 +503,10 @@ const navAdmin = computed(() => {
         <!-- At the foot of the menu while there is room to spare. -->
         <div class="mt-auto">
           <NavMain
-            v-if="navManager.length > 0"
-            :items="navManager"
+            v-if="navOrganise.length > 0"
+            :items="navOrganise"
             :open="props.open"
             group-label-key="navigation.sidebar.items.management.label"
-            class="shrink-0 px-2 pb-2"
-          />
-          <NavMain
-            v-if="navAdmin.length > 0"
-            :items="navAdmin"
-            :open="props.open"
-            group-label-key="admin.sidebar.section"
             class="shrink-0 px-2 pb-2"
           />
         </div>

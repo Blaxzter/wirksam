@@ -17,7 +17,15 @@ The system consists of:
 
 -   **Pinia Store** (`stores/breadcrumb.ts`): Manages breadcrumb state reactively
 -   **Router Plugin** (`plugins/breadcrumb.ts`): Automatically updates store on route changes
--   **Layout Integration** (`PostAuth.vue`): Renders breadcrumbs from store
+-   **Layout Integration** (`components/layout/postauth/PostAuthHeader.vue`): Renders breadcrumbs from store
+
+## 🚫 Not in the admin areas
+
+The event area (`/app/manage/:eventId/...`) and the platform area (`/app/admin/...`)
+have no breadcrumbs. Their top bar shows the area (`AreaTitle`), and the way out is
+"Back to the app" in their menu. A route there carries no `meta.breadcrumbs` but a
+`meta.titleKey`, which becomes the page's `<title>`; in the everyday app that comes
+from the last breadcrumb. See [`LAYOUT_USAGE.md`](LAYOUT_USAGE.md#the-three-levels-of-the-app).
 
 ## 📖 Usage
 

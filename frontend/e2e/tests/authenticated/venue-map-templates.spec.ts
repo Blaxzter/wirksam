@@ -66,7 +66,7 @@ test.describe('Venue plan templates', () => {
     ])
     await createMarker(page, plan.id, { kind: 'entrance', x: 0.6, y: 0.6 })
 
-    await page.goto(`/app/event-settings/${event.id}?tab=map`)
+    await page.goto(`/app/manage/${event.id}/map`)
     const editor = page.getByTestId('venue-map-editor')
     await expect(editor.getByTestId('editor-canvas')).toBeVisible()
 

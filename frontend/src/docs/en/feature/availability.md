@@ -54,7 +54,7 @@ At the stand you see how many are on their way and who. Once enough have said ye
 
 ![The task page with a help call running: how many are on their way, who is coming and until when](shot:help-call)
 
-Who may send help calls is set by the organisers in the event's settings:
+Who may send help calls is set by the organisers under "Manage event", on the Details page:
 
 - **Off:** nobody
 - **Only the event admins**

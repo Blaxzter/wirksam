@@ -133,7 +133,7 @@
         },
         "invitations": {
             "body": "Invite people by email, or create a link you can share in a group chat. Whoever follows it joins straight away. The demo doesn't send email, so this card is just for looking.",
-            "next": "Who can do what",
+            "next": "Who helps how much",
             "title": "Bring more people in"
         },
         "jobInfo": {
@@ -146,6 +146,7 @@
         },
         "memberHours": {
             "body": "Every finished shift counts towards a person's hours, and you can add time that happened off the schedule, like an evening of setting up. Export the table if someone needs proof of their hours.",
+            "next": "Who can do what",
             "title": "Hours worked"
         },
         "newJob": {

@@ -41,9 +41,7 @@
         "edit": "Bearbeiten",
         "empty": "Noch keine Orte. Leg die Orte an, an denen deine Helfenden arbeiten, zum Beispiel Eingang, Küche oder Hauptbühne.",
         "loadError": "Die Orte konnten nicht geladen werden.",
-        "retry": "Nochmal versuchen",
-        "tab": "Orte",
-        "title": "Orte"
+        "retry": "Nochmal versuchen"
     },
     "toast": {
         "created": "Ort hinzugefügt",

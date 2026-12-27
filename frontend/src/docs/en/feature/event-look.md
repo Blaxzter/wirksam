@@ -11,7 +11,7 @@ Someone who helps at the summer festival and at the Christmas market should see 
 
 ## Where you set it
 
-As an organiser, open "Manage Events" and the pencil next to the event. On the "Details" tab, below the event's details, is the "Colour and logo" card.
+As an organiser, open "Manage event" and go to the Details page. Below the event's details is the "Colour and logo" card.
 
 There's nothing to save. A colour applies as soon as you pick it, and a logo as soon as it has uploaded.
 
@@ -64,7 +64,7 @@ Without a base tone, dark mode still gives the background and the menu a hint of
 
 ## A description with formatting
 
-The event's "Description" on the same tab can use **bold**, lists and links. People see it on their invitation, when choosing an event, on the event's details and on the printed roster.
+The event's "Description" on the same page can use **bold**, lists and links. People see it on their invitation, when choosing an event, on the event's details and on the printed roster.
 
 ## Frequently asked questions
 

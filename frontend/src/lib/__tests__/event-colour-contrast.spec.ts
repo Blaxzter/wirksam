@@ -388,6 +388,77 @@ describe.each(paletteNames)('own colours on the %s palette', (name) => {
   })
 })
 
+/**
+ * The admin areas' frames ("The admin areas' frames" in `index.css`): the bar
+ * across the event area in the event's hero colour, and the platform's ink.
+ */
+describe('the frame of the event area', () => {
+  const HOVER = 8
+  const frame = rule('.frame-event')
+
+  it('takes the hero pair, and nothing else, for its text and surfaces', () => {
+    for (const token of ['--background', '--sidebar']) expect(frame.get(token)).toBe('var(--hero)')
+    for (const token of [
+      '--foreground',
+      '--muted-foreground',
+      '--accent-foreground',
+      '--ring',
+      '--sidebar-foreground',
+    ])
+      expect(frame.get(token), token).toBe('var(--hero-foreground)')
+    expect(frame.get('--muted')).toBe('var(--accent)')
+    // The share the pairs below are worked out with.
+    expect(frame.get('--accent')).toBe(
+      `color-mix(in oklab, var(--hero-foreground) ${HOVER}%, var(--hero))`,
+    )
+  })
+
+  it.each(paletteNames)('reads on the bar and on a hovered control on the %s palette', (name) => {
+    const failures: string[] = []
+    for (const primary of [null, ...EVENT_PRIMARY_COLORS, ...OWN_COLOURS]) {
+      const t = dressed(name, primary, null)
+      const [text, bar] = [colour(t, '--hero-foreground'), colour(t, '--hero')]
+      for (const [surface, bg] of [
+        ['bar', bar],
+        ['hover', over(text, HOVER / 100, bar)],
+      ] as const) {
+        const ratio = contrast(text, bg)
+        if (ratio < TEXT) failures.push(`${primary} on the ${surface}: ${ratio.toFixed(2)}`)
+      }
+    }
+    expect(failures).toEqual([])
+  })
+})
+
+describe.each(['light', 'dark'] as const)('the frame of the platform area, %s', (mode) => {
+  const t: Tokens = new Map([
+    ...rule('.frame-platform'),
+    ...(mode === 'dark' ? rule('.dark .frame-platform') : []),
+  ])
+  const c = (token: string) => colour(t, token)
+  const WHITE: Rgb = [1, 1, 1]
+  const surfaces: [string, Rgb][] = [
+    ['bar', c('--background')],
+    ['sidebar', c('--sidebar')],
+    ['hover', c('--accent')],
+    ['avatar', c('--muted')],
+    // `dark:bg-white/10`, which the frame's `dark` turns on.
+    ['active menu entry', over(WHITE, 0.1, c('--sidebar'))],
+    // `bg-primary/10`, the lit tab of the phone's bottom bar.
+    ['active tab', over(c('--primary'), 0.1, c('--background'))],
+  ]
+
+  it.each(surfaces)('reads on the %s', (_surface, bg) => {
+    for (const text of ['--foreground', '--muted-foreground', '--accent-foreground', '--primary'])
+      expect(contrast(c(text), bg), text).toBeGreaterThanOrEqual(TEXT)
+    expect(contrast(c('--ring'), bg)).toBeGreaterThanOrEqual(UI)
+  })
+
+  it('has a primary button that reads', () => {
+    expect(contrast(c('--primary-foreground'), c('--primary'))).toBeGreaterThanOrEqual(TEXT)
+  })
+})
+
 describe('the surfaces an own colour is checked against', () => {
   // `custom-colour.ts` keeps its own copy, so it needs no stylesheet at runtime.
   const oklch = (value: string) => {

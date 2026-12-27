@@ -35,7 +35,7 @@ async function jump(section: (typeof SECTIONS)[number]) {
   <div class="mx-auto max-w-6xl space-y-6">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
-        {{ t('adminPlatform.activity.title') }}
+        {{ t('adminPlatform.nav.activity') }}
       </h1>
       <nav :aria-label="t('adminPlatform.activity.sections')" class="flex flex-wrap gap-1.5">
         <a

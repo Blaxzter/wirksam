@@ -119,11 +119,17 @@ test.describe('Event Manager – unpublished visibility', () => {
     expect(found!.status).toBe('draft')
   })
 
-  test('scoped manager can open the event settings page for their event', async ({
-    memberPage,
-  }) => {
+  test('scoped manager can open the admin area of their event', async ({ memberPage }) => {
+    // The old address, as mails and bookmarks still have it.
     await memberPage.goto(`/app/event-settings/${event.id}`)
-    await expect(memberPage.getByTestId('page-heading')).toBeVisible()
+    await expect(memberPage).toHaveURL(new RegExp(`/app/manage/${event.id}/details$`))
+    await expect(memberPage.getByTestId('page-heading')).toHaveText('Details')
+    await expect(memberPage.getByTestId('btn-save-event')).toBeVisible()
+    // They run this event and nothing else: no word of the platform.
+    const menu = memberPage.getByTestId('area-sidebar')
+    await expect(menu).toContainText(event.name)
+    await expect(menu).toContainText('Management')
+    await expect(menu).not.toContainText('Platform admin')
   })
 
   test('scoped manager can see unpublished task in list', async ({
@@ -493,6 +499,9 @@ test.describe('Event Manager – reporting', () => {
     await memberPage.goto('/app/reporting')
     await expect(memberPage).toHaveURL(/\/app\/reporting/)
     await expect(memberPage.getByTestId('page-heading')).toBeVisible()
+    await expect(memberPage.getByTestId('reporting-subtitle')).toHaveText(
+      'All the events you run, taken together.',
+    )
   })
 
   test('scoped manager sees reporting link in sidebar', async ({ memberPage }) => {

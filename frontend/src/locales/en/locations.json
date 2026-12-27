@@ -41,9 +41,7 @@
         "edit": "Edit",
         "empty": "No locations yet. Add the places where your helpers will work, like the entrance, the kitchen or the main stage.",
         "loadError": "The locations could not be loaded.",
-        "retry": "Try again",
-        "tab": "Locations",
-        "title": "Locations"
+        "retry": "Try again"
     },
     "toast": {
         "created": "Location added",

@@ -88,7 +88,7 @@ Aus gebuchten Schichten ergeben sich die Stunden der Leute, deshalb entscheiden 
 
 Bringt eine Aufgabe Marken, ändern Verantwortliche dort standardmäßig nur Name, Beschreibung, Ort und Kategorie. Schichten hinzufügen, den Zeitplan ändern und Schichten löschen bleibt bei den Organisator:innen, weil jede zusätzliche Schicht zusätzliche Marken bringt. Ein Hinweis auf der Karte „Verantwortlich“ sagt das.
 
-Wenn du den Verantwortlichen vertraust, schaltest du es im Tab „Marken“ der Veranstaltungseinstellungen für alle Aufgaben frei. Aufgaben ohne Marken betrifft das nicht. Mehr dazu unter [Marken](/features/vouchers).
+Wenn du den Verantwortlichen vertraust, schaltest du es unter „Veranstaltung verwalten“ auf der Seite „Marken“ für alle Aufgaben frei. Aufgaben ohne Marken betrifft das nicht. Mehr dazu unter [Marken](/features/vouchers).
 
 ### Was steht in der Einladung?
 
@@ -113,7 +113,7 @@ Offene Einladungen sehen nur Organisator:innen, auf der Karte und in der Liste. 
 
 - „Erneut senden“ schickt die Einladung noch einmal, höchstens alle zehn Minuten. Der Link bleibt danach wieder zwei Wochen offen.
 - „Erneut einladen“ erscheint, sobald die Einladung abgelaufen ist.
-- „Einladung zurückziehen“ nimmt die Aufgabe aus der Einladung. Ging es nur um diese Aufgabe, sagt der Link danach, dass die Einladung zurückgezogen wurde. Kam die Einladung aus den Einstellungen der Veranstaltung, kann die Person weiter beitreten, wird aber nicht verantwortlich.
+- „Einladung zurückziehen“ nimmt die Aufgabe aus der Einladung. Ging es nur um diese Aufgabe, sagt der Link danach, dass die Einladung zurückgezogen wurde. Kam die Einladung von der Seite „Personen“, kann die Person weiter beitreten, wird aber nicht verantwortlich.
 
 ### Gibt es Grenzen für Einladungen?
 

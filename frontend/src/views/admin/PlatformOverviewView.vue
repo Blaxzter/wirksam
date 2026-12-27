@@ -102,7 +102,7 @@ const stale = computed(() => overview.value !== null && overview.value.days !== 
 
 <template>
   <div class="mx-auto max-w-6xl space-y-6">
-    <header class="flex flex-wrap items-end justify-between gap-4">
+    <header class="flex flex-wrap items-start justify-between gap-4">
       <h1 data-testid="page-heading" class="text-2xl font-bold sm:text-3xl">
         {{ t('adminPlatform.nav.overview') }}
       </h1>

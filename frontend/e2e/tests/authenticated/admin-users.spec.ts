@@ -1,11 +1,12 @@
 /**
- * E2E tests for Admin User Management page.
+ * E2E tests for the platform area's Users page.
  */
 
 import type { Locator, Page } from '@playwright/test'
 
 import { test, expect } from '../../fixtures.js'
 import { AUTH_TEST_PASSWORD, deleteAccount } from '../../helpers/auth.js'
+import { openPlatform } from '../../helpers/ui.js'
 
 const API = process.env.VITE_API_URL ?? 'http://localhost:8787/api/v1'
 
@@ -48,13 +49,10 @@ async function waitForUserList(page: Page): Promise<void> {
 }
 
 test.describe('Admin Users – navigation', () => {
-  test('sidebar shows User Management link for admin', async ({ adminPage: page }) => {
+  test('the account menu leads to the users of the platform', async ({ adminPage: page }) => {
     await page.goto('/app/home')
-    await expect(page.getByTestId('sidebar-link-admin-users')).toBeVisible()
-  })
-
-  test('clicking sidebar link navigates to /app/admin/users', async ({ adminPage: page }) => {
-    await page.goto('/app/home')
+    await expect(page.getByTestId('sidebar-link-admin-users')).toHaveCount(0)
+    await openPlatform(page)
     await page.getByTestId('sidebar-link-admin-users').click()
     await expect(page).toHaveURL(/\/app\/admin\/users/)
   })
@@ -68,7 +66,7 @@ test.describe('Admin Users – navigation', () => {
 test.describe('Admin Users – page structure', () => {
   test('shows heading', async ({ adminPage: page }) => {
     await page.goto('/app/admin/users')
-    await expect(page.getByTestId('page-heading')).toBeVisible()
+    await expect(page.getByTestId('page-heading')).toHaveText('Users')
   })
 
   test('shows stats section', async ({ adminPage: page }) => {

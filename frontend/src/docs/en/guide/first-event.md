@@ -48,7 +48,7 @@ Do this for each task.
 
 ## Invite people
 
-Open "Manage Events", which is under "More" on a phone. Tap the pencil in your event's row; on a phone, swipe the table sideways to reach it. On the "People" tab, further down, is the "Invitations" card:
+Open "Manage event", which is under "More" on a phone. The People page has the "Invitations" card:
 
 - **By email:** enter addresses under "Email addresses" [[emails]] and choose "Send invitation".
 - **By link:** "Create share link" [[link]] copies a link you can post in your group chat, for example.

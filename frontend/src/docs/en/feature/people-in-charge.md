@@ -88,7 +88,7 @@ People's hours come from their booked shifts, so that's for the organisers to de
 
 If a task brings vouchers, people in charge can by default only change its name, description, place and category. Adding shifts, changing the schedule and deleting shifts stay with the organisers, because every extra shift brings extra vouchers. A note on the "In charge" card says so.
 
-If you trust them, turn it on for all tasks in the Vouchers tab of the event settings. Tasks without vouchers aren't affected. More under [Vouchers](/features/vouchers).
+If you trust them, turn it on for all tasks under "Manage event", on the Vouchers page. Tasks without vouchers aren't affected. More under [Vouchers](/features/vouchers).
 
 ### What does the invitation say?
 
@@ -113,7 +113,7 @@ Only organisers see open invitations, on the card and in the list. These buttons
 
 - "Send again" sends it once more, at most every ten minutes. The link then stays open for another two weeks.
 - "Invite again" appears once it has expired.
-- "Withdraw invitation" takes the task off the invitation. If it was only about this task, the link then says the invitation was withdrawn. If it came from the event's settings, the person can still join the event but won't be put in charge.
+- "Withdraw invitation" takes the task off the invitation. If it was only about this task, the link then says the invitation was withdrawn. If it came from the People page, the person can still join the event but won't be put in charge.
 
 ### Are there limits on invitations?
 

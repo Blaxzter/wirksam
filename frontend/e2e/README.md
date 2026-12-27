@@ -141,9 +141,11 @@ test('admin can see users', async ({ adminPage: page }) => {
 })
 
 // Member test
-test('member cannot see admin link', async ({ memberPage: member }) => {
+test('member is not offered the platform', async ({ memberPage: member }) => {
   await member.goto('/app/home')
-  await expect(member.getByTestId('sidebar-link-admin-users')).toBeHidden()
+  await member.getByTestId('nav-user-menu').click()
+  await expect(member.getByTestId('nav-user-settings')).toBeVisible()
+  await expect(member.getByTestId('nav-user-platform')).toHaveCount(0)
 })
 
 // Multi-user test

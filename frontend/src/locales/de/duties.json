@@ -284,7 +284,7 @@
                 "sameWeekday": "Volle Wochen: Jede Aufgabe fällt wieder auf denselben Wochentag wie beim letzten Mal."
             },
             "review": {
-                "draftNote": "Die neue Veranstaltung selbst startet als Entwurf, sie ist also von außen nicht zu finden. Veröffentlichen kannst du sie in den Einstellungen der Veranstaltung, im Tab „Details“.",
+                "draftNote": "Die neue Veranstaltung selbst startet als Entwurf, sie ist also von außen nicht zu finden. Veröffentlichen kannst du sie unter „Veranstaltung verwalten“, Seite „Details“.",
                 "people": "Übernommene Personen",
                 "perTask": "Aufgabe für Aufgabe",
                 "problemItem": "{task}: {problem}",
@@ -369,7 +369,7 @@
                 "basicsHint": "Was andere sehen, wenn sie diese Veranstaltung suchen.",
                 "dates": "Zeitraum",
                 "datesHint": "Die Tage, an denen die Veranstaltung läuft. Aufgaben lassen sich nur innerhalb dieses Zeitraums planen.",
-                "visibilityHint": "Du kannst das später in den Einstellungen der Veranstaltung ändern, im Tab „Details“."
+                "visibilityHint": "Du kannst das später unter „Veranstaltung verwalten“, Seite „Details“, ändern."
             },
             "submit": "Veranstaltung erstellen",
             "subtitle": "Ein Name und ein Zeitraum genügen. Alles andere lässt sich später ändern.",
@@ -400,7 +400,7 @@
             "nav": {
                 "availability": "Verfügbarkeit",
                 "details": "Details",
-                "label": "Bereiche der Veranstaltungseinstellungen",
+                "label": "Bereiche der Veranstaltungsdetails",
                 "people": "Personen",
                 "print": "Drucken",
                 "tasks": "Aufgaben"
@@ -433,14 +433,7 @@
         "empty": "Keine Veranstaltungen gefunden.",
         "expired": "Abgelaufen",
         "featured": {
-            "add": "Auf der Startseite zeigen",
-            "badge": "Empfohlen",
-            "feature": "{name} auf der Startseite zeigen",
-            "featured": "Zur Startseite hinzugefügt",
-            "remove": "Von der Startseite nehmen",
-            "requiresPublic": "Nur öffentliche Veranstaltungen können auf die Startseite",
-            "unfeature": "{name} von der Startseite nehmen",
-            "unfeatured": "Von der Startseite entfernt"
+            "badge": "Empfohlen"
         },
         "fields": {
             "dateRequired": "Bitte wähle ein Datum.",

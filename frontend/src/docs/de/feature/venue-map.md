@@ -9,7 +9,7 @@ Neue Helfende fragen meist dasselbe: Wo ist Stand 3, wo sind die Toiletten, wo s
 
 ## Bild hochladen oder selbst zeichnen
 
-Pläne legst du als Organisator:in in den Einstellungen der Veranstaltung an, im Tab „Lageplan“ mit „Plan hinzufügen“. Jeder Plan bekommt einen Namen, dann wählst du, wie du startest:
+Pläne legst du als Organisator:in unter „Veranstaltung verwalten“ an, auf der Seite „Lageplan“ mit „Plan hinzufügen“. Jeder Plan bekommt einen Namen, dann wählst du, wie du startest:
 
 - „Selbst zeichnen“ ist vorgewählt: eine leere Fläche im Querformat, Hochformat oder Quadrat. Die Form lässt sich später nicht mehr ändern.
 - „Bild verwenden“ nimmt einen Grundriss oder ein Foto als PNG, JPG oder WebP, bis 20 MB. Ein PDF exportierst du vorher als Bild.
@@ -33,7 +33,7 @@ Für jeden Einsatzort setzt du einen Pin, in der App „Markierung“ genannt:
 2. Wähl einen Ort aus.
 3. Tipp auf die Stelle im Plan. Oder nimm „In die Mitte setzen“ und zieh den Pin danach an die richtige Stelle.
 
-Ein Ort kann pro Plan einen Pin haben. Name und Beschreibung änderst du weiter im Tab „Orte“.
+Ein Ort kann pro Plan einen Pin haben. Name und Beschreibung änderst du weiter auf der Seite „Orte“.
 
 Statt eines Pins kannst du auch ein Rechteck oder eine Fläche unter „Verknüpfter Ort“ mit einem Ort verbinden. Wer darauf tippt, sieht dann diesen Ort.
 

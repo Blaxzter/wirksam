@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import {
+  ArrowLeft,
   ArrowLeftRight,
   BadgeCheck,
   Bell,
@@ -9,13 +10,18 @@ import {
   Globe,
   LogOut,
   Moon,
+  ShieldCheck,
   Sun,
 } from '@lucide/vue'
 import { useColorMode } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
+import { useAdminBadgeStore } from '@/stores/adminBadge'
 import { useAuthStore } from '@/stores/auth'
 
+import { useAdminBadgeAutoRefresh } from '@/composables/useAdminBadgeAutoRefresh'
+import { useAreaNav } from '@/composables/useAreaNav'
 import { useAvatarUrl } from '@/composables/useAvatarUrl'
 import { useMenuAction } from '@/composables/useMenuAction'
 
@@ -43,8 +49,10 @@ import { initials } from '@/lib/utils'
 
 const { isMobile } = useSidebar()
 const authStore = useAuthStore()
+const adminBadge = useAdminBadgeStore()
+const { area, back } = useAreaNav()
 const mode = useColorMode()
-useI18n()
+const { t } = useI18n()
 
 // Identity comes from the auth store (backed by our own session)
 const user = computed(() => authStore.user)
@@ -65,6 +73,19 @@ const avatarUrl = useAvatarUrl(() => authStore.profile)
 const menu = useMenuAction()
 
 const avatarInitials = computed(() => initials(user.value?.name || user.value?.email))
+
+/**
+ * Registrations waiting for the superadmin. Not inside the platform area: its
+ * own menu has the number there, on the page where they are decided.
+ */
+const pendingRegistrations = computed(() =>
+  authStore.isAdmin && area.value !== 'platform' ? adminBadge.pending : 0,
+)
+const pendingLabel = computed(() =>
+  t('adminPlatform.nav.pending', { count: pendingRegistrations.value }, pendingRegistrations.value),
+)
+
+useAdminBadgeAutoRefresh()
 </script>
 
 <template>
@@ -77,12 +98,21 @@ const avatarInitials = computed(() => initials(user.value?.name || user.value?.e
             class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             data-testid="nav-user-menu"
           >
-            <Avatar class="h-8 w-8 rounded-lg">
-              <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
-              <AvatarFallback class="rounded-lg">
-                {{ avatarInitials }}
-              </AvatarFallback>
-            </Avatar>
+            <span class="relative shrink-0">
+              <Avatar class="h-8 w-8 rounded-lg">
+                <AvatarImage v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
+                <AvatarFallback class="rounded-lg">
+                  {{ avatarInitials }}
+                </AvatarFallback>
+              </Avatar>
+              <span
+                v-if="pendingRegistrations > 0"
+                class="absolute top-0 right-0 size-2.5 rounded-full bg-red-700 ring-2 ring-sidebar"
+                data-testid="platform-pending-dot"
+              >
+                <span class="sr-only">{{ pendingLabel }}</span>
+              </span>
+            </span>
             <div class="grid flex-1 text-left text-sm leading-tight">
               <span class="truncate font-medium">{{ displayName }}</span>
               <span v-if="displayEmail" class="truncate text-xs">{{ displayEmail }}</span>
@@ -113,6 +143,32 @@ const avatarInitials = computed(() => initials(user.value?.name || user.value?.e
           </DropdownMenuLabel>
 
           <DropdownMenuSeparator />
+          <template v-if="authStore.isAdmin">
+            <DropdownMenuGroup>
+              <DropdownMenuItem v-if="area === 'platform'" as-child>
+                <RouterLink :to="back.to" data-testid="nav-user-area-back">
+                  <ArrowLeft />
+                  {{ back.label }}
+                </RouterLink>
+              </DropdownMenuItem>
+              <DropdownMenuItem v-else as-child>
+                <RouterLink :to="{ name: 'admin-overview' }" data-testid="nav-user-platform">
+                  <ShieldCheck />
+                  {{ $t('areas.platform.manage') }}
+                  <span
+                    v-if="pendingRegistrations > 0"
+                    class="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-bold text-white"
+                  >
+                    <span aria-hidden="true">
+                      {{ pendingRegistrations > 99 ? '99+' : pendingRegistrations }}
+                    </span>
+                    <span class="sr-only">{{ pendingLabel }}</span>
+                  </span>
+                </RouterLink>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </template>
           <DropdownMenuGroup>
             <DropdownMenuItem @click="mode = mode === 'dark' ? 'light' : 'dark'">
               <Sun v-if="mode === 'dark'" />
@@ -127,33 +183,38 @@ const avatarInitials = computed(() => initials(user.value?.name || user.value?.e
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <!-- As in the phone's "More" sheet. Not in a demo, whose guest has
-                 one event and no way back from the picker. -->
-            <DropdownMenuItem
-              v-if="!authStore.profile?.is_sandbox"
-              data-testid="nav-user-change-event"
-              @click="$router.push({ name: 'select-event', query: { mode: 'switch' } })"
-            >
-              <ArrowLeftRight />
-              {{ $t('duties.selectEvent.changeEvent') }}
+                 one event and no way back from the picker, and not in an admin
+                 area, which is about the event in its address. -->
+            <DropdownMenuItem v-if="!area && !authStore.profile?.is_sandbox" as-child>
+              <RouterLink
+                :to="{ name: 'select-event', query: { mode: 'switch' } }"
+                data-testid="nav-user-change-event"
+              >
+                <ArrowLeftRight />
+                {{ $t('duties.selectEvent.changeEvent') }}
+              </RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem
-              data-testid="nav-user-settings"
-              @click="$router.push({ name: 'settings' })"
-            >
-              <BadgeCheck />
-              {{ $t('navigation.user.actions.account') }}
+            <DropdownMenuItem as-child>
+              <RouterLink :to="{ name: 'settings' }" data-testid="nav-user-settings">
+                <BadgeCheck />
+                {{ $t('navigation.user.actions.account') }}
+              </RouterLink>
             </DropdownMenuItem>
-            <DropdownMenuItem
-              data-testid="nav-user-notifications"
-              @click="$router.push({ name: 'notification-preferences' })"
-            >
-              <Bell />
-              {{ $t('navigation.user.actions.notifications') }}
+            <DropdownMenuItem as-child>
+              <RouterLink
+                :to="{ name: 'notification-preferences' }"
+                data-testid="nav-user-notifications"
+              >
+                <Bell />
+                {{ $t('navigation.user.actions.notifications') }}
+              </RouterLink>
             </DropdownMenuItem>
             <InstallAppMenuItem />
-            <DropdownMenuItem @click="$router.push({ name: 'landing' })">
-              <Globe />
-              {{ $t('navigation.user.actions.landingPage') }}
+            <DropdownMenuItem as-child>
+              <RouterLink :to="{ name: 'landing' }">
+                <Globe />
+                {{ $t('navigation.user.actions.landingPage') }}
+              </RouterLink>
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
