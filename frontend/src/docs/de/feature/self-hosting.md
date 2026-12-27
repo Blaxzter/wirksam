@@ -66,7 +66,7 @@ SUPERADMIN_EMAILS=["du@example.org"]
 
 Registrier dich mit einer dieser Adressen, öffne den Link in der Bestätigungs-E-Mail und wähl auf der Seite, die er öffnet, dein Passwort. Erst die bestätigte Adresse macht das Konto zum Plattform-Admin. Wer nur deine Adresse ins Formular tippt, bekommt die Rolle also nicht. Danach meldest du dich mit diesem Passwort an. Ohne SMTP steht der Link im Log des Backends (`docker compose logs backend`, such nach „Continue the flow with this link“).
 
-Die Anmeldung allein gibt die Rolle nie, auch nicht einem Konto mit schon bestätigter Adresse: Das sagt nichts darüber, wer sein Passwort gewählt hat. Gab es das Konto schon, bevor du seine Adresse eingetragen hast, nimm „Passwort vergessen“ und öffne den Link. Diese Rolle verwaltet Konten unter „Benutzerverwaltung“ und darf in jede Veranstaltung außer in Demos. Streichst du später eine Adresse, behält das Konto seine Rolle.
+Die Anmeldung allein gibt die Rolle nie, auch nicht einem Konto mit schon bestätigter Adresse: Das sagt nichts darüber, wer sein Passwort gewählt hat. Gab es das Konto schon, bevor du seine Adresse eingetragen hast, nimm „Passwort vergessen“ und öffne den Link. Diese Rolle öffnet im Kontomenü „Plattform verwalten“, verwaltet dort auf der Seite „Benutzer“ die Konten und darf in jede Veranstaltung außer in Demos. Streichst du später eine Adresse, behält das Konto seine Rolle.
 
 > Die Adressen aus `SUPERADMIN_EMAILS` können sich in jedem Registrierungsmodus registrieren. Wo der Modus sie abweisen oder warten lassen würde, wartet das Konto, bis sein Bestätigungslink geöffnet wird, und ist dann freigegeben. Setz sie also, bevor du die Registrierung einschränkst.
 
@@ -77,7 +77,7 @@ Heißt es bei der Registrierung, die Adresse sei schon vergeben, und du hast das
 `REGISTRATION_MODE` hat drei Werte:
 
 - `open` (Standard): Alle können sich registrieren und das Konto sofort nutzen. Ein Konto allein gibt noch keinen Zugriff auf eine Veranstaltung.
-- `approval`: Alle können sich registrieren. Das Konto wartet, bis ein Plattform-Admin es unter „Benutzerverwaltung“ freigibt.
+- `approval`: Alle können sich registrieren. Das Konto wartet, bis ein Plattform-Admin es unter „Plattform verwalten“ auf der Seite „Benutzer“ freigibt.
 - `invite`: Nur wer eine gültige Einladung zu einer Veranstaltung hat, kann sich registrieren. Gemeint ist der Einladungslink oder eine offene Einladung an die eigene Adresse.
 
 `REGISTRATION_ALLOWED_DOMAINS` beschränkt die Registrierung in jedem Modus auf bestimmte E-Mail-Domains. Du trennst sie mit Komma, zum Beispiel `gemeinde.de,example.org`. Leer heißt alle Domains.

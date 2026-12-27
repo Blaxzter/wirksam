@@ -1,149 +1,116 @@
-# Layout System (Nested Router Approach)
+# Layouts
 
-This document explains how layouts are organized using Vue Router's nested routes. Each layout is a parent route that wraps its child routes.
+Layouts are parent routes in `frontend/src/router/routes.ts`; the pages are their
+children. The components are in `frontend/src/layout/`.
 
-## Available Layouts
+| Layout | Paths | For |
+|---|---|---|
+| `PreAuthLayout` | `/`, `/de/...` | Public pages, prerendered at build time |
+| `AuthLayout` | `/login`, `/register`, ... | Sign-in, registration, password recovery |
+| `GuestLayout` | `/l/...` and the guests' own pages | Shared lists, without an account |
+| `PostAuthLayout` | `/app/...` | Everything after signing in, behind `authGuard` |
+| `PrintLayout` | `/print/...` | Sheets to print |
+| `NoLayout` | `/account-suspended`, `/account-pending` | Notices without navigation |
 
-### 1. PostAuth Layout (`/app/*`)
+## The three levels of the app
 
-- **Path Prefix**: `/app/`
-- **Component**: `PostAuth.vue`
-- **Includes**: Sidebar navigation, breadcrumbs, header with user controls
-- **Use for**: Main dashboard, settings, user management, etc.
-- **Authentication**: Protected with `authGuard`
+`PostAuthLayout` shows one of three levels. Which one is decided by the route's
+`meta.area`, so a link is all it takes to get from one to another:
 
-### 2. PreAuth Layout (`/`)
+| Level | Paths | `meta.area` | Who |
+|---|---|---|---|
+| Everyday app | `/app/...` | none | Everybody signed in |
+| Event area | `/app/manage/:eventId/...` | `'event'` | Whoever runs that event |
+| Platform area | `/app/admin/...` | `'platform'` | The superadmin |
 
-- **Path Prefix**: `/`
-- **Component**: `PreAuth.vue`
-- **Includes**: Simple header with login button
-- **Use for**: Landing pages, marketing pages, public documentation
-- **Authentication**: Public access
+They share one layout, so the notification stream and everything else that
+belongs to the whole app keeps running when somebody moves between them. What
+changes are the menus: `AppSidebar` and `MobileBottomNav` in the everyday app,
+`AreaSidebar` and `AreaBottomNav` in an area, with a coloured top bar that names
+the area (`AreaTitle`) in place of breadcrumbs. The entries of both area menus
+are defined once, in `composables/useAreaNav.ts`.
 
-### 3. Minimal Layout (`/minimal/*`)
+- **The event area is about the event in its address**, which need not be the
+  one the app has open. Opening the area never changes the selected event. The
+  menus around the page get the event from `EventManageView`, which publishes it
+  to `stores/area.ts`.
+- **All pages of the event area are one view**, `EventManageView`. It stays
+  mounted while only the page changes, so what is typed into a form survives.
+- **The way back** ("Back to the app", "Back to the platform") leads to the last
+  page with its query. `stores/area.ts` keeps it for the browser tab.
+- **`/app/event-settings/:eventId?` is the members' page.** Mails, push messages
+  and bookmarks point there with `?tab=`. `areaRedirect` in `lib/areas.ts` sends
+  whoever runs the event on to the matching page of the area, and sends everybody
+  else back from the area to the members' page. New links to the area go there
+  directly.
 
-- **Path Prefix**: `/minimal/`
-- **Component**: `Minimal.vue`
-- **Includes**: Just the page content, no header or navigation
-- **Use for**: Error pages, full-screen experiences, focused tasks
+## Links into the event area
 
-## Route Structure
+Always through `manageRoute`, with a real event id. A `manage-*` route without one
+throws.
 
-### PostAuth Routes (Authenticated)
+```typescript
+import { manageRoute } from '@/lib/areas'
 
+manageRoute(event.id) // the overview
+manageRoute(event.id, 'people')
+manageRoute(event.id, 'details', { from: 'clone' }) // with a query
 ```
-/app/
-├── /app (redirects to /app/home)
-├── /app/home (dashboard)
-├── /app/settings (user settings)
-├── /app/breadcrumb-examples (examples)
-└── /app/users/:id (user detail)
-```
 
-### PreAuth Routes (Public)
+The platform's pages are ordinary named routes: `{ name: 'admin-users' }`.
 
-```
-/
-└── / (landing page)
-```
+## Adding a page
 
-### Minimal Routes
+### To the everyday app
 
-```
-/minimal/
-├── /minimal/about (about page)
-└── /minimal/404 (not found)
-```
-
-## How to Add New Routes
-
-### Adding a PostAuth Route (With Navigation)
-
-Add to the `postauth-layout` children array:
+A child of `postauth-layout`:
 
 ```typescript
 {
-  path: '/app',
-  name: 'postauth-layout',
-  component: () => import('@/layout/PostAuth.vue'),
-  beforeEnter: authGuard,
-  children: [
-    // Add your new route here
-    {
-      path: 'your-new-page',
-      name: 'your-new-page',
-      component: () => import('@/views/YourView.vue'),
-      meta: {
-        breadcrumbs: [
-          { title: 'Home', to: { name: 'home' } },
-          { title: 'Your New Page' }
-        ],
-      },
-    },
+  path: 'your-page',
+  name: 'your-page',
+  component: () => import('@/views/YourView.vue'),
+  meta: {
+    breadcrumbs: [
+      { title: 'Home', titleKey: 'navigation.breadcrumbs.home', to: { name: 'home' } },
+      { title: 'Your page', titleKey: 'yourPage.title' },
+    ],
+  },
+},
 ```
 
-### Adding a PreAuth Route (Public)
+### To the event area
 
-Add to the `preauth-layout` children array:
+1. Add the section to `MANAGE_SECTIONS` in `lib/areas.ts`. Its order is the order
+   in the menu, and the route `manage-<section>` follows from it.
+2. Give it an icon in `useAreaNav.ts` and texts under `areas.event.nav` and
+   `areas.event.about` in `locales/{en,de}/areas.json`.
+3. Show it in `EventManageView`, in an element with
+   `data-testid="manage-section-<section>"`. A page with a form is kept with
+   `v-show` once it was opened, and what it holds unsaved goes into the view's one
+   `useUnsavedChanges`.
 
-````typescript
-{
-  path: '/',
-  name: 'preauth-layout',
-  component: () => import('@/layout/PreAuth.vue'),
-  children: [
-    {
-      path: 'your-public-page',
-      name: 'your-public-page',
-      component: () => import('@/views/YourPublicPageView.vue'),
-    },
-  ]
+### To the platform area
 
-### Adding a Minimal Route (Clean Layout)
+1. A child of the `admin` route with a `titleKey`. It inherits the role check and
+   the area, so neither is repeated.
+2. An entry in `platformItems` in `useAreaNav.ts`. The phone's bar has room for
+   four pages; a fifth moves behind "More" by itself.
 
-Add to the `minimal-layout` children array:
+## Route meta
 
-```typescript
-{: '/minimal',
-  name: 'minimal-layout',
-  component: () => import('@/layout/Minimal.vue'),
-  children: [
-    {
-      path: 'your-clean-page',
-      name: 'your-clean-page',
-      component: () => import('@/views/YourCleanPageView.vue'),
-    },
-  ]
+| Key | Meaning |
+|---|---|
+| `area` | The admin area the page belongs to. Missing means the everyday app |
+| `section` | The page of the event area, read by `EventManageView` |
+| `titleKey` | The page's `<title>` where there are no breadcrumbs, as in both areas |
+| `breadcrumbs` | See [`BREADCRUMB_USAGE.md`](BREADCRUMB_USAGE.md) |
+| `requiresRole` | Platform role, only `'admin'` |
+| `requiresEventManager` | Runs at least one event. Which one is checked by the page and the server |
+| `selectedEventExempt` | Opens without a selected event, and with one that is over |
+| `noReturn` | "Back to the app" never leads here: wizards, and pages that forward |
+| `routerViewKey` | What the page is keyed by. Without one, every change of the address mounts it anew |
+| `fullHeight` | The page fills the window below the top bar and the document does not scroll |
 
-## Benefits of Nested Approach
-
-1. **Cleaner App.vue**: No layout logic in the main App component
-2. **Explicit URLs**: Layout is reflected in the URL structure
-3. **Better SEO**: Clear URL hierarchy
-4. r Navigation**: Users can understand where they are by the URL
-5. **Layout Isolation**: Each layout is self-contained with its own children
-
-## URL Examples
-
-- `/` - Landing page (PreAuth layout)
-- `/app/home` - Dashboard (PostAuth layout)
-- `/app/settings` - Settings (PostAuth layout)
-- `/minimal/about` - About page (Minimal layout)
-- `/minimal/404` - Not found (Minimal layout)
-
-## Navigation Between Layouts
-
-To navigate from one layout to another:
-
-```typescript
-// From landing page to dashboard
-router.push({ name: 'home' }) // Goes to /app/home
-
-// From dashboard to about page
-router.push({ name: 'about' }) // Goes to /minimal/about
-
-// From any page back to landing
-router.push({ name: 'landing' }) // Goes to /
-````
-
-This approach provides a clean, maintainable layout system where the URL structure reflects the layout hierarchy.
+`meta` is inherited by child routes, so `area`, `requiresRole`,
+`selectedEventExempt` and `routerViewKey` stand once at the parent of each area.

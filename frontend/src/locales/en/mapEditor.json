@@ -97,7 +97,7 @@
         "kind": "Type",
         "label": "Label",
         "labelPlaceholder": "e.g. North gate",
-        "locationHint": "Its name and details are edited in the “Locations” tab.",
+        "locationHint": "Its name and details are edited on the Locations page.",
         "nudgeHint": "Drag the pin to move it, or use the arrow keys (hold Shift for bigger steps).",
         "title": "Selected pin"
     },
@@ -106,7 +106,7 @@
         "generic": "Other points",
         "hint": "Pick something, then tap the map where it is.",
         "locations": "Locations",
-        "noLocations": "No locations yet. Add them in the Locations tab.",
+        "noLocations": "No locations yet. Add them on the Locations page.",
         "title": "Add pins",
         "unplaced": "Not on this map yet"
     },
@@ -149,7 +149,6 @@
     },
     "settings": {
         "description": "Upload a plan of your venue and pin where everything is. Helpers find it under “Map” and when they open a shift.",
-        "tab": "Map",
         "title": "Venue map"
     },
     "sheet": {

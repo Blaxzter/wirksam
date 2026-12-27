@@ -50,6 +50,34 @@ export async function pickOption(trigger: Locator, name: string | RegExp) {
 }
 
 /**
+ * Into the platform area the way a superadmin gets there: through their account
+ * menu. The everyday sidebar has no entry for it.
+ */
+export async function openPlatform(page: Page) {
+  await page.getByTestId('nav-user-menu').click()
+  await page.getByTestId('nav-user-platform').click()
+  await expect(page).toHaveURL(/\/app\/admin$/)
+}
+
+/**
+ * Put the "people are waiting to join" toast away whenever it turns up.
+ *
+ * The worker's admin is a platform admin, so the dashboard tells it about join
+ * requests in every event, other workers' included, and on a phone that toast
+ * sits over the bottom nav. The click is dispatched, because an open sheet takes
+ * the pointer and a real click would wait behind it until the test times out.
+ */
+export async function putJoinToastsAway(page: Page) {
+  await page.addLocatorHandler(
+    page
+      .getByRole('region', { name: /^Notifications/ })
+      .getByRole('button', { name: 'Later' })
+      .last(),
+    (later) => later.dispatchEvent('click'),
+  )
+}
+
+/**
  * Fill and send the password confirmation in front of a critical admin action
  * (`CriticalConfirmFields` inside whatever dialog is open). Under the header
  * bypass there is no session to hold the 10-minute grace, so the password

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Component } from 'vue'
+import { type Component, nextTick } from 'vue'
 
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 
@@ -138,6 +138,18 @@ describe('TasksView: what it loads', () => {
 
     const list = page.getComponent({ name: 'TaskQuickView' })
     expect((list.props('tasks') as { id: string }[]).map((t) => t.id)).toEqual(['new'])
+  })
+
+  it('does not search any more once it has been left', async () => {
+    await mountAt({ view: 'list' }, FixedLayout)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    useTaskFiltersStore().searchQuery = 'grill'
+    await nextTick()
+    page.unmount()
+    const before = feedQueries().length
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(feedQueries()).toHaveLength(before)
   })
 
   it('waits for the calendar to say which dates it shows', async () => {

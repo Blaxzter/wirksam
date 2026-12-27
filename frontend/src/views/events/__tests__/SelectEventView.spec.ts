@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { RouterLinkStub, flushPromises, mount } from '@vue/test-utils'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,7 @@ const { api, auth, nav, media, toast } = vi.hoisted(() => ({
     selectedEventId: null as string | null,
     profile: { phone_number: null },
     setSelectedEvent: vi.fn(() => Promise.resolve()),
+    canManageEvent: vi.fn((): boolean => false),
   },
   nav: { query: {} as Record<string, string>, push: vi.fn(), replace: vi.fn() },
   media: { wide: false },
@@ -63,7 +64,7 @@ async function mountView(mine: unknown[]) {
         SelectEventTopBar: true,
         SandboxStartDialog: true,
         NotificationSetupStep: true,
-        RouterLink: true,
+        RouterLink: RouterLinkStub,
       },
     },
   })
@@ -85,6 +86,7 @@ beforeEach(() => {
   nav.query = {}
   media.wide = false
   vi.clearAllMocks()
+  auth.canManageEvent.mockReturnValue(false)
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -147,6 +149,24 @@ describe('SelectEventView: messages', () => {
     const w = await mountView([event('a', 'Fair')])
     expect(w.get('[data-testid="event-expired"]').text()).toContain('Spring fair is over')
     w.unmount()
+  })
+
+  it('leads whoever ran the event that is over into its area', async () => {
+    nav.query = { mode: 'expired' }
+    auth.selectedEvent = { id: 'old', name: 'Spring fair', is_expired: true }
+    const link = async () => {
+      const w = await mountView([event('a', 'Fair')])
+      const found = w.findComponent<typeof RouterLinkStub>('[data-testid="link-expired-manage"]')
+      const to = found.exists() ? found.props('to') : null
+      w.unmount()
+      return to
+    }
+    expect(await link()).toBeNull()
+    auth.canManageEvent.mockReturnValue(true)
+    expect(await link()).toEqual({ name: 'manage-overview', params: { eventId: 'old' } })
+    // Only on the card that says so, not when the picker was opened to switch.
+    nav.query = { mode: 'switch' }
+    expect(await link()).toBeNull()
   })
 
   it('says which event was switched to', async () => {

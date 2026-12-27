@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
+import { h } from 'vue'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,8 +22,11 @@ vi.mock('@/lib/api-errors', () => ({ toastApiError: vi.fn() }))
 const place = (id: string, name: string) => ({ id, event_id: 'e1', name })
 
 async function mountList() {
-  const w = mount(EventLocations, {
-    props: { eventId: 'e1' },
+  // The page around it has the heading.
+  const page = {
+    render: () => h('div', [h('h1', 'Locations'), h(EventLocations, { eventId: 'e1' })]),
+  }
+  const w = mount(page, {
     attachTo: document.body,
     global: { plugins: [i18n], stubs: { LocationFormDialog: true } },
   })
@@ -41,7 +45,7 @@ beforeEach(() => {
 })
 
 describe('EventLocations', () => {
-  it('moves focus to the heading of the list when a place is deleted', async () => {
+  it('moves focus to the heading of the page when a place is deleted', async () => {
     const { w, bin } = await mountList()
     api.delete.mockResolvedValue(undefined)
     api.get.mockResolvedValue({ data: [place('l2', 'Kitchen')] })
@@ -49,7 +53,7 @@ describe('EventLocations', () => {
     await flushPromises()
     expect(api.delete).toHaveBeenCalledWith({ url: '/locations/l1' })
     expect(w.find('[data-testid="location-row-l1"]').exists()).toBe(false)
-    expect(document.activeElement).toBe(w.get('h2').element)
+    expect(document.activeElement).toBe(w.get('h1').element)
   })
 
   it('keeps focus on the button when the server refuses', async () => {

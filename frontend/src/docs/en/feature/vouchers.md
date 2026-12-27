@@ -51,14 +51,14 @@ People who signed up without an account through a shared list are redeemed by co
 
 ## What organisers can set
 
-Once an event uses vouchers, its settings have a Vouchers tab. It has two rules that apply to all the event's tasks:
+Once an event uses vouchers, there is a Vouchers page under "Manage event". It has two rules that apply to all the event's tasks:
 
 - Who may redeem without a code. If the default is too open for you, switch to "Only organisers and the people in charge".
 - Whether [people in charge](/features/people-in-charge) may add, move and delete shifts on tasks with vouchers. This is off by default, because every extra shift brings extra vouchers. People in charge can then only change the description and details there.
 
 If you trust your people in charge, turn the second rule on for the whole event.
 
-![The Vouchers tab with the two rules and the overview of who has how many vouchers](shot:vouchers-settings)
+![The Vouchers page with the two rules and the overview of who has how many vouchers](shot:vouchers-settings)
 
 Below the rules is who has how many vouchers: earned, redeemed, available and still to come. There's a search and each person's history. People who signed up through a shared list are marked "no account".
 
@@ -94,7 +94,7 @@ No. A code works once and for two minutes at most. If a bad connection sends a r
 
 ### How do I make redeeming without a code stricter?
 
-Switch to "Only organisers and the people in charge" in the Vouchers tab. Or let only a [team](/features/teams) book the shifts at the stand.
+Switch to "Only organisers and the people in charge" on the Vouchers page. Or let only a [team](/features/teams) book the shifts at the stand.
 
 Without a code nobody has to show anything, which is why this has its own rule on purpose. The open default is handy at a busy counter.
 

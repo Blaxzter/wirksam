@@ -41,38 +41,55 @@ Not yet covered, and not currently tracked by an issue:
 
 | Project      | Spec files | Tests   |
 | ------------ | ---------- | ------- |
-| `a11y`       | 6          | 48      |
+| `a11y`       | 6          | 63      |
 | `auth`       | 5          | 20      |
-| `chromium`   | 35         | 295     |
+| `chromium`   | 37         | 327     |
 | `guest`      | 3          | 23      |
 | `member`     | 3          | 29      |
-| `mobile`     | 9          | 30      |
+| `mobile`     | 10         | 37      |
 | `multi-user` | 8          | 80      |
-| `public`     | 8          | 54      |
+| `public`     | 8          | 55      |
 | `test-reset` | 1          | 1       |
-| **Total**    | **78**     | **580** |
+| **Total**    | **81**     | **635** |
 
 ## Inventory
 
-### Project `a11y` — 6 files, 48 tests
+### Project `a11y` — 6 files, 63 tests
 
-#### `frontend/e2e/tests/a11y/admin-routes.spec.ts` — 19 tests
+#### `frontend/e2e/tests/a11y/admin-routes.spec.ts` — 34 tests
 
-- **a11y – admin routes** (14)
+- **a11y – admin routes** (10)
   - dashboard
   - tasks list
   - task create wizard
   - events list
   - time zone picker
-  - event detail / settings
   - event picker
   - my bookings
   - availability
   - settings
-  - admin user management
-  - platform overview
-  - platform activity and admin log
   - platform events, with a row menu and the owner dialog open
+- **a11y – event area** (12)
+  - overview, light
+  - overview, dark
+  - /people, light
+  - /people, dark
+  - /details, light
+  - /details, dark
+  - /hours, light
+  - /hours, dark
+  - /locations, light
+  - /locations, dark
+  - /map, light
+  - /map, dark
+- **a11y – platform area** (7)
+  - overview, light
+  - users, light
+  - activity and log, light
+  - overview, dark
+  - users, dark
+  - activity and log, dark
+  - events, dark
 - **a11y – admin teams** (1)
   - teams page and the review dialog
 - **a11y – admin event vouchers** (1)
@@ -180,21 +197,23 @@ Not yet covered, and not currently tracked by an issue:
 - **Registration modes – allowed domains** (1)
   - the form names the domains and refuses any other address
 
-### Project `chromium` — 35 files, 295 tests
+### Project `chromium` — 37 files, 327 tests
 
-#### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 14 tests
+#### `frontend/e2e/tests/authenticated/admin-events.spec.ts` — 16 tests
 
 - **Admin Events – navigation** (4)
-  - sidebar shows Manage Events link (admin)
+  - sidebar shows My events link (admin)
   - clicking sidebar link navigates to /app/events
   - direct navigation to /app/events works
   - member is redirected home from /app/events
-- **Admin Events – list view** (5)
+- **Admin Events – list view** (7)
   - shows heading and search input
   - created event appears as a table row
   - row exposes edit and delete actions
   - search filters the list by name
-  - clicking edit navigates to /app/event-settings with eventId
+  - clicking edit opens the event’s own area
+  - an event one only helps in can be looked at, not run
+  - a superadmin finds only their own events here, and the way to all of them
 - **Admin Events – create & delete** (5)
   - Create button is visible for admin
   - create button opens the create event page
@@ -208,21 +227,24 @@ Not yet covered, and not currently tracked by an issue:
   - feature an event, hand it to someone else, then delete it
   - a private event cannot be featured, and the URL’s filter picks its chip
 
-#### `frontend/e2e/tests/authenticated/admin-platform-nav.spec.ts` — 11 tests
+#### `frontend/e2e/tests/authenticated/admin-platform-nav.spec.ts` — 14 tests
 
-- **Platform administration – navigation** (8)
-  - the admin sees the platform entries next to user management
-  - Platform overview opens from the sidebar
-  - All events opens from the sidebar
-  - Activity & admin log opens from the sidebar
-  - a member sees none of the entries
+- **Platform administration – navigation** (10)
+  - the everyday sidebar has no platform entry, the platform area has them all
+  - Overview opens from the platform menu
+  - Events opens from the platform menu
+  - Users opens from the platform menu
+  - Activity & log opens from the platform menu
+  - a member is offered none of it
   - a member opening /app/admin ends up at home
   - a member opening /app/admin/events ends up at home
+  - a member opening /app/admin/users ends up at home
   - a member opening /app/admin/activity ends up at home
-- **Platform administration – a superadmin in no event** (3)
-  - Platform overview opens without a selected event
-  - All events opens without a selected event
-  - Activity & admin log opens without a selected event
+- **Platform administration – a superadmin in no event** (4)
+  - Overview opens without a selected event
+  - Events opens without a selected event
+  - Users opens without a selected event
+  - Activity & log opens without a selected event
 
 #### `frontend/e2e/tests/authenticated/admin-platform-overview.spec.ts` — 3 tests
 
@@ -237,11 +259,10 @@ Not yet covered, and not currently tracked by an issue:
   - user table is visible with data
   - shows stat cards for filtering
 
-#### `frontend/e2e/tests/authenticated/admin-users.spec.ts` — 14 tests
+#### `frontend/e2e/tests/authenticated/admin-users.spec.ts` — 13 tests
 
-- **Admin Users – navigation** (3)
-  - sidebar shows User Management link for admin
-  - clicking sidebar link navigates to /app/admin/users
+- **Admin Users – navigation** (2)
+  - the account menu leads to the users of the platform
   - direct navigation to /app/admin/users works
 - **Admin Users – page structure** (8)
   - shows heading
@@ -367,10 +388,38 @@ Not yet covered, and not currently tracked by an issue:
 - **Destructive – delete an account as the superadmin** (1)
   - a wrong password changes nothing; the right one deletes the account
 
+#### `frontend/e2e/tests/authenticated/event-area.spec.ts` — 20 tests
+
+- an event that is over still opens, with what is left to do
+- **Event area – old addresses of the event settings** (10)
+  - /app/event-settings/:id opens the right page
+  - /app/event-settings/:id?tab=details opens the right page
+  - /app/event-settings/:id?tab=people opens the right page
+  - /app/event-settings/:id?tab=managers opens the right page
+  - /app/event-settings/:id?tab=vouchers opens the right page
+  - /app/event-settings/:id?tab=locations opens the right page
+  - /app/event-settings/:id?tab=map opens the right page
+  - /app/event-settings/:id?tab=teams opens the right page
+  - /app/event-settings/:id?tab=teams&team=11111111-1111-4111-8111-111111111111 opens the right page
+  - /app/event-settings/:id?tab=people&from=mail#requests opens the right page
+- **Event area – who gets in** (2)
+  - a member is sent to the members’ page, to the same people
+  - an event that does not exist says so, inside the area
+- **Event area – moving around** (4)
+  - the overview lists every page and says what is still to set up
+  - what is typed survives a change of page, and leaving asks once
+  - "Keep editing" after a link in the account menu puts the focus back on it
+  - the way back is the page one came from, also after a reload
+- **Event area – a request to join** (1)
+  - one that comes in meanwhile is there on People, and its notice leaves "Back" intact
+- **Event area – another event than the open one** (2)
+  - managing it leaves the open event alone, until one opens it
+  - a request to join is counted in both menus until it is decided
+
 #### `frontend/e2e/tests/authenticated/event-clone.spec.ts` — 7 tests
 
 - **Event clone – as an ordinary organiser** (1)
-  - the new event opens with every tab, without a reload
+  - the new event opens with every page of its area, without a reload
 - **Event clone wizard** (4)
   - event admin reaches the wizard from the events overview
   - picking tasks and walking the steps creates the copy
@@ -382,20 +431,20 @@ Not yet covered, and not currently tracked by an issue:
 
 #### `frontend/e2e/tests/authenticated/event-settings.spec.ts` — 17 tests
 
-- **Event Settings – details tab** (7)
-  - details tab is the default view
+- **Event details – the form** (7)
+  - the event settings open on Details in the event area
   - edit form is pre-filled with the target event data
   - can update event name via edit form
   - can update event description
   - a draft can be published and made public
-  - switching tabs keeps the page instead of loading the event again
-  - falls back to selected event when no eventId query is provided
-- **Event Settings – date constraints** (4)
+  - changing pages keeps the view instead of loading the event again
+  - falls back to selected event when the address names none
+- **Event details – date constraints** (4)
   - shows calendar legend when tasks exist
   - shows task boundary hints
   - shows shift-dates card when tasks exist
   - API rejects end_date before earliest task start
-- **Event Settings – shift dates** (4)
+- **Event details – shift dates** (4)
   - shift-dates API shifts event start forward
   - shift-dates API shifts task dates along with the event
   - shift-dates with same start date is a no-op
@@ -416,7 +465,7 @@ Not yet covered, and not currently tracked by an issue:
 
 #### `frontend/e2e/tests/authenticated/locations.spec.ts` — 5 tests
 
-- **Locations – event settings** (2)
+- **Locations – managing them** (2)
   - an organiser adds a location with a Markdown description
   - the task form offers the event’s locations
 - **Locations – where they show up** (3)
@@ -424,26 +473,29 @@ Not yet covered, and not currently tracked by an issue:
   - the feed filter narrows the list to one location
   - shift details render the location’s description
 
-#### `frontend/e2e/tests/authenticated/navigation.spec.ts` — 23 tests
+#### `frontend/e2e/tests/authenticated/navigation.spec.ts` — 25 tests
 
 - **Sidebar – links** (7)
   - shows Home link
   - shows Tasks link
   - shows My Bookings link
   - shows Availability link
-  - shows Manage Events link for admin
-  - shows User Management link for admin
+  - shows the Organise links for whoever runs the event
+  - the account menu, not the sidebar, leads a superadmin to the platform
   - shows user profile button in sidebar
-- **Sidebar – navigation** (6)
+- **Sidebar – navigation** (7)
   - Home link navigates to dashboard
-  - Manage Events link navigates to /app/events
+  - Manage event link opens the event’s area with a menu of its own
+  - My events link navigates to /app/events
   - Tasks link navigates correctly
   - My Bookings link navigates correctly
   - Availability link navigates correctly
-  - User Management link navigates correctly
+  - Users link of the platform menu navigates correctly
 - **Breadcrumbs** (2)
   - dashboard shows breadcrumb navigation
   - tasks page shows breadcrumbs
+- **Breadcrumbs – not in the areas** (1)
+  - an area page has the back link and no breadcrumbs
 - **Settings – active event** (2)
   - current event is shown on the active-event settings page
   - change button navigates to the event picker
@@ -454,8 +506,8 @@ Not yet covered, and not currently tracked by an issue:
   - navigating to /404 directly shows not found page
   - 404 page has go home button
 - **Member sidebar – no admin links** (2)
-  - member does not see Manage Events link
-  - member does not see User Management link
+  - member does not see the Organise links
+  - member does not see a way to the platform
 
 #### `frontend/e2e/tests/authenticated/notifications.spec.ts` — 9 tests
 
@@ -470,6 +522,18 @@ Not yet covered, and not currently tracked by an issue:
   - shows per-type notification sections
   - shows default reminders section
   - can toggle a global channel switch
+
+#### `frontend/e2e/tests/authenticated/platform-area.spec.ts` — 6 tests
+
+- **Platform area – in and out** (4)
+  - the way back leads to the page one was on, search included
+  - a pause while typing a search keeps the cursor in it
+  - copies somebody else’s event from the list
+  - an event opened from the list leads back to the list, and that to the app
+- **Platform area – nothing of the open event** (1)
+  - neither its colours nor its switcher
+- **Platform area – a superadmin in no event** (1)
+  - gets there from the event picker, and back to it
 
 #### `frontend/e2e/tests/authenticated/print-views.spec.ts` — 18 tests
 
@@ -770,14 +834,26 @@ Not yet covered, and not currently tracked by an issue:
   - a room drawn for a place gets a pill and opens the place
   - the drawing and the pills follow the dark theme
 
-### Project `mobile` — 9 files, 30 tests
+### Project `mobile` — 10 files, 37 tests
 
-#### `frontend/e2e/tests/mobile/dashboard.spec.ts` — 4 tests
+#### `frontend/e2e/tests/mobile/admin-areas.spec.ts` — 6 tests
 
-- **Dashboard – on a phone** (4)
+- **Admin areas – on a phone** (4)
+  - the event area has four pages in the bar and the rest behind "More"
+  - the platform is in the account menu and has its four pages in the bar
+  - "Keep editing" after a link in the account menu puts the focus back on it
+  - the way back is in the top bar and big enough for a thumb
+- **Admin areas – 320 px wide** (2)
+  - no page of the event area is wider than the screen
+  - no page of the platform area is wider than the screen
+
+#### `frontend/e2e/tests/mobile/dashboard.spec.ts` — 5 tests
+
+- **Dashboard – on a phone** (5)
   - the bottom nav starts with Home and marks the current page
   - Home brings you back to the dashboard
   - the More sheet no longer lists Home
+  - the More sheet holds what organisers need, and nothing of the platform
   - on a phone the open shifts stop at four
 
 #### `frontend/e2e/tests/mobile/my-bookings.spec.ts` — 2 tests
@@ -841,7 +917,7 @@ Not yet covered, and not currently tracked by an issue:
 
 - **Event Manager – unpublished visibility** (5)
   - scoped manager can see unpublished event in list
-  - scoped manager can open the event settings page for their event
+  - scoped manager can open the admin area of their event
   - scoped manager can see unpublished task in list
   - scoped manager can view unpublished task detail page
   - regular member cannot see unpublished event
@@ -873,8 +949,8 @@ Not yet covered, and not currently tracked by an issue:
 
 #### `frontend/e2e/tests/multi-user/event-members.spec.ts` — 23 tests
 
-- **Event members – People tab** (8)
-  - owner sees the People tab with members, invitations and requests
+- **Event members – the People page** (8)
+  - owner sees the People page with members, invitations and requests
   - a freshly created event lists its creator as owner
   - owner can invite by email from the UI
   - owner can withdraw a pending invitation
@@ -960,7 +1036,7 @@ Not yet covered, and not currently tracked by an issue:
 - the dashboard shows a code at the stand, without going to the vouchers page
 - a refused camera says so, and a bad code is explained next to the field
 
-### Project `public` — 8 files, 54 tests
+### Project `public` — 8 files, 55 tests
 
 #### `frontend/e2e/tests/public/content-pages.spec.ts` — 18 tests
 
@@ -1040,14 +1116,15 @@ Not yet covered, and not currently tracked by an issue:
   - the demo banner stays usable while the tour is running
   - the banner can restart a tour that was closed
 
-#### `frontend/e2e/tests/public/sandbox.spec.ts` — 8 tests
+#### `frontend/e2e/tests/public/sandbox.spec.ts` — 9 tests
 
-- **demo session** (8)
+- **demo session** (9)
   - the landing page offers a demo to an anonymous visitor
   - opens the app directly, without ever showing the event picker
   - shows a banner with a live countdown and a way out
   - a helper sees the volunteer side and none of the management screens
   - an organiser sees the management screens
+  - an organiser can look around the demo event’s own area and come back
   - an organiser finds a shared list to try, whose sign-ups mail nobody
   - the seeded event has work in it on every screen the tour visits
   - leaving the demo signs the visitor out and takes the app back

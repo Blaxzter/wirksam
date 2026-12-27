@@ -26,6 +26,7 @@ import type { EventStats } from '@/components/select-event/SelectableEventCard.v
 
 import type { EventListResponse, EventRead, TaskFeedResponse } from '@/client/types.gen'
 import { toastApiError } from '@/lib/api-errors'
+import { manageRoute } from '@/lib/areas'
 import { focusHeading } from '@/lib/utils'
 
 const { t } = useI18n()
@@ -49,11 +50,19 @@ const selectMode = computed<SelectEventMode>(() => {
 
 const onboarding = computed(() => selectMode.value === 'onboarding')
 
+const expiredEvent = computed(() => {
+  const event = authStore.selectedEvent
+  return selectMode.value === 'expired' && event?.is_expired ? event : null
+})
 /** The expired event, when it gave out vouchers: "did I get mine?" still has an answer. */
 const expiredVoucherEventId = computed(() => {
-  const event = authStore.selectedEvent
-  if (selectMode.value !== 'expired' || !event?.is_expired) return null
-  return (event.voucher_task_count ?? 0) > 0 ? event.id : null
+  const event = expiredEvent.value
+  return event && (event.voucher_task_count ?? 0) > 0 ? event.id : null
+})
+/** For whoever ran it there are hours to check and a copy to make for next time. */
+const expiredManagedEventId = computed(() => {
+  const event = expiredEvent.value
+  return event && authStore.canManageEvent(event.id) ? event.id : null
 })
 
 /**
@@ -372,7 +381,7 @@ onMounted(async () => {
           step === 1 ? '' : 'lg:hidden',
         ]"
       >
-        <SelectEventTopBar />
+        <SelectEventTopBar platform-link />
         <div class="flex-1 overflow-y-auto">
           <div
             class="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center space-y-6 px-4 py-6 sm:px-8"
@@ -393,14 +402,27 @@ onMounted(async () => {
                     }}
                   </p>
                   <p class="text-muted-foreground">{{ t('duties.selectEvent.expired.body') }}</p>
-                  <RouterLink
-                    v-if="expiredVoucherEventId"
-                    :to="{ name: 'my-vouchers', params: { eventId: expiredVoucherEventId } }"
-                    class="mt-1 inline-block font-medium underline underline-offset-4"
-                    data-testid="link-expired-vouchers"
+                  <div
+                    v-if="expiredManagedEventId || expiredVoucherEventId"
+                    class="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-medium"
                   >
-                    {{ t('vouchers.afterEventLink') }}
-                  </RouterLink>
+                    <RouterLink
+                      v-if="expiredManagedEventId"
+                      :to="manageRoute(expiredManagedEventId)"
+                      class="underline underline-offset-4"
+                      data-testid="link-expired-manage"
+                    >
+                      {{ t('areas.event.title') }}
+                    </RouterLink>
+                    <RouterLink
+                      v-if="expiredVoucherEventId"
+                      :to="{ name: 'my-vouchers', params: { eventId: expiredVoucherEventId } }"
+                      class="underline underline-offset-4"
+                      data-testid="link-expired-vouchers"
+                    >
+                      {{ t('vouchers.afterEventLink') }}
+                    </RouterLink>
+                  </div>
                 </div>
               </div>
             </div>

@@ -46,6 +46,24 @@ function makeRouter(): Router {
         },
       },
       {
+        path: '/app/manage/:eventId',
+        meta: { area: 'event' },
+        children: [
+          {
+            path: 'people',
+            name: 'manage-people',
+            component: Empty,
+            meta: { titleKey: 'nav.people' },
+          },
+        ],
+      },
+      {
+        path: '/app/admin/users',
+        name: 'admin-users',
+        component: Empty,
+        meta: { area: 'platform', titleKey: 'nav.users' },
+      },
+      {
         path: '/guest-signup',
         name: 'guest-signup-manage',
         component: Empty,
@@ -116,6 +134,14 @@ describe('installPageHead', () => {
     expect(document.title).toBe('de:preauth.seo.terms.title')
   })
 
+  it('keeps the title of a page one was kept on', async () => {
+    await router.push('/app/admin/users')
+    const stop = router.beforeEach(() => false)
+    await router.push('/app/manage/e1/people')
+    stop()
+    expect(document.title).toBe('en:nav.users · en:areas.platform.title · WirkSam')
+  })
+
   it('returns to the stored choice when leaving a prefixed URL', async () => {
     stored = 'en'
     await router.push('/de')
@@ -156,6 +182,16 @@ describe('installPageHead', () => {
       locale.value = 'de'
       await nextTick()
       expect(document.title).toBe('de:nav.edit · WirkSam')
+    })
+
+    it('names the admin area it is in behind its own', async () => {
+      await router.push('/app/manage/e1/people')
+      expect(document.title).toBe('en:nav.people · en:areas.event.title · WirkSam')
+      await router.push('/app/admin/users')
+      expect(document.title).toBe('en:nav.users · en:areas.platform.title · WirkSam')
+      locale.value = 'de'
+      await nextTick()
+      expect(document.title).toBe('de:nav.users · de:areas.platform.title · WirkSam')
     })
 
     it('gives the default title back on the way out', async () => {

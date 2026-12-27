@@ -44,8 +44,9 @@
 import { nextTick } from 'vue'
 
 import { type Alignment, type DriveStep, type Driver, type Side, driver } from 'driver.js'
-import type { RouteLocationNormalized, Router } from 'vue-router'
+import type { LocationQueryRaw, RouteLocationNormalized, Router } from 'vue-router'
 
+import { useAuthStore } from '@/stores/auth'
 import { useTourStore } from '@/stores/tour'
 
 import i18n from '@/locales/i18n'
@@ -402,6 +403,29 @@ export function createTourController(router: Router): TourController {
     return Object.entries(step.query).every(([key, value]) => current[key] === value)
   }
 
+  /**
+   * Take the browser to the step's route, or leave it where it is.
+   *
+   * `try` rather than `.catch()`: a required param that is missing throws while
+   * the router resolves the address, before there is a promise to catch from.
+   * Where the browser ended up is the caller's to check; `false` only means the
+   * step has no address at the moment, so nothing was tried.
+   */
+  async function goToStep(
+    step: TourStep,
+    how: 'push' | 'replace',
+    query: LocationQueryRaw | undefined,
+  ): Promise<boolean> {
+    const params = step.params?.({ selectedEventId: useAuthStore().selectedEventId })
+    if (params === null) return false
+    try {
+      await router[how]({ name: step.route, ...(params && { params }), query })
+    } catch {
+      // A guard that threw, or a page that would not load.
+    }
+    return true
+  }
+
   async function show({ navigate }: { navigate: boolean }): Promise<void> {
     const token = ++renderToken
     setPreparing(true)
@@ -449,7 +473,7 @@ export function createTourController(router: Router): TourController {
       // Never leave an overlay pointing at a view that is about to be unmounted.
       teardown()
       if (!navigate) return
-      await router.push({ name: step.route, query: step.query }).catch(() => {})
+      await goToStep(step, 'push', step.query)
       // The route *name* changed, so `afterEach` has already started a fresher
       // render than this one and there is nothing left to do here.
       if (token !== renderToken) return
@@ -458,13 +482,13 @@ export function createTourController(router: Router): TourController {
       // no popover than the step's copy pinned over a page it never meant.
       if (routeName() !== step.route) return
     } else if (!queryMatches(step) && navigate) {
-      await router
-        .replace({
-          name: step.route,
-          query: { ...router.currentRoute.value.query, ...step.query },
-        })
-        .catch(() => {})
+      const query = { ...router.currentRoute.value.query, ...step.query }
+      const hasAddress = await goToStep(step, 'replace', query)
       if (token !== renderToken) return
+      if (!hasAddress) {
+        teardown()
+        return
+      }
     }
 
     // Let the router's own render land before anything reads the DOM.

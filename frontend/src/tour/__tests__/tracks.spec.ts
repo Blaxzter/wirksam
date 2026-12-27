@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import de from '@/locales/de/tour.json'
 import en from '@/locales/en/tour.json'
+import { createRoutes } from '@/router/routes'
 import { helperTrack } from '@/tour/tracks/helper'
 import { managerTrack } from '@/tour/tracks/manager'
 import type { TourStep, TourTrack } from '@/tour/types'
@@ -76,6 +78,33 @@ describe('tour tracks', () => {
       // for these tracks would always be a mistake rather than a choice.
       for (const step of track.steps) {
         expect(step.route, `${track.id}/${step.id}`).toBeTruthy()
+      }
+    })
+
+    it.each(everyStep())('$track.id/$step.id names a page the router can open', ({ step }) => {
+      // Asked of the real records: a renamed route, or one that wants an event
+      // in its address, would take the step off the tour without a sound.
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: createRoutes(() => true),
+      })
+      const params = step.params?.({ selectedEventId: 'e1' }) ?? {}
+
+      expect(router.resolve({ name: step.route, params, query: step.query }).name).toBe(step.route)
+    })
+
+    it('shows the people first, then the hours, in the event’s own admin area', () => {
+      const inArea = managerTrack.steps.filter((step) => step.route?.startsWith('manage-'))
+
+      expect(inArea.map((step) => [step.id, step.route])).toEqual([
+        ['joinRequest', 'manage-people'],
+        ['people', 'manage-people'],
+        ['invitations', 'manage-people'],
+        ['memberHours', 'manage-hours'],
+      ])
+      for (const step of inArea) {
+        expect(step.params?.({ selectedEventId: 'e1' }), step.id).toEqual({ eventId: 'e1' })
+        expect(step.params?.({ selectedEventId: null }), step.id).toBeNull()
       }
     })
   })

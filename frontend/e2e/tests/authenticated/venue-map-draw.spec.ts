@@ -1,11 +1,12 @@
 /**
- * E2E tests for drawing a venue map in the app (#185 phase 2): event settings
- * → "Map" tab → a blank plan, then rectangles, shapes, lines and texts, with
+ * E2E tests for drawing a venue map in the app (#185 phase 2): the event's
+ * area → "Map" → a blank plan, then rectangles, shapes, lines and texts, with
  * undo/redo, deleting, and a reload to prove it all persisted. Decoration too:
  * a tree from the Deko palette, turned and undone, and a hedge line.
  *
  * Runs as a disposable organiser in an event of their own (see e2e/CLAUDE.md):
- * the sidebar's "Map" entry follows the selected event's `venue_plan_count`.
+ * the everyday sidebar's "Map" entry follows the selected event's
+ * `venue_plan_count`.
  *
  * Every gesture is checked through the API: the editor applies edits
  * optimistically, so only a read-back proves the batch went out.
@@ -77,7 +78,7 @@ test.describe('Drawing a venue map', () => {
   test('draw, label, link, undo, redo, delete — and it persists', async ({
     disposablePage: page,
   }) => {
-    await page.goto(`/app/event-settings/${event.id}?tab=map`)
+    await page.goto(`/app/manage/${event.id}/map`)
     const editor = page.getByTestId('venue-map-editor')
 
     // ── A blank landscape plan ──
@@ -131,8 +132,6 @@ test.describe('Drawing a venue map', () => {
       expect(onGrid(x!, GRID.gx), `x ${x}`).toBe(true)
       expect(onGrid(y!, GRID.gy), `y ${y}`).toBe(true)
     }
-    // The first drawing makes the map count: the nav shows "Map".
-    await expect(page.getByTestId('sidebar-link-event-map')).toBeVisible()
 
     // ── A shape (polygon) by four clicks and Enter ──
     await editor.getByTestId('tool-polygon').click()
@@ -212,6 +211,10 @@ test.describe('Drawing a venue map', () => {
       await expect(page.getByTestId(`venue-shape-${s.id}`)).toHaveCount(1)
     }
     await expect(page.getByTestId(`venue-shape-${rect.id}`)).toHaveCount(0)
+
+    // A drawing makes the map count: back in the app, the menu shows "Map".
+    await page.getByTestId('area-back').click()
+    await expect(page.getByTestId('sidebar-link-event-map')).toBeVisible()
   })
 
   test('edit in place on the map page: the second plan, a new corner, back to the map', async ({
@@ -304,7 +307,7 @@ test.describe('Drawing a venue map', () => {
 test.describe('Decorating a venue map', () => {
   test('place a tree, turn it, undo, reload, delete', async ({ disposablePage: page }) => {
     const plan = await createVenuePlan(page, event.id, { name: 'Wiese' })
-    await page.goto(`/app/event-settings/${event.id}?tab=map`)
+    await page.goto(`/app/manage/${event.id}/map`)
     const editor = page.getByTestId('venue-map-editor')
     const canvas = editor.getByTestId('editor-canvas')
     await expect(canvas).toBeVisible()
@@ -367,7 +370,7 @@ test.describe('Decorating a venue map', () => {
     disposablePage: page,
   }) => {
     const plan = await createVenuePlan(page, event.id, { name: 'Wiese' })
-    await page.goto(`/app/event-settings/${event.id}?tab=map`)
+    await page.goto(`/app/manage/${event.id}/map`)
     const editor = page.getByTestId('venue-map-editor')
     const canvas = editor.getByTestId('editor-canvas')
     await expect(canvas).toBeVisible()
@@ -434,7 +437,7 @@ test.describe('Decorating a venue map', () => {
 
   test('a hedge line from the palette', async ({ disposablePage: page }) => {
     const plan = await createVenuePlan(page, event.id, { name: 'Wiese' })
-    await page.goto(`/app/event-settings/${event.id}?tab=map`)
+    await page.goto(`/app/manage/${event.id}/map`)
     const editor = page.getByTestId('venue-map-editor')
     const canvas = editor.getByTestId('editor-canvas')
     await expect(canvas).toBeVisible()

@@ -64,7 +64,15 @@ export interface TourStep {
    * of those as a new page.
    */
   route?: string
-  /** Query the route needs to show the right thing, e.g. `{ tab: 'people' }`. */
+  /**
+   * Params the route cannot do without, worked out when the engine navigates:
+   * which event is selected is not known when a track is written.
+   *
+   * `null` means they cannot be had (no event is selected). The step then goes
+   * the way of one whose route cannot be reached and shows nothing.
+   */
+  params?: (ctx: { selectedEventId: string | null }) => Record<string, string> | null
+  /** Query the route needs to show the right thing, e.g. `{ tour: 'prefill' }`. */
   query?: Record<string, string>
   /** CSS selector for the anchor. Omit for a step that is only prose. */
   element?: string

@@ -180,6 +180,9 @@ export async function joinEvent(
  * "What's New" dialog opens over the whole UI the first time a browser meets a
  * new version and swallows every click behind it, and specs assert English copy
  * that a German-configured machine would otherwise never render.
+ *
+ * The dev server's own button (vite-plugin-vue-devtools) sits over the middle of
+ * a phone's bottom bar and takes the clicks meant for it. A build has none.
  */
 function setupAuthBypass(context: BrowserContext, user: TestUser) {
   return context.addInitScript(
@@ -190,6 +193,9 @@ function setupAuthBypass(context: BrowserContext, user: TestUser) {
       )
       localStorage.setItem('wirksam-last-seen-changelog', '99.99.99')
       localStorage.setItem('locale', 'en')
+      const styles = new CSSStyleSheet()
+      styles.replaceSync('#__vue-devtools-container__ { display: none !important }')
+      document.adoptedStyleSheets.push(styles)
     },
     { email: user.email, name: user.name },
   )

@@ -30,13 +30,14 @@ import type {
 } from '@/client/types.gen'
 import { quoted } from '@/lib/admin-platform'
 import { toastApiError } from '@/lib/api-errors'
+import { manageRoute } from '@/lib/areas'
 
 /**
  * Every event on the platform, for the superadmin (`/admin/events`): search by
  * name, chips for running / upcoming / past / without an active owner, 25 to a
  * page, all three kept in the URL (the overview's "View" link lands on
  * `?filter=no_owner`). Per row: open the event, feature it on the home page,
- * choose a new owner, delete it; the last two ask for a reason and the
+ * copy it, choose a new owner, delete it; the last two ask for a reason and the
  * password. A table where the page has the room for it, one card per event
  * otherwise.
  */
@@ -165,7 +166,11 @@ function replaceRow(row: AdminEventRow) {
 }
 
 function openEvent(event: AdminEventRow) {
-  void router.push({ name: 'event-settings', params: { eventId: event.id } })
+  void router.push(manageRoute(event.id))
+}
+
+function cloneEvent(event: AdminEventRow) {
+  void router.push({ name: 'event-clone', params: { sourceId: event.id } })
 }
 
 async function toggleFeatured(event: AdminEventRow) {
@@ -203,7 +208,7 @@ function openAssign(event: AdminEventRow) {
 function onAssigned(row: AdminEventRow) {
   replaceRow(row)
   // The superadmin may have made themselves owner, or lost it to the new one:
-  // "Manage events" and the members tab choose the route by their own role.
+  // "My events" and the event's People page choose the route by their own role.
   void authStore.loadProfile().catch(() => {})
   // The counts behind the chips may have moved ("without an owner").
   void load()
@@ -215,6 +220,14 @@ const deleteEvent = ref<AdminEventRow | null>(null)
 function openDelete(event: AdminEventRow) {
   deleteEvent.value = event
   deleteOpen.value = true
+}
+
+async function onDeleted() {
+  // The app was showing it: without this its menu keeps linking into it.
+  if (deleteEvent.value?.id === authStore.selectedEventId) {
+    await authStore.loadProfile().catch(() => null)
+  }
+  await load()
 }
 </script>
 
@@ -303,6 +316,7 @@ function openDelete(event: AdminEventRow) {
               :busy="busyId === row.id"
               @open="openEvent"
               @toggle-featured="toggleFeatured"
+              @clone="cloneEvent"
               @assign-owner="openAssign"
               @delete="openDelete"
             />
@@ -319,6 +333,7 @@ function openDelete(event: AdminEventRow) {
           :busy="busyId === row.id"
           @open="openEvent"
           @toggle-featured="toggleFeatured"
+          @clone="cloneEvent"
           @assign-owner="openAssign"
           @delete="openDelete"
         />
@@ -337,6 +352,6 @@ function openDelete(event: AdminEventRow) {
 
     <AssignOwnerDialog v-model:open="assignOpen" :event="assignEvent" @done="onAssigned" />
 
-    <DeleteEventDialog v-model:open="deleteOpen" :event="deleteEvent" @done="load" />
+    <DeleteEventDialog v-model:open="deleteOpen" :event="deleteEvent" @done="onDeleted" />
   </div>
 </template>

@@ -10,6 +10,8 @@ import ReportingView from '@/views/admin/ReportingView.vue'
  * The default range ends on the last of next month. Worked out from a local
  * midnight, which in Berlin is still the day before in UTC, it came out a day
  * early, so this runs in a zone ahead of UTC whatever the machine's own is.
+ *
+ * The line under the heading says which events the figures cover.
  */
 
 const api = vi.hoisted(() => ({ get: vi.fn() }))
@@ -19,6 +21,8 @@ vi.mock('vue-router', async (importOriginal) => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ replace: vi.fn() }),
 }))
+const auth = vi.hoisted(() => ({ isAdmin: false }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/lib/api-errors', () => ({ toastApiError: vi.fn() }))
 
 const systemTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -45,5 +49,14 @@ describe('ReportingView', () => {
     const url: string = api.get.mock.calls[0][0].url
     expect(url).toContain('date_from=2026-11-01')
     expect(url).toContain('date_to=2026-12-31')
+  })
+
+  it.each([
+    [false, 'admin.reporting.subtitle'],
+    [true, 'admin.reporting.subtitlePlatform'],
+  ])('says which events it covers (superadmin: %s)', (isAdmin, key) => {
+    auth.isAdmin = isAdmin
+    const w = shallowMount(ReportingView, { global: { plugins: [i18n] } })
+    expect(w.get('[data-testid="reporting-subtitle"]').text()).toBe(i18n.global.t(key))
   })
 })

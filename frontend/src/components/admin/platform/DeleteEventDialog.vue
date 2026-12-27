@@ -11,7 +11,7 @@ import { quoted } from '@/lib/admin-platform'
 
 /**
  * Delete an event as superadmin (`DELETE /admin/events/{id}`), after a reason
- * and the password. Used by the platform's event list and by "Manage events"
+ * and the password. Used by the platform's event list and by "My events"
  * for an event the superadmin does not own; each reloads its own list on
  * `done`. The success toast is shown here.
  */

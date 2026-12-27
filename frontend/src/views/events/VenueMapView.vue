@@ -97,7 +97,7 @@ import { planHasMap, planMarkers, planSurfaceClass } from '@/lib/venue-shapes'
  * get the details as a bottom sheet and the list behind a menu entry.
  *
  * Event admins switch the page into editing in place ("Edit" → the venue map
- * editor, "Done" → back), no detour through the event settings.
+ * editor, "Done" → back), no detour through the event's admin area.
  */
 
 type SearchResult = {

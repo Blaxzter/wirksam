@@ -47,8 +47,8 @@ import { initials } from '@/lib/format'
 import { signedVoucherAmount } from '@/lib/vouchers'
 
 /**
- * "Who has how many vouchers", the organisers' overview in the event settings'
- * Vouchers tab, under the voucher rules: a table on desktop, cards on phones,
+ * "Who has how many vouchers", the organisers' overview on the event area's
+ * Vouchers page, under the voucher rules: a table on desktop, cards on phones,
  * with a search by name. Most available first, so a person in charge handing
  * out more than their task earns shows up at the top. A row opens that
  * person's history, where corrections can be changed.

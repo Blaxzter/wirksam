@@ -48,7 +48,7 @@ Das machst du für jede Aufgabe einzeln.
 
 ## Leute einladen
 
-Öffne „Veranstaltungen verwalten“, auf dem Handy unter „Mehr“. Tippe in der Zeile deiner Veranstaltung auf den Stift, auf dem Handy wischst du die Tabelle dafür zur Seite. Im Tab „Personen“ steht weiter unten die Karte „Einladungen“:
+Öffne „Veranstaltung verwalten“, auf dem Handy unter „Mehr“. Auf der Seite „Personen“ steht die Karte „Einladungen“:
 
 - **Per E-Mail:** Adressen unter „E-Mail-Adressen“ [[emails]] eintragen und „Einladung senden“ wählen.
 - **Per Link:** „Link erstellen“ [[link]] kopiert einen Link, den du zum Beispiel in deine Gruppe schickst.

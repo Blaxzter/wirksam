@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { shallowMount } from '@vue/test-utils'
+import { flushPromises, shallowMount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +14,7 @@ import i18n from '@/locales/i18n'
  * The shared-lists entry: for whoever runs the selected event or is in charge
  * of one of its tasks, never for a plain member, in a demo event or on a
  * deployment that switched the feature off. It sits in the event's own group,
- * not in the management one, which people only in charge never see.
+ * not in the organisers' one, which people only in charge never see.
  */
 
 const auth = vi.hoisted(() => ({
@@ -33,9 +33,6 @@ const sidebar = vi.hoisted(() => ({
 }))
 vi.mock('@/stores/sidebar', () => ({ useSidebarStore: () => sidebar }))
 
-const badge = vi.hoisted(() => ({ pending: 0, loaded: false, refresh: vi.fn() }))
-vi.mock('@/stores/adminBadge', () => ({ useAdminBadgeStore: () => badge }))
-
 vi.mock('@/stores/notification', () => ({
   useNotificationStore: () => ({ unreadCount: 0, hasUnread: false }),
 }))
@@ -45,9 +42,14 @@ vi.mock('@/composables/useChangelogStatus', () => ({
 }))
 
 // The real one injects the provider's context, which a shallow mount has none of.
+const phone = vi.hoisted(() => ({ is: false, setOpenMobile: vi.fn() }))
 vi.mock('@/components/ui/sidebar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/ui/sidebar')>()),
-  useSidebar: () => ({ isMobile: ref(false), setOpenMobile: () => {}, state: ref('expanded') }),
+  useSidebar: () => ({
+    isMobile: ref(phone.is),
+    setOpenMobile: phone.setOpenMobile,
+    state: ref('expanded'),
+  }),
 }))
 
 const PLAIN_MEMBER = {
@@ -62,19 +64,16 @@ async function mountSidebar(path = '/') {
     history: createMemoryHistory(),
     routes: [
       { name: 'home', path: '/', component: { template: '<div />' } },
-      {
-        name: 'event-settings',
-        path: '/event-settings/:eventId?',
-        component: { template: '<div />' },
-      },
+      { name: 'tasks', path: '/tasks', component: { template: '<div />' } },
     ],
   })
   await router.push(path)
   await router.isReady()
   // The groups sit in the stubbed sidebar's slots, so those still render.
-  return shallowMount(AppSidebar, {
+  const w = shallowMount(AppSidebar, {
     global: { plugins: [i18n, router], renderStubDefaultSlot: true },
   })
+  return Object.assign(w, { router })
 }
 
 async function groups() {
@@ -93,9 +92,8 @@ beforeEach(() => {
   auth.isManager = false
   auth.canManageEvent = () => false
   auth.isAdmin = false
-  badge.pending = 0
-  badge.loaded = false
-  badge.refresh.mockReset()
+  phone.is = false
+  phone.setOpenMobile.mockReset()
 })
 
 afterEach(() => {
@@ -108,10 +106,10 @@ describe('AppSidebar: shared lists', () => {
   it('is offered to whoever runs the event', async () => {
     auth.selectedEvent = { ...PLAIN_MEMBER, can_manage: true }
     auth.isManager = true
-    const [platform, ...management] = await groups()
+    const [platform, ...organise] = await groups()
     const entry = platform.find((item) => item.routeName === 'shared-lists')
     expect(entry).toMatchObject({ titleKey: 'navigation.sidebar.items.sharedLists.label' })
-    const elsewhere = management.flat().map((item) => item.routeName)
+    const elsewhere = organise.flat().map((item) => item.routeName)
     expect(elsewhere).not.toContain('shared-lists')
   })
 
@@ -144,41 +142,8 @@ describe('AppSidebar: shared lists', () => {
   })
 })
 
-describe('AppSidebar: the event entry', () => {
-  async function eventEntry(path: string): Promise<NavItem> {
-    auth.selectedEvent = { ...PLAIN_MEMBER, can_manage: true, pending_request_count: 2 }
-    auth.isManager = true
-    auth.canManageEvent = () => true
-    const w = await mountSidebar(path)
-    return w
-      .findAllComponents(NavMain)
-      .flatMap((nav) => nav.props('items') as NavItem[])
-      .find((item) => item.routeName === 'event-settings')!
-  }
-
-  it('follows the selected event, with what waits there', async () => {
-    const entry = await eventEntry('/')
-    expect(entry.routeParams).toBeUndefined()
-    expect(entry.badge).toBe(2)
-  })
-
-  it('stays with another event while its settings are open', async () => {
-    const entry = await eventEntry('/event-settings/e2')
-    expect(entry.routeParams).toEqual({ eventId: 'e2' })
-    expect(entry.items?.every((tab) => tab.routeParams?.eventId === 'e2')).toBe(true)
-    expect(entry.badge).toBe(0)
-  })
-
-  it('keeps the address of the selected event too, with what waits there', async () => {
-    // Another path for the same event reads as leaving the page, and a form
-    // with unsaved changes would ask about it.
-    const entry = await eventEntry('/event-settings/e1')
-    expect(entry.routeParams).toEqual({ eventId: 'e1' })
-    expect(entry.items?.every((tab) => tab.routeParams?.eventId === 'e1')).toBe(true)
-    expect(entry.badge).toBe(2)
-  })
-
-  it('heads the event group with the name of the selected event', async () => {
+describe('AppSidebar: the event group', () => {
+  it('is headed by the name of the selected event', async () => {
     auth.selectedEvent = { ...PLAIN_MEMBER, name: 'Sommerfest' }
     const w = await mountSidebar()
     expect(w.findComponent(NavMain).props('groupLabel')).toBe('Sommerfest')
@@ -196,7 +161,7 @@ describe('AppSidebar: the task and booking lists', () => {
   }
   const open = async () => {
     const [platform] = await groups()
-    return platform.filter((i) => i.isActive).map((i) => i.routeName)
+    return platform.filter((i) => i.defaultOpen).map((i) => i.routeName)
   }
 
   it('start open, but folded for an organiser on a short screen', async () => {
@@ -218,46 +183,67 @@ describe('AppSidebar: the task and booking lists', () => {
   })
 })
 
-describe('AppSidebar: platform administration', () => {
-  /** The group under "Administration", by route name. */
-  async function adminGroup(): Promise<NavItem[]> {
+describe('AppSidebar: "Organise"', () => {
+  async function organise(): Promise<NavItem[]> {
     const w = await mountSidebar()
-    const navs = w.findAllComponents(NavMain)
-    const group = navs.find((nav) => nav.props('groupLabelKey') === 'admin.sidebar.section')
+    const group = w
+      .findAllComponents(NavMain)
+      .find((nav) => nav.props('groupLabelKey') === 'navigation.sidebar.items.management.label')
     return (group?.props('items') as NavItem[] | undefined) ?? []
   }
+  const names = (items: NavItem[]) => items.map((item) => item.routeName)
 
-  it('gives the superadmin the platform pages after "Manage events"', async () => {
+  it('leads into the selected event’s area, with the requests waiting there', async () => {
+    auth.selectedEvent = { ...PLAIN_MEMBER, can_manage: true, pending_request_count: 2 }
+    auth.isManager = true
+    auth.canManageEvent = () => true
+    const items = await organise()
+    expect(names(items)).toEqual(['manage-overview', 'my-events', 'reporting'])
+    expect(items[0]).toMatchObject({
+      to: { name: 'manage-overview', params: { eventId: 'e1' } },
+      badge: 2,
+      badgeLabel: '2 requests waiting',
+    })
+    // Flat: the pages behind them are in the area's own menu.
+    expect(items.some((item) => item.items)).toBe(false)
+  })
+
+  it('leaves the event out when it is not one of theirs, or none is open', async () => {
+    auth.isManager = true
+    expect(names(await organise())).toEqual(['my-events', 'reporting'])
+    auth.selectedEvent = null
+    auth.canManageEvent = () => true
+    expect(names(await organise())).toEqual(['my-events', 'reporting'])
+  })
+
+  it('has no way to the platform, not even for the superadmin', async () => {
     auth.isManager = true
     auth.isAdmin = true
-    const items = await adminGroup()
-    expect(items.map((item) => item.routeName)).toEqual([
-      'my-events',
-      'admin-overview',
-      'admin-events',
-      'admin-users',
-      'admin-activity',
-    ])
-    expect(badge.refresh).toHaveBeenCalled()
+    auth.canManageEvent = () => true
+    const all = names((await groups()).flat())
+    expect(all).toContain('manage-overview')
+    expect(all.filter((name) => name?.startsWith('admin-'))).toEqual([])
   })
 
-  it('puts the waiting registrations on user management, with words for a screen reader', async () => {
-    auth.isAdmin = true
-    badge.pending = 3
-    badge.loaded = true
-    const users = (await adminGroup()).find((item) => item.routeName === 'admin-users')
-    expect(users).toMatchObject({ badge: 3, badgeLabel: '3 registrations waiting' })
+  it('is not there for a plain member', async () => {
+    expect(await organise()).toEqual([])
   })
+})
 
-  it('shows a manager only "Manage events", and asks for no badge', async () => {
-    auth.isManager = true
-    const items = await adminGroup()
-    expect(items.map((item) => item.routeName)).toEqual(['my-events'])
-    expect(badge.refresh).not.toHaveBeenCalled()
-  })
+describe('AppSidebar: opened over the page', () => {
+  it('closes with every page, and leaves nothing behind once it is gone', async () => {
+    phone.is = true
+    const w = await mountSidebar()
+    phone.setOpenMobile.mockClear()
+    await w.router.push('/tasks')
+    await flushPromises()
+    expect(phone.setOpenMobile).toHaveBeenCalledExactlyOnceWith(false)
 
-  it('shows a plain member no administration at all', async () => {
-    expect(await adminGroup()).toEqual([])
-    expect(badge.refresh).not.toHaveBeenCalled()
+    // The menu unmounts on every change of level: a hook left on the router
+    // would pile up.
+    w.unmount()
+    await w.router.push('/')
+    await flushPromises()
+    expect(phone.setOpenMobile).toHaveBeenCalledTimes(1)
   })
 })

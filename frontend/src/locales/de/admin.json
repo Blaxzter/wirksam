@@ -2,18 +2,20 @@
     "events": {
         "clearSearch": "Suche leeren",
         "deleteEvent": "Veranstaltung {name} löschen",
-        "editEvent": "Veranstaltung {name} bearbeiten",
         "expiredSection": "Abgelaufene Veranstaltungen",
         "filters": {
             "allDates": "Jeder Zeitraum",
             "showAll": "Alle anzeigen"
         },
+        "manage": "Verwalten",
+        "manageEvent": "Veranstaltung {name} verwalten",
         "menuFor": "Aktionen für {name}",
         "noExpired": "Keine abgelaufenen Veranstaltungen.",
         "noMatch": "Nichts passt zu „{q}“.",
-        "subtitle": "Alle Veranstaltungen der Plattform erstellen, bearbeiten und verwalten.",
-        "subtitleOwn": "Die Veranstaltungen, die du organisierst.",
-        "title": "Veranstaltungen verwalten"
+        "platformHint": "Alle Veranstaltungen der Plattform findest du unter „Plattform verwalten“.",
+        "showEvent": "Details zu {name} ansehen",
+        "subtitleOwn": "Alle Veranstaltungen, bei denen du dabei bist.",
+        "title": "Meine Veranstaltungen"
     },
     "reporting": {
         "apply": "Anwenden",
@@ -73,7 +75,8 @@
             "volunteersOf": "von {n} insgesamt"
         },
         "reset": "Zurücksetzen",
-        "subtitle": "Statistiken und Nutzungsberichte für deine Organisation.",
+        "subtitle": "Alle Veranstaltungen, die du organisierst, zusammen.",
+        "subtitlePlatform": "Alle Veranstaltungen der Plattform zusammen.",
         "title": "Berichte",
         "to": "Bis",
         "topVolunteers": {
@@ -83,9 +86,6 @@
             "name": "Name",
             "title": "Aktivste Helfende"
         }
-    },
-    "sidebar": {
-        "section": "Administration"
     },
     "users": {
         "activate": "Aktivieren",
@@ -154,14 +154,14 @@
         "removedAdmin": "Adminrolle von {name} entfernt.",
         "searchPlaceholder": "Nach Name oder E-Mail suchen...",
         "sections": {
-            "active": "Aktive Mitglieder",
-            "all": "Mitglieder",
+            "active": "Aktive Konten",
+            "all": "Konten",
             "pending": "Wartet auf Freigabe",
             "rejected": "Abgelehnt",
             "suspended": "Gesperrt"
         },
         "statsTotal": "Benutzer gesamt",
-        "subtitle": "Alle Benutzer der Plattform sehen und ihre Rollen verwalten.",
+        "subtitle": "Alle Konten der Plattform und ihre Rollen.",
         "suspendDialogDescription": "Teile {name} mit, warum das Konto gesperrt wurde. Die Nachricht erscheint bei der Anmeldung und wird zusätzlich zugestellt.",
         "suspendDialogTitle": "Warum wurde dieses Konto gesperrt?",
         "suspendMessageHint": "Erscheint bei der Anmeldung und wird zusätzlich zugestellt. Ohne Nachricht erfährt die Person nichts davon.",
@@ -171,7 +171,7 @@
         "suspendReasonPlaceholder": "Grund für die Sperre (optional)…",
         "suspendReasonSaved": "Grund gespeichert, {name} wurde benachrichtigt.",
         "suspended": "Gesperrt",
-        "title": "Benutzerverwaltung",
+        "title": "Benutzer",
         "transferAndDelete": "Übertragen und löschen",
         "transferNoResults": "Keine Mitglieder gefunden.",
         "transferToMe": "Mir übertragen",

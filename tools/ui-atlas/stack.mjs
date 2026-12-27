@@ -38,7 +38,9 @@ export const ENV = {
   VITE_E2E_AUTH_BYPASS: 'true',
 }
 
-const answers = (url) => fetch(url).then((r) => r.ok, () => false)
+// Not kept open: the seeding that follows blocks longer than uvicorn holds an idle connection, and
+// the next request would go out on one that is already closed.
+const answers = (url) => fetch(url, { headers: { Connection: 'close' } }).then((r) => r.ok, () => false)
 export const isUp = async () => (await answers(`${API}/healthz`)) && (await answers(`${FRONTEND}/`))
 
 const portOpen = (port) =>

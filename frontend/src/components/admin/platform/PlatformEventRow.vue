@@ -28,6 +28,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [event: AdminEventRow]
   toggleFeatured: [event: AdminEventRow]
+  clone: [event: AdminEventRow]
   assignOwner: [event: AdminEventRow]
   delete: [event: AdminEventRow]
 }>()
@@ -134,6 +135,7 @@ const bookedWidth = computed(
         :busy="props.busy"
         @open="emit('open', $event)"
         @toggle-featured="emit('toggleFeatured', $event)"
+        @clone="emit('clone', $event)"
         @assign-owner="emit('assignOwner', $event)"
         @delete="emit('delete', $event)"
       />
@@ -181,6 +183,7 @@ const bookedWidth = computed(
         :busy="props.busy"
         @open="emit('open', $event)"
         @toggle-featured="emit('toggleFeatured', $event)"
+        @clone="emit('clone', $event)"
         @assign-owner="emit('assignOwner', $event)"
         @delete="emit('delete', $event)"
       />

@@ -36,6 +36,30 @@ request.
 No token gives 401. A signed-in account without the role, or a suspended one,
 gives 403.
 
+## The platform area
+
+The screens are an area of their own next to the everyday app, `/app/admin`, with
+its own menu and a dark frame (`meta.area: 'platform'`, see
+[`LAYOUT_USAGE.md`](LAYOUT_USAGE.md#the-three-levels-of-the-app)). The way in is the
+account menu: "Plattform verwalten" / "Manage platform". A dot on the avatar says
+that registrations are waiting. The everyday menu has no entry for it, and "Back to
+the app" leads to the page one came from. Whoever belongs to no event yet, as on a
+fresh deployment, finds the same way in on the event picker.
+
+| Page | Path | View |
+|---|---|---|
+| Übersicht / Overview | `/app/admin` | `PlatformOverviewView` |
+| Veranstaltungen / Events | `/app/admin/events` | `PlatformEventsView` |
+| Benutzer / Users | `/app/admin/users` | `UsersView` |
+| Aktivität & Protokoll / Activity & log | `/app/admin/activity` | `PlatformActivityView` |
+
+Only the list under `/app/admin/events` has every event, and only there is one
+featured. "Meine Veranstaltungen" / "My events" (`/app/events`) lists the events the
+superadmin belongs to, as for everybody else. Opening an event from the platform
+list leads into that event's own area (`/app/manage/:eventId`), whose title then says
+"Platform admin" when the superadmin does not run it, and whose way back leads to
+the list.
+
 ## Endpoints
 
 All under `/api/v1/admin`. Operation ids are `admin-<function name>`, so the
@@ -216,7 +240,7 @@ so:
   `/admin/users/{id}`: `409 admin.self_target`, after the lookup and before the
   password check (`logic/admin/users.py::refuse_self`). So the last
   administrator cannot lock the platform out; another one has to do it. The
-  user management page shows no row menu on one's own row. Deleting one's own
+  "Users" page shows no row menu on one's own row. Deleting one's own
   account stays possible through `DELETE /users/me`.
 
 **The owner's event routes:** `DELETE /events/{id}` and
@@ -229,9 +253,9 @@ alone, so both routes then refuse with `403 event.admin_route_required`, whose
 (`logic/admin/events.py::refuse_superadmin_on_owner_route`, which asks
 `acting_as_superadmin`) runs after the sandbox 404 and the role check and
 before any write, so a refusal leaves no row and changes no role. An owner who
-is also superadmin uses them as before. The screens follow: "Veranstaltungen
-verwalten" (`AdminEventsView`) and the members tab (`EventMembers`) ask the auth
-store's `ownsOnlyAsSuperadmin(eventId)` (platform role, and no `owner` in
+is also superadmin uses them as before. The screens follow: "Meine
+Veranstaltungen" (`AdminEventsView`) and the members on the event's "Personen" page
+(`EventMembers`) ask the auth store's `ownsOnlyAsSuperadmin(eventId)` (platform role, and no `owner` in
 `event_roles`) and send that case through `CriticalConfirmDialog` to the
 `/admin` routes; an owner keeps the plain confirmation. Note that the two
 hand-overs differ: the owner's makes the new person owner and the old owner an
@@ -583,6 +607,8 @@ Each has an entry in the frontend's `errorCodes` namespace, in both locales.
   `views/admin/__tests__/AdminEventsView.spec.ts` and
   `components/events/__tests__/EventMembers.spec.ts` (owner and superadmin
   branches); E2E `e2e/tests/authenticated/destructive.spec.ts`,
-  `admin-events.spec.ts` and `multi-user/event-members.spec.ts`.
+  `admin-events.spec.ts` and `multi-user/event-members.spec.ts`. The platform
+  area itself: `platform-area.spec.ts`, `admin-platform-*.spec.ts` and
+  `mobile/admin-areas.spec.ts`.
 - `tests/logic/test_admin_labels.py` and
   `tests/migrations/test_admin_audit_schema.py` (the triggers).

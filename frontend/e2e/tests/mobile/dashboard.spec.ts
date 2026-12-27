@@ -12,22 +12,12 @@ import {
   deleteTask,
   uniqueName,
 } from '../../helpers/api.js'
+import { putJoinToastsAway } from '../../helpers/ui.js'
 
 let created: TaskWithShifts
 
 test.beforeEach(async ({ adminPage: page }) => {
-  // The worker's admin is a platform admin, so the dashboard tells it about
-  // join requests in every event, other workers' included. On a phone that
-  // toast sits over the bottom nav: put it away whenever it turns up. The
-  // click is dispatched, because an open More sheet takes the pointer and a
-  // real click would wait behind it until the test times out.
-  await page.addLocatorHandler(
-    page
-      .getByRole('region', { name: /^Notifications/ })
-      .getByRole('button', { name: 'Later' })
-      .last(),
-    (later) => later.dispatchEvent('click'),
-  )
+  await putJoinToastsAway(page)
   // Six one-hour shifts nobody has taken, so the event has more open shifts
   // than a phone shows.
   created = await createTaskWithShifts(page, {
@@ -75,6 +65,24 @@ test.describe('Dashboard – on a phone', () => {
     await expect(page.getByTestId('mobile-more-sheet')).toBeVisible()
     await expect(page.getByTestId('mobile-more-home')).toHaveCount(0)
     await expect(page.getByTestId('mobile-more-availability')).toBeVisible()
+  })
+
+  test('the More sheet holds what organisers need, and nothing of the platform', async ({
+    adminPage: page,
+    workerEvent,
+  }) => {
+    await page.goto('/app/home')
+    await page.getByTestId('mobile-nav-more').click()
+    const sheet = page.getByTestId('mobile-more-sheet')
+    await expect(sheet.getByTestId('mobile-more-my-events')).toBeVisible()
+    await expect(sheet.getByTestId('mobile-more-reporting')).toBeVisible()
+    // The platform is in the account menu, for this superadmin too.
+    await expect(sheet.locator('[data-testid^="mobile-more-admin-"]')).toHaveCount(0)
+
+    await sheet.getByTestId('mobile-more-manage-overview').click()
+    await expect(page).toHaveURL(new RegExp(`/app/manage/${workerEvent.id}$`))
+    await expect(page.getByTestId('area-bottom-nav')).toBeVisible()
+    await expect(page.getByTestId('mobile-bottom-nav')).toHaveCount(0)
   })
 
   test('on a phone the open shifts stop at four', async ({ adminPage: page }) => {

@@ -45,7 +45,7 @@ Beim „Ort“ ist „Kein Ort“ vorgewählt. Zur Auswahl stehen außerdem:
 - „Neuer Ort…“, das direkt einen neuen Ort anlegt
 - „Anderer (selbst eingeben)…“ für freien Text
 
-Angelegte Orte pflegst du in den Einstellungen der Veranstaltung im Tab „Orte“, mit Beschreibung, Adresse, Kartenlink und Ansprechperson. Helfende sehen das, wenn sie eine Schicht öffnen.
+Angelegte Orte pflegst du unter „Veranstaltung verwalten“ auf der Seite „Orte“, mit Beschreibung, Adresse, Kartenlink und Ansprechperson. Helfende sehen das, wenn sie eine Schicht öffnen.
 
 > Nur diese Orte kommen auf den [Lageplan](/features/venue-map) und in den Filter „Ort“ der Aufgabenliste. Frei eingegebener Text bleibt reiner Text.
 
@@ -134,7 +134,7 @@ Hat eine gebuchte Schicht schon begonnen, können nur Organisator:innen sie änd
 
 ### Was, wenn sich die ganze Veranstaltung verschiebt?
 
-Trag in ihren Einstellungen unter „Termine verschieben“ ein neues Startdatum ein. Alle Aufgaben, Schichten und Verfügbarkeiten rücken dann um gleich viele Tage mit.
+Öffne „Veranstaltung verwalten“, geh auf die Seite „Details“ und trag in der Karte „Ganze Veranstaltung verschieben“ ein neues Startdatum ein. Alle Aufgaben, Schichten und Verfügbarkeiten rücken dann um gleich viele Tage mit.
 
 ### Müssen wir jede Schicht einzeln veröffentlichen?
 

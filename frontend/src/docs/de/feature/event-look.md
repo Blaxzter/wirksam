@@ -11,7 +11,7 @@ Wer beim Sommerfest und beim Weihnachtsmarkt hilft, soll auf einen Blick sehen, 
 
 ## Wo du das einstellst
 
-Öffne als Organisator:in „Veranstaltungen verwalten“ und den Stift neben der Veranstaltung. Im Tab „Details“ steht unter den Angaben zur Veranstaltung die Karte „Farbe und Logo“.
+Öffne als Organisator:in „Veranstaltung verwalten“ und dort die Seite „Details“. Unter den Angaben zur Veranstaltung steht die Karte „Farbe und Logo“.
 
 Speichern musst du nichts. Eine Farbe gilt, sobald du sie wählst, ein Logo, sobald es hochgeladen ist.
 
@@ -64,7 +64,7 @@ Ohne Grundton bekommen Hintergrund und Menü im dunklen Modus trotzdem einen Hau
 
 ## Eine Beschreibung mit Formatierung
 
-Die „Beschreibung“ der Veranstaltung im selben Tab kann **fett**, Listen und Links enthalten. Man sieht sie in der Einladung, bei der Auswahl der Veranstaltung, in ihren Details und auf dem gedruckten Dienstplan.
+Die „Beschreibung“ der Veranstaltung auf derselben Seite kann **fett**, Listen und Links enthalten. Man sieht sie in der Einladung, bei der Auswahl der Veranstaltung, in ihren Details und auf dem gedruckten Dienstplan.
 
 ## Häufige Fragen
 

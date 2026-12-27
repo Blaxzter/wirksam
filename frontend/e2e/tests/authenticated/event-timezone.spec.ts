@@ -45,9 +45,9 @@ test.describe('Event time zone', () => {
     ])
     const created = (await response.json()) as EventRead
     expect(created.timezone).toBe('Asia/Tokyo')
-    await expect(page).toHaveURL(/\/app\/events$/)
+    await expect(page).toHaveURL(new RegExp(`/app/manage/${created.id}$`))
 
-    await page.goto(`/app/event-settings/${created.id}`)
+    await page.goto(`/app/manage/${created.id}/details`)
     await expect(page.getByTestId('timezone-picker-value')).toHaveText('Asia/Tokyo')
 
     await deleteEvent(created.id).catch(() => {})
@@ -57,7 +57,7 @@ test.describe('Event time zone', () => {
 
   test('changing the zone says what happens before it is saved', async ({ adminPage: page }) => {
     const event = await createEvent(page, uniqueName('E2E Time Zone Change'))
-    await page.goto(`/app/event-settings/${event.id}`)
+    await page.goto(`/app/manage/${event.id}/details`)
     await expect(page.getByTestId('timezone-picker-value')).toBeVisible()
     await expect(page.getByTestId('timezone-change-note')).toBeHidden()
 
